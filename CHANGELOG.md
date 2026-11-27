@@ -8,6 +8,9 @@ All notable changes to **junior-project-hub** are documented here
 ### Added
 - feat(hub): implement Junior Project Hub web app, Supabase SQL/Edge Functions, GAS bridge, and meeting publisher (by `@Antigravity`)
 
+### Fixed
+- fix(live): resolve ISSUE-001 and ISSUE-002 (optimistic lock, RLS RPC, shared client, code splitting, modal a11y) (by `@antigravity`)
+
 ### Documentation
 - docs(docs): update docs documentation (by `@Antigravity`)
 

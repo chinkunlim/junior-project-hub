@@ -5,20 +5,38 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-11-27 05:54 UTC`
-- **最近操作 Agent**: `Antigravity`
+- **最後更新時間**: `2026-11-27 09:43 UTC`
+- **最近操作 Agent**: `antigravity`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `be41ff7 test(hub): add Supabase mock tests and SQL/RLS contract tests [agent:Antigravity]`
+- **最新 Git Commit**: `854d544 feat(presence): add live online presence bar and active editing conflict indicators [agent:Antigravity]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
 | 任務 | 狀態 | 目前/上一位 Agent | 建議接手 | 相關範圍 | 已完成 | 待辦與卡點 |
 |---|---|---|---|---|---|---|
 | **TASK-002**<br/>Chrome 實機瀏覽器 BDD 與三端 RWD 驗證（提醒使用者晚上測試） | 🟢 `in_progress` | `Antigravity` | `-` | - | - | - |
+| **TASK-003**<br/>AI 全類型批次發佈與任務/甘特圖編輯強化 (SPEC-002) | 🟢 `in_progress` | `antigravity` | `-` | - | - | - |
+| **TASK-005**<br/>視覺減法精修與小怪獸品牌徽章 (SPEC-002) | 🟢 `in_progress` | `antigravity` | `-` | - | - | - |
 
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-11-27 09:43 UTC] 完成任務 `TASK-004` — 工程技術債修補：Supabase 樂觀鎖/RLS/拆包/Modal A11y (ISSUE-001, ISSUE-002) (by `antigravity`)
+- **狀態**: ✅ 已完成 (`done`)
+- **完成摘要**: (無)
+
+### [2026-11-27 09:36 UTC] 建立任務 `TASK-005`: 視覺減法精修與小怪獸品牌徽章 (SPEC-002) (by `antigravity`)
+- **狀態**: `in_progress`
+- **相關範圍**: `-`
+
+### [2026-11-27 09:36 UTC] 建立任務 `TASK-004`: 工程技術債修補：Supabase 樂觀鎖/RLS/拆包/Modal A11y (ISSUE-001, ISSUE-002) (by `antigravity`)
+- **狀態**: `in_progress`
+- **相關範圍**: `-`
+
+### [2026-11-27 09:36 UTC] 建立任務 `TASK-003`: AI 全類型批次發佈與任務/甘特圖編輯強化 (SPEC-002) (by `antigravity`)
+- **狀態**: `in_progress`
+- **相關範圍**: `-`
 
 ### [2026-11-27 05:54 UTC] 建立任務 `TASK-002`: Chrome 實機瀏覽器 BDD 與三端 RWD 驗證（提醒使用者晚上測試） (by `Antigravity`)
 - **狀態**: `in_progress`

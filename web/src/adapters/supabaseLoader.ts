@@ -131,6 +131,32 @@ export async function fetchAllSupabaseTables(client: SupabaseClient, defaults: H
 }
 
 /**
+ * Fetch and merge a single changed Realtime table into an existing HubDataset snapshot.
+ * @param client Authenticated SupabaseClient instance.
+ * @param table Changed table name emitted by Realtime.
+ * @param current Current HubDataset snapshot in UI state.
+ * @param defaults Fallback defaults if full refresh is needed.
+ * @returns Updated HubDataset with only the changed collection replaced.
+ */
+export async function fetchSingleSupabaseTable(
+  client: SupabaseClient,
+  table: string,
+  current: HubDataset,
+  defaults: HubDataset,
+): Promise<HubDataset> {
+  // Refs: ISSUE-002 — incremental single-table refresh instead of re-querying all 19 tables per event.
+  if (table === "tasks") return { ...current, tasks: ((await client.from("tasks").select("*").order("created_at", { ascending: false })).data as Task[] | null) ?? current.tasks };
+  if (table === "task_comments") return { ...current, task_comments: ((await client.from("task_comments").select("*").order("created_at")).data as TaskComment[] | null) ?? current.task_comments };
+  if (table === "discussions") return { ...current, discussions: ((await client.from("discussions").select("*").order("created_at", { ascending: false })).data as Discussion[] | null) ?? current.discussions };
+  if (table === "announcements") return { ...current, announcements: ((await client.from("announcements").select("*").order("created_at", { ascending: false })).data as Announcement[] | null) ?? current.announcements };
+  if (table === "phases") {
+    const [ph, chk] = await Promise.all([client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*")]);
+    return { ...current, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>) };
+  }
+  return fetchAllSupabaseTables(client, defaults);
+}
+
+/**
  * Insert a new whitelist email and corresponding member profile row in Supabase.
  * @param client Authenticated SupabaseClient.
  * @param entry Whitelist entry fields.

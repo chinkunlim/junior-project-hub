@@ -17,11 +17,11 @@ import type {
 } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 import {
-  fetchAllSupabaseTables, supabaseAddWhitelist, supabaseArchiveRow, supabaseMaybeAutoStartPhase,
+  fetchAllSupabaseTables, fetchSingleSupabaseTable, supabaseAddWhitelist, supabaseArchiveRow, supabaseMaybeAutoStartPhase,
   supabaseSyncEventFeedback, supabaseSyncWhitelistUpdate, supabaseTogglePhaseChecklist,
   supabaseTogglePhaseEarlyStart, supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase,
 } from "./supabaseLoader.ts";
-import { supabaseAcknowledgeItem, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseSubscribeRealtime } from "./supabaseCollabHelpers.ts";
+import { supabaseAcknowledgeItem, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseSubscribeRealtime, supabaseUpdateTaskWithLock } from "./supabaseCollabHelpers.ts";
 
 const logger = createLogger("adapters/supabaseRepository");
 
@@ -44,6 +44,20 @@ export class SupabaseRepository implements HubRepository {
   }
 
   /**
+   * Expose underlying Supabase client so Realtime Presence shares the signed-in auth session.
+   * @returns Active SupabaseClient instance.
+   */
+  getClient(): SupabaseClient { return this.client; }
+
+  /**
+   * Incrementally refresh a single Realtime-changed table into an existing dataset snapshot.
+   * @param table Changed table name.
+   * @param current Existing HubDataset in state.
+   * @returns Updated HubDataset snapshot.
+   */
+  async refreshTable(table: string, current: HubDataset): Promise<HubDataset> { return fetchSingleSupabaseTable(this.client, table, current, this.fallbackDefaults); }
+
+  /**
    * Resolve currently authenticated Supabase Auth user against `allowed_emails` & `member_profiles`.
    * @returns Active AuthSession or null.
    */
@@ -52,8 +66,7 @@ export class SupabaseRepository implements HubRepository {
     if (error || !data.session?.user?.email) return null;
     const email = data.session.user.email.toLowerCase();
     const { data: profile } = await this.client.from("member_profiles").select("*").eq("email", email).maybeSingle();
-    if (!profile || !profile.is_active) return null;
-    return { user: profile as MemberProfile, mode: "live", auth_method: "password" };
+    return profile && profile.is_active ? { user: profile as MemberProfile, mode: "live", auth_method: "password" } : null;
   }
 
   /**
@@ -71,10 +84,7 @@ export class SupabaseRepository implements HubRepository {
     const { error } = await this.client.auth.signInWithPassword({ email, password: input.password || "" });
     if (error) throw new Error(`登入失敗：${error.message}`);
     const session = await this.getSession();
-    if (!session) {
-      await this.logout();
-      throw new Error(`存取遭拒：${email} 不在啟用中的 Email 白名單內。`);
-    }
+    if (!session) { await this.logout(); throw new Error(`存取遭拒：${email} 不在啟用中的 Email 白名單內。`); }
     return session;
   }
 
@@ -122,9 +132,7 @@ export class SupabaseRepository implements HubRepository {
    */
   async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
     const session = await this.getSession();
-    const { expected_updated_at: _ignoreExpected, ...cleanPatch } = patch;
-    const res = await this.client.from("tasks").update({ ...cleanPatch, updated_at: new Date().toISOString() }).eq("id", taskId).select("*").single();
-    const updated = unwrapSupabase("tasks.update", res) as Task;
+    const updated = await supabaseUpdateTaskWithLock(this.client, taskId, patch);
     await supabaseMaybeAutoStartPhase(this.client, updated.phase_id, updated.status, session?.user.display_name ?? null);
     return updated;
   }
@@ -210,14 +218,8 @@ export class SupabaseRepository implements HubRepository {
    */
   async createMeetingNote(input: CreateMeetingInput): Promise<MeetingNote> {
     const session = await this.getSession();
-    const res = await this.client.from("meeting_notes").insert({
-      ...input, action_items: (input.action_items ?? []).map((a) => ({ ...a, converted_task_id: null })),
-      created_by: session?.user.email ?? "",
-    }).select("*").single();
-    const created = unwrapSupabase("meeting_notes.insert", res) as MeetingNote;
-    if (created.related_event_id && created.advisor_feedback) {
-      await supabaseSyncEventFeedback(this.client, created.related_event_id, created.advisor_feedback);
-    }
+    const created = unwrapSupabase("meeting_notes.insert", await this.client.from("meeting_notes").insert({ ...input, action_items: (input.action_items ?? []).map((a) => ({ ...a, converted_task_id: null })), created_by: session?.user.email ?? "" }).select("*").single()) as MeetingNote;
+    if (created.related_event_id && created.advisor_feedback) await supabaseSyncEventFeedback(this.client, created.related_event_id, created.advisor_feedback);
     return created;
   }
 
@@ -276,11 +278,7 @@ export class SupabaseRepository implements HubRepository {
     const session = await this.getSession();
     const disc = unwrapSupabase("discussions.get", await this.client.from("discussions").select("*").eq("id", discussionId).single()) as Discussion;
     const nextStatus = disc.status === "open" ? "resolved" : "open";
-    unwrapSupabase("discussions.status", await this.client.from("discussions").update({
-      status: nextStatus,
-      resolved_by: nextStatus === "resolved" ? session?.user.display_name ?? null : null,
-      resolved_at: nextStatus === "resolved" ? new Date().toISOString() : null,
-    }).eq("id", discussionId));
+    unwrapSupabase("discussions.status", await this.client.from("discussions").update({ status: nextStatus, resolved_by: nextStatus === "resolved" ? session?.user.display_name ?? null : null, resolved_at: nextStatus === "resolved" ? new Date().toISOString() : null }).eq("id", discussionId));
   }
 
   /**
@@ -375,7 +373,7 @@ export class SupabaseRepository implements HubRepository {
    * @param onChange Callback invoked on remote change events.
    * @returns Cleanup unsubscribe function.
    */
-  subscribeChanges(onChange: () => void): () => void { return supabaseSubscribeRealtime(this.client, onChange); }
+  subscribeChanges(onChange: (table?: string) => void): () => void { return supabaseSubscribeRealtime(this.client, onChange); }
 
   /**
    * Add a whitelisted email & profile in Supabase.

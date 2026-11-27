@@ -94,6 +94,8 @@ export interface CreateResourceInput {
 
 export interface HubRepository {
   readonly mode: "demo" | "live";
+  getClient?: () => unknown;
+  refreshTable?: (table: string, current: HubDataset) => Promise<HubDataset>;
   getSession: () => Promise<AuthSession | null>;
   login: (input: LoginInput) => Promise<AuthSession>;
   logout: () => Promise<void>;
@@ -122,7 +124,7 @@ export interface HubRepository {
   restoreArchivedItem: (entity: "tasks" | "announcements" | "resources", id: string) => Promise<void>;
   acknowledgeItem: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
   submitAdvisorReview: (entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string) => Promise<void>;
-  subscribeChanges?: (onChange: () => void) => () => void;
+  subscribeChanges?: (onChange: (table?: string) => void) => () => void;
   addWhitelistEntry: (entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }) => Promise<void>;
   updateWhitelistEntry: (email: string, patch: Partial<AllowedEmail>) => Promise<void>;
   updateRoleTemplate: (role: RoleType, permissions: PermissionMap) => Promise<RoleTemplate>;

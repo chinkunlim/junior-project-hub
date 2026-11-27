@@ -1,7 +1,7 @@
 /**
  * @file Shared Loading, Empty, Error, Toast, and Modal shell components.
  */
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icons.tsx";
 
 /**
@@ -81,23 +81,71 @@ export function ToastBar(props: { readonly message: string | null }) {
 }
 
 /**
+ * Trap Tab focus within an open modal container and handle Escape dismissal.
+ * @param open Whether modal is currently visible.
+ * @param disableDismiss Optional guard disabling Escape/backdrop close.
+ * @param containerRef Reference to dialog card DOM element.
+ * @param onClose Close callback.
+ */
+function useModalAccessibility(
+  open: boolean,
+  disableDismiss: boolean,
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  onClose: () => void,
+): void {
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const focusables = containerRef.current?.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    );
+    focusables?.[0]?.focus();
+    /**
+     * Handle Escape close and Tab cycling inside open modal dialog.
+     * @param e Keyboard event.
+     */
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !disableDismiss) { e.preventDefault(); onClose(); return; }
+      if (e.key !== "Tab" || !focusables || focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => { window.removeEventListener("keydown", onKeyDown); prevFocus?.focus?.(); };
+  }, [open, disableDismiss, containerRef, onClose]);
+}
+
+/**
  * Render accessible centered modal dialog container.
  * @param props Open flag, title, close callback, and modal body children.
+ * Optional `disableDismiss` prevents accidental close during busy writes.
  * @returns Modal overlay JSX or null.
  */
 export function ModalShell(props: {
   readonly open: boolean;
   readonly title: string;
+  readonly disableDismiss?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
+  // Refs: ISSUE-002 — support Escape close, backdrop click close, initial focus, and Tab focus trap.
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  useModalAccessibility(props.open, Boolean(props.disableDismiss), cardRef, props.onClose);
   if (!props.open) return null;
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={props.title}>
-      <div className="modal-card stack">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={props.title}
+      onClick={(e) => { if (e.target === e.currentTarget && !props.disableDismiss) props.onClose(); }}
+    >
+      <div className="modal-card stack" ref={cardRef}>
         <div className="card-head" style={{ marginBottom: 0 }}>
           <div className="h2">{props.title}</div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onClose}>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={props.disableDismiss} onClick={props.onClose}>
             關閉
           </button>
         </div>

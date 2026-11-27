@@ -47,11 +47,12 @@ function buildPresencePayload(
  * Track online team presence, active view module, and currently edited item with 8s heartbeats.
  * @param user Currently authenticated member profile or null.
  * @param activeView Current workspace view identifier.
+ * @param sharedClient Optional authenticated SupabaseClient shared from repository.
  * @returns Active online peers list and `setEditingTarget` updater.
  */
-export function usePresence(user: MemberProfile | null, activeView: string) {
+export function usePresence(user: MemberProfile | null, activeView: string, sharedClient?: unknown) {
   const sessionId = useMemo(() => makeSessionId(), []);
-  const controller = useMemo(() => createWorkspacePresence(sessionId), [sessionId]);
+  const controller = useMemo(() => createWorkspacePresence(sessionId, sharedClient), [sessionId, sharedClient]);
   const [peers, setPeers] = useState<PresenceMember[]>([]);
   const [target, setTarget] = useState<{ readonly id: string | null; readonly title: string | null }>({ id: null, title: null });
 

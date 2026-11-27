@@ -1,7 +1,7 @@
 /**
  * @file Dual-mode real-time presence adapter (cross-tab localStorage in Demo Mode, Realtime Presence in Live Mode).
  */
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { loadWebEnv } from "../config/env.ts";
 import { createLogger } from "../config/logger.ts";
 import { pruneStalePresence, type PresenceMember } from "../domain/presence.ts";
@@ -136,14 +136,17 @@ function flattenRealtimeState(state: Record<string, unknown[]>): PresenceMember[
 /**
  * Create Supabase Live Mode Realtime Presence controller synced across all online browsers.
  * @param options Supabase URL, anon key, and unique tab sessionId.
+ * Supports optional shared SupabaseClient in options.
  * @returns PresenceController instance.
  */
 export function createSupabasePresenceController(options: {
   readonly url: string;
   readonly anonKey: string;
   readonly sessionId: string;
+  readonly client?: SupabaseClient;
 }): PresenceController {
-  const client = createClient(options.url, options.anonKey);
+  // Refs: ISSUE-001 — reuse authenticated repository SupabaseClient when provided.
+  const client = options.client ?? createClient(options.url, options.anonKey);
   const channel = client.channel("jph-online-presence", { config: { presence: { key: options.sessionId } } });
   let latest: PresenceMember | null = null;
   let subscribed = false;
@@ -189,12 +192,13 @@ export function createSupabasePresenceController(options: {
 /**
  * Instantiate the active environment's PresenceController (Supabase Live vs Demo localStorage).
  * @param sessionId Unique browser tab identifier.
+ * @param sharedClient Optional authenticated SupabaseClient shared from repository.
  * @returns Configured PresenceController.
  */
-export function createWorkspacePresence(sessionId: string): PresenceController {
+export function createWorkspacePresence(sessionId: string, sharedClient?: unknown): PresenceController {
   const env = loadWebEnv();
   if (env.mode === "live") {
-    return createSupabasePresenceController({ url: env.supabaseUrl, anonKey: env.supabaseAnonKey, sessionId });
+    return createSupabasePresenceController({ url: env.supabaseUrl, anonKey: env.supabaseAnonKey, sessionId, client: sharedClient as SupabaseClient | undefined });
   }
   return createLocalPresenceController({ sessionId });
 }

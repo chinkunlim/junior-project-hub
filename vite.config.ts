@@ -24,6 +24,19 @@ export default defineConfig({
   build: {
     outDir: path.resolve(ROOT_DIR, "dist"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Refs: ISSUE-002 — isolate heavy third-party charts and Supabase SDK into cacheable vendor chunks.
+        manualChunks(id) {
+          if (id.includes("node_modules/recharts") || id.includes("node_modules/d3-") || id.includes("node_modules/victory-vendor")) {
+            return "vendor-charts";
+          }
+          if (id.includes("node_modules/@supabase")) return "vendor-supabase";
+          if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "vendor-react";
+          return undefined;
+        },
+      },
+    },
   },
   resolve: {
     alias: {

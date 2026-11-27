@@ -98,14 +98,25 @@ function useAuthCallbacks(params: {
  * Subscribe to cross-tab / Supabase Realtime updates and tab-focus refresh without manual reload.
  * @param repo Repository instance with optional `subscribeChanges`.
  * @param refresh Refresh callback invoked when remote or cross-tab data changes.
+ * @param patchDataset Callback applying incremental single-table update when supported.
  */
-function useLiveSync(repo: ReturnType<typeof createHubRepository>, refresh: () => Promise<void>) {
+function useLiveSync(
+  repo: ReturnType<typeof createHubRepository>,
+  refresh: () => Promise<void>,
+  patchDataset: (table: string) => void,
+) {
   useEffect(() => {
     let timer: number | null = null;
-    /** Debounce remote realtime/storage callbacks to avoid redundant fetches. */
-    const schedule = () => {
+    /**
+     * Debounce remote realtime/storage callbacks to avoid redundant fetches.
+     * @param table Optional changed table name.
+     */
+    const schedule = (table?: string) => {
       if (timer) window.clearTimeout(timer);
-      timer = window.setTimeout(() => { void refresh(); }, 400);
+      timer = window.setTimeout(() => {
+        if (table && repo.refreshTable) patchDataset(table);
+        else void refresh();
+      }, 400);
     };
     const unsub = repo.subscribeChanges ? repo.subscribeChanges(schedule) : () => {};
     /** Refresh snapshot when the user switches back to this browser tab. */
@@ -116,7 +127,7 @@ function useLiveSync(repo: ReturnType<typeof createHubRepository>, refresh: () =
       unsub();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [repo, refresh]);
+  }, [repo, refresh, patchDataset]);
 }
 
 /**
@@ -162,20 +173,21 @@ export function useHubApp() {
     } finally { setLoading(false); }
   }, [repo, setErrorMsg]);
 
+  const patchDataset = useCallback((table: string) => {
+    if (!repo.refreshTable) { void refresh(); return; }
+    setDataset((cur) => {
+      if (!cur) { void refresh(); return cur; }
+      void repo.refreshTable!(table, cur).then(setDataset).catch(() => void refresh());
+      return cur;
+    });
+  }, [repo, refresh]);
   useEffect(() => { void refresh(); }, [refresh]);
-  useLiveSync(repo, refresh);
-
+  useLiveSync(repo, refresh, patchDataset);
   const runAction = useCallback(async (action: () => Promise<unknown>, successToast?: string) => {
     setErrorMsg(null);
-    try {
-      await action(); await refresh();
-      if (successToast) notify(successToast);
-    } catch (err) {
-      logger.warn("action failed", err instanceof Error ? err.message : "操作失敗");
-      setErrorMsg(err instanceof Error ? err.message : "操作失敗");
-    }
+    try { await action(); await refresh(); if (successToast) notify(successToast); }
+    catch (err) { const m = err instanceof Error ? err.message : "操作失敗"; logger.warn("action failed", m); setErrorMsg(m); }
   }, [notify, refresh, setErrorMsg]);
-
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
   const activePrefs = dataset ? dataset.user_preferences[session?.user.email ?? "s001@example.edu"] ?? DEFAULT_USER_PREFS : DEFAULT_USER_PREFS;
   return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, login, logout };

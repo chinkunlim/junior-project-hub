@@ -1,7 +1,7 @@
 /**
  * @file Root React application shell connecting NotebookLM Studio Dock, Topbar, LoginGate, and all 8 views.
  */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { collectArchivedItems, filterActiveDataset } from "./domain/archive.ts";
 import { buildUserNotifications, countUnreadNotifications } from "./domain/notifications.ts";
 import type { PresenceMember } from "./domain/presence.ts";
@@ -16,14 +16,16 @@ import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
 import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
 import { useHubApp } from "./ui/hooks/useHubApp.ts";
 import { usePresence } from "./ui/hooks/usePresence.ts";
-import { AdminView } from "./ui/views/admin/AdminView.tsx";
-import { AuditView } from "./ui/views/audit/AuditView.tsx";
-import { CustomizeView } from "./ui/views/customize/CustomizeView.tsx";
-import { MeetingsView } from "./ui/views/meetings/MeetingsView.tsx";
-import { OverviewView } from "./ui/views/overview/OverviewView.tsx";
-import { ResourcesView } from "./ui/views/resources/ResourcesView.tsx";
-import { ScheduleView } from "./ui/views/schedule/ScheduleView.tsx";
-import { TasksView } from "./ui/views/tasks/TasksView.tsx";
+
+// Refs: ISSUE-002 — split heavy view trees (Recharts/Admin/Tables) into lazy route chunks.
+const AdminView = lazy(() => import("./ui/views/admin/AdminView.tsx").then((m) => ({ default: m.AdminView })));
+const AuditView = lazy(() => import("./ui/views/audit/AuditView.tsx").then((m) => ({ default: m.AuditView })));
+const CustomizeView = lazy(() => import("./ui/views/customize/CustomizeView.tsx").then((m) => ({ default: m.CustomizeView })));
+const MeetingsView = lazy(() => import("./ui/views/meetings/MeetingsView.tsx").then((m) => ({ default: m.MeetingsView })));
+const OverviewView = lazy(() => import("./ui/views/overview/OverviewView.tsx").then((m) => ({ default: m.OverviewView })));
+const ResourcesView = lazy(() => import("./ui/views/resources/ResourcesView.tsx").then((m) => ({ default: m.ResourcesView })));
+const ScheduleView = lazy(() => import("./ui/views/schedule/ScheduleView.tsx").then((m) => ({ default: m.ScheduleView })));
+const TasksView = lazy(() => import("./ui/views/tasks/TasksView.tsx").then((m) => ({ default: m.TasksView })));
 
 /**
  * Download generated Markdown weekly progress report in browser.
@@ -248,7 +250,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
   const ds = app.dataset!;
   const session = app.session!;
-  const presence = usePresence(session.user, app.activeView);
+  const presence = usePresence(session.user, app.activeView, app.repo.getClient?.());
   const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], new Date().toISOString().slice(0, 10));
   return (
     <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
@@ -269,7 +271,9 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
-            <ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} />
+            <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}>
+              <ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} />
+            </Suspense>
           </div>
         </main>
       </div>

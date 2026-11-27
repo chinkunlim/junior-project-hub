@@ -65,7 +65,10 @@ junior-project-hub/
 │   │   └── catalog.json                    # [Skills 目錄] 各 skill 的分層 (core/stack/optional)、觸發時機與指令
 │   ├── tasks/                              # [任務卡] 建立、接手、交接、完成 (agentctl task)
 │   │   ├── TASK-001-implement-junior-project-hub-per.json
-│   │   └── TASK-002-chrome-bdd-rwd.json
+│   │   ├── TASK-002-chrome-bdd-rwd.json
+│   │   ├── TASK-003-ai-spec-002.json
+│   │   ├── TASK-004-supabase-rls-modal-a11y-issue-00.json
+│   │   └── TASK-005-spec-002.json
 │   ├── framework.lock                      # [框架鎖定檔] 框架版本與檔案雜湊，供 update_framework 判斷是否被修改
 │   └── project.toml                        # [專案設定・各專案自訂] 語言、分層、品質門檻、指令、業務規則
 ├── .cursor/                                # [Agent 轉接] Cursor 規則 (自動產生)
@@ -95,12 +98,15 @@ junior-project-hub/
 │   │   ├── LAYOUT_BLUEPRINT.md
 │   │   └── layout_v01_notebooklm_style.html
 │   ├── known-issues/                       # [已知問題庫] 一問題一檔案
+│   │   ├── 001-supabase-live-lock-rls-client.md
+│   │   ├── 002-bundle-size-sync-and-modal-a11y.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
 │   │   └── MEETINGS.md
 │   ├── specs/                              # [功能規格書] PRD / API Contract
 │   │   ├── 001-junior-project-hub-design.md
+│   │   ├── 002-post-audit-enhancements.md
 │   │   ├── _TEMPLATE.md                    # 規格範本
 │   │   └── SPECS.md                        # 規格清單
 │   ├── standards/                          # [工程規範] 依任務載入 (Progressive Disclosure)
@@ -163,7 +169,8 @@ junior-project-hub/
 │   │   ├── 002_phase_early_start.sql
 │   │   ├── 003_soft_delete_archive.sql
 │   │   ├── 004_discussion_phase_link.sql
-│   │   └── 005_collaboration_enhancements.sql
+│   │   ├── 005_collaboration_enhancements.sql
+│   │   └── 006_rls_rpc_and_locks.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
@@ -172,6 +179,7 @@ junior-project-hub/
 │   ├── environmentGuard.test.js
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js
+│   ├── issueFixes.test.mjs
 │   ├── publishMeeting.test.js
 │   ├── supabaseRepository.test.js
 │   └── supabaseSqlContract.test.js
