@@ -10,7 +10,7 @@ import type {
   RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
-import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteResource, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
 import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
@@ -209,6 +209,7 @@ export class DemoRepository implements HubRepository {
    * @returns Created ScheduleEvent.
    */
   async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> { const res = applyCreateEvent(this.dataset, requirePerm(this.actor(), "schedule.manage", "管理行程與 Meeting"), input); this.save(res.next); return res.event; }
+  async deleteScheduleEvent(eventId: string): Promise<void> { this.save(applyDeleteEvent(this.dataset, requirePerm(this.actor(), "schedule.manage", "刪除行程事件"), eventId)); }
 
   /**
    * Toggle a pre-meeting checklist item inside a schedule event.

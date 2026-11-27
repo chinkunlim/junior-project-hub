@@ -82,6 +82,24 @@ export function applyCreateEvent(
 }
 
 /**
+ * Remove a schedule event from the Demo dataset and record an Audit Log entry.
+ * @param dataset Current HubDataset.
+ * @param actor Authenticated actor performing deletion.
+ * @param eventId Target ScheduleEvent ID.
+ * @returns Updated HubDataset without the deleted event.
+ */
+export function applyDeleteEvent(dataset: HubDataset, actor: MemberProfile, eventId: string): HubDataset {
+  const target = dataset.schedule_events.find((e) => e.id === eventId);
+  if (!target) throw new Error(`找不到行程事件 (${eventId})`);
+  const schedule_events = dataset.schedule_events.filter((e) => e.id !== eventId);
+  return appendAudit({ ...dataset, schedule_events }, actor, {
+    module: "schedule", action: "delete", target_id: target.id, target_title: target.title,
+    before_data: { event_type: target.event_type, start_at: target.start_at }, after_data: null,
+    summary: `刪除行程「${target.title}」`,
+  });
+}
+
+/**
  * Create a meeting note and sync advisor feedback if linked to a schedule event.
  * @param dataset Current dataset.
  * @param actor Authorized member.

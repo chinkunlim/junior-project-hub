@@ -51,6 +51,7 @@ export function ScheduleView(props: {
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
   readonly onCreateEvent: (input: CreateEventInput) => Promise<void>;
+  readonly onDeleteEvent: (eventId: string) => void;
   readonly onToggleEventChecklist: (eventId: string, itemId: string) => void;
   readonly onSaveFeedback: (eventId: string, feedback: string) => void;
 }) {
@@ -136,9 +137,11 @@ export function ScheduleView(props: {
           <AdvisorMeetingPanel
             events={props.dataset.schedule_events}
             selectedEventId={selectedEventId}
+            canDelete={canManageDates}
             onSelectEvent={setSelectedEventId}
             onToggleChecklist={props.onToggleEventChecklist}
             onSaveFeedback={props.onSaveFeedback}
+            onDeleteEvent={props.onDeleteEvent}
           />
         }
       />

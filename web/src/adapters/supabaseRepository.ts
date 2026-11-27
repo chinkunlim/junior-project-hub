@@ -209,6 +209,12 @@ export class SupabaseRepository implements HubRepository {
   async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> { return unwrapSupabase("schedule_events.insert", await this.client.from("schedule_events").insert({ ...input, status: "upcoming", feedback: "" }).select("*").single()) as ScheduleEvent; }
 
   /**
+   * Delete a schedule event from Supabase (requires `schedule.manage` RLS permission).
+   * @param eventId Target ScheduleEvent ID.
+   */
+  async deleteScheduleEvent(eventId: string): Promise<void> { unwrapSupabase("schedule_events.delete", await this.client.from("schedule_events").delete().eq("id", eventId)); }
+
+  /**
    * Toggle a schedule event's checklist item inside JSONB array.
    * @param eventId Event ID.
    * @param itemId Checklist item ID.

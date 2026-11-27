@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import type { CreateEventInput } from "../../../adapters/repository.ts";
 import { buildGoogleCalendarUrl } from "../../../domain/calendar.ts";
 import type { EventType, MemberProfile, ScheduleEvent } from "../../../domain/types.ts";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { CustomSelect } from "../../components/CustomSelect.tsx";
+import { Icon } from "../../components/Icons.tsx";
 import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
 
@@ -101,13 +103,16 @@ function renderChecklistWithMentions(text: string) {
 export function AdvisorMeetingPanel(props: {
   readonly events: readonly ScheduleEvent[];
   readonly selectedEventId: string;
+  readonly canDelete?: boolean;
   readonly onSelectEvent: (id: string) => void;
   readonly onToggleChecklist: (eventId: string, itemId: string) => void;
   readonly onSaveFeedback: (eventId: string, feedback: string) => void;
+  readonly onDeleteEvent?: (eventId: string) => void;
 }) {
   const advisorEvents = props.events.filter((e) => e.event_type === "advisor_meeting");
   const active = props.events.find((e) => e.id === props.selectedEventId) ?? advisorEvents[0] ?? props.events[0] ?? null;
   const [feedbackDraft, setFeedbackDraft] = useState(active?.feedback ?? "");
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   if (!active) {
     return (
@@ -144,9 +149,34 @@ export function AdvisorMeetingPanel(props: {
       </div>
       {active.agenda ? <div className="small muted">{active.agenda}</div> : null}
 
-      <a className="btn btn-soft btn-sm" href={buildGoogleCalendarUrl(active)} target="_blank" rel="noreferrer">
-        加入 Google 日曆（預填議程）
-      </a>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <a className="btn btn-soft btn-sm" href={buildGoogleCalendarUrl(active)} target="_blank" rel="noreferrer">
+          加入 Google 日曆（預填議程）
+        </a>
+        {props.canDelete && props.onDeleteEvent ? (
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Icon name="trash" />
+            刪除行程
+          </button>
+        ) : null}
+      </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="確定刪除此行程事件？"
+        message={`刪除「${active.title}」後將從行程表與行事曆移除，並寫入 Audit Log。`}
+        confirmLabel="確認刪除"
+        danger
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          props.onDeleteEvent?.(active.id);
+        }}
+      />
 
       {active.checklist.length ? (
         <div className="subcard stack" style={{ gap: 8, fontSize: 13 }}>

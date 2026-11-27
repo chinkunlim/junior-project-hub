@@ -126,6 +126,7 @@ function ActiveWorkspaceView(ctx: {
         onAddDiscussionReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出階段討論回覆", "discussions")}
         onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已同步更新討論解決狀態", "discussions")}
         onCreateEvent={(inp) => app.runAction(() => app.repo.createScheduleEvent(inp), "已新增行程並寫入 Audit Log")}
+        onDeleteEvent={(eId) => void app.runAction(() => app.repo.deleteScheduleEvent(eId), "已刪除行程事件")}
         onToggleEventChecklist={(eId, iId) => void app.runAction(() => app.repo.toggleEventChecklistItem(eId, iId))}
         onSaveFeedback={(eId, fb) => void app.runAction(() => app.repo.updateEventFeedback(eId, fb), "已儲存指導老師回饋")}
       />
