@@ -108,8 +108,18 @@ export function supabaseSubscribeRealtime(client: SupabaseClient, onChange: (tab
   const maybeClient = client as unknown as {
     channel?: (name: string) => { on: (evt: string, cfg: Record<string, string>, cb: () => void) => unknown; subscribe: () => unknown };
     removeChannel?: (ch: unknown) => void;
+    auth?: { onAuthStateChange?: (cb: (event: string) => void) => { data?: { subscription?: { unsubscribe?: () => void } } } };
   };
-  if (typeof maybeClient.channel !== "function") return () => {};
+  const authSub = typeof maybeClient.auth?.onAuthStateChange === "function"
+    ? maybeClient.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") {
+          onChange();
+        }
+      })
+    : null;
+  if (typeof maybeClient.channel !== "function") {
+    return () => authSub?.data?.subscription?.unsubscribe?.();
+  }
   const ch = maybeClient.channel("jph-collab-live");
   const cfg = { event: "*", schema: "public" };
   // Refs: ISSUE-002 — emit table name so LiveSync can refetch just the changed collection.
@@ -117,7 +127,10 @@ export function supabaseSubscribeRealtime(client: SupabaseClient, onChange: (tab
     ch.on("postgres_changes", { ...cfg, table: tbl }, () => onChange(tbl));
   }
   ch.subscribe();
-  return () => maybeClient.removeChannel?.(ch);
+  return () => {
+    authSub?.data?.subscription?.unsubscribe?.();
+    maybeClient.removeChannel?.(ch);
+  };
 }
 
 /**

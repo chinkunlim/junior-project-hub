@@ -78,8 +78,16 @@ export class SupabaseRepository implements HubRepository {
   async login(input: LoginInput): Promise<AuthSession> {
     const email = input.email.trim().toLowerCase();
     if (input.method === "magic_link") {
-      const { error } = await this.client.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
-      if (error) throw new Error(`Magic Link 寄送失敗：${error.message}`);
+      const redirectTo = window.location.origin && window.location.pathname
+        ? `${window.location.origin}${window.location.pathname}`
+        : window.location.href;
+      const { error } = await this.client.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } });
+      if (error) {
+        if (error.message.toLowerCase().includes("rate limit")) {
+          throw new Error("Magic Link 寄送次數已達 Supabase 免費版每小時上限（約 2 封），請改用「信箱密碼登入」或於 Supabase 綁定自訂 SMTP。");
+        }
+        throw new Error(`Magic Link 寄送失敗：${error.message}`);
+      }
       throw new Error(`已寄送免密碼登入連結至 ${email}，請查收信箱並點擊連結進入工作區。`);
     }
     const { error } = await this.client.auth.signInWithPassword({ email, password: input.password || "" });
