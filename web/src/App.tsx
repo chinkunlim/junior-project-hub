@@ -279,7 +279,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           <TopbarGreeting
             settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
             unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)}
-            members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
+            onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
             onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }}
             onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()}
           />

@@ -2,7 +2,7 @@
  * @file Shared Loading, Empty, Error, Toast, and Modal shell components.
  */
 import { useEffect, useRef, type ReactNode } from "react";
-import { Icon } from "./Icons.tsx";
+import { Icon, MonsterMark } from "./Icons.tsx";
 
 /**
  * Render non-blocking loading placeholder card.
@@ -30,7 +30,8 @@ export function EmptyState(props: {
   readonly onAction?: () => void;
 }) {
   return (
-    <div className="subcard stack" style={{ textAlign: "center", padding: "28px" }}>
+    <div className="subcard stack" style={{ textAlign: "center", padding: "28px", alignItems: "center" }}>
+      <span className="muted"><MonsterMark size={30} /></span>
       <div style={{ fontWeight: 700 }}>{props.title}</div>
       <div className="small muted">{props.description}</div>
       {props.actionLabel && props.onAction ? (

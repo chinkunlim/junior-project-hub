@@ -9,6 +9,9 @@ All notable changes to **junior-project-hub** are documented here
 - feat(hub): implement Junior Project Hub web app, Supabase SQL/Edge Functions, GAS bridge, and meeting publisher (by `@Antigravity`)
 - feat(collab): add AI bundle publisher, TaskInspector editor/GAS upload, Gantt date editor, and Overview My Focus (by `@antigravity`)
 
+### Changed
+- style(ui): add MonsterMark emblem, declutter topbar menu, reduce pill fatigue, and refine typography (by `@antigravity`)
+
 ### Fixed
 - fix(live): resolve ISSUE-001 and ISSUE-002 (optimistic lock, RLS RPC, shared client, code splitting, modal a11y) (by `@antigravity`)
 

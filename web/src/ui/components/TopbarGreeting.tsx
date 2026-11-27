@@ -1,11 +1,65 @@
 /**
  * @file Topbar navigation header and personalized warm greeting + daily micro-humor quote banner.
  */
+import { useEffect, useRef, useState } from "react";
 import { formatGreeting, pickDailyQuote } from "../../domain/greetings.ts";
 import type { PresenceMember } from "../../domain/presence.ts";
 import type { MemberProfile, ProjectSettings } from "../../domain/types.ts";
 import { Icon } from "./Icons.tsx";
 import { PresenceBar } from "./PresenceBar.tsx";
+
+/**
+ * Render collapsible user account & secondary workspace actions popover menu.
+ * @param props Signed-in user, mode, member list, and secondary action callbacks.
+ * @returns Compact user trigger + popover JSX.
+ */
+function TopbarUserMenu(props: {
+  readonly user: MemberProfile;
+  readonly mode: "demo" | "live";
+  readonly activeMemberCount: number;
+  readonly members: readonly MemberProfile[];
+  readonly onExportWeekly: () => void;
+  readonly onOpenBundle?: () => void;
+  readonly onSwitchActor: (email: string) => void;
+  readonly onLogout: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    /** Close menu when clicking outside wrapper. @param e Pointer event. */
+    const onOutside = (e: MouseEvent) => { if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false); };
+    /** Close menu on Escape key. @param e Keyboard event. */
+    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onEsc);
+    return () => { window.removeEventListener("mousedown", onOutside); window.removeEventListener("keydown", onEsc); };
+  }, [open]);
+
+  return (
+    <div className="user-menu-wrap" ref={wrapRef}>
+      <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen((cur) => !cur)}>
+        <span>{props.user.nickname}</span>
+        <span className="small muted">{open ? "▲" : "▾"}</span>
+      </button>
+      {open ? (
+        <div className="user-menu-pop stack" role="menu">
+          <div className="small muted">
+            <i className="dot" /> {props.mode === "live" ? "Supabase Live" : "Demo 體驗模式"} · {props.activeMemberCount} 位成員
+          </div>
+          {props.mode === "demo" ? (
+            <select className="select" style={{ fontSize: 12.5 }} aria-label="切換 Demo 身分" value={props.user.email} onChange={(e) => { props.onSwitchActor(e.target.value); setOpen(false); }}>
+              {props.members.filter((m) => m.is_active).map((m) => <option key={m.email} value={m.email}>{m.display_name} ({m.role})</option>)}
+            </select>
+          ) : null}
+          {props.onOpenBundle ? <button type="button" className="btn btn-soft btn-sm" onClick={() => { setOpen(false); props.onOpenBundle?.(); }}>AI 批次發佈匯入</button> : null}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOpen(false); props.onExportWeekly(); }}><Icon name="download" />匯出本週進度報告</button>
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => { setOpen(false); props.onLogout(); }}><Icon name="logout" />登出帳號</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * Render workspace topbar and personalized nickname greeting + daily quote card.
@@ -22,6 +76,7 @@ export function TopbarGreeting(props: {
   readonly onGoOverview: () => void;
   readonly onOpenSearch: () => void;
   readonly onOpenNotifications: () => void;
+  readonly onOpenBundle?: () => void;
   readonly onExportWeekly: () => void;
   readonly onNewTask: () => void;
   readonly onSwitchActor: (email: string) => void;
@@ -38,81 +93,24 @@ export function TopbarGreeting(props: {
       <header className="topbar">
         <div className="brand" role="button" tabIndex={0} onClick={props.onGoOverview}>
           <span className="brand-title">{props.settings.title}</span>
-          <span className="brand-sub">
-            {props.settings.department} · 指導老師：{props.settings.advisor_name}
-          </span>
+          <span className="brand-sub">{props.settings.department} · 指導老師：{props.settings.advisor_name}</span>
         </div>
-
-        <div className="status">
-          <span>
-            <i className="dot" />
-            {props.mode === "live" ? "Supabase Live 模式" : "Demo 完整體驗模式"}
-          </span>
-          <PresenceBar peers={props.onlinePeers} selfEmail={props.user.email} />
-          <span className="num">{props.activeMemberCount} 位白名單成員</span>
-          {props.mode === "demo" ? (
-            <select
-              className="select"
-              style={{ width: "auto", padding: "4px 10px", fontSize: "12.5px" }}
-              aria-label="切換 Demo 身分"
-              value={props.user.email}
-              onChange={(e) => props.onSwitchActor(e.target.value)}
-            >
-              {props.members.filter((m) => m.is_active).map((m) => (
-                <option key={m.email} value={m.email}>
-                  {m.display_name} ({m.role})
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-
         <div className="actions">
-          <button type="button" className="btn btn-ghost btn-sm" aria-label="全域快速搜尋" onClick={props.onOpenSearch}>
-            <Icon name="search" />
-            搜尋 ⌘K
+          <PresenceBar peers={props.onlinePeers} selfEmail={props.user.email} />
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="全域快速搜尋" onClick={props.onOpenSearch}><Icon name="search" />搜尋 ⌘K</button>
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="開啟個人通知" onClick={props.onOpenNotifications}>
+            <Icon name="bell" />通知{props.unreadNotificationCount > 0 ? <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>{props.unreadNotificationCount}</span> : null}
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            aria-label="開啟個人通知"
-            onClick={props.onOpenNotifications}
-          >
-            <Icon name="bell" />
-            通知
-            {props.unreadNotificationCount > 0 ? (
-              <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>
-                {props.unreadNotificationCount}
-              </span>
-            ) : null}
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onExportWeekly}>
-            <Icon name="download" />
-            匯出週報
-          </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={props.onNewTask}>
-            <Icon name="plus" />
-            新增任務
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" aria-label="登出" onClick={props.onLogout}>
-            <Icon name="logout" />
-          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={props.onNewTask}><Icon name="plus" />新增任務</button>
+          <TopbarUserMenu user={props.user} mode={props.mode} activeMemberCount={props.activeMemberCount} members={props.members} onExportWeekly={props.onExportWeekly} onOpenBundle={props.onOpenBundle} onSwitchActor={props.onSwitchActor} onLogout={props.onLogout} />
         </div>
       </header>
-
       <div className="greeting-bar">
         <div>
           <div className="greeting-main">{greetingText}</div>
-          {quote.text ? (
-            <div className="quote-line">
-              {quote.isSpecial ? <span className="pill-tag good" style={{ marginRight: 8 }}>今日特別里程碑彩蛋</span> : null}
-              {quote.text}
-            </div>
-          ) : null}
+          {quote.text ? <div className="quote-line">{quote.isSpecial ? <span className="pill-tag good" style={{ marginRight: 8 }}>今日特別里程碑彩蛋</span> : null}{quote.text}</div> : null}
         </div>
-        <span className="pill-tag mono">
-          {props.user.display_name} · {props.user.role}
-        </span>
+        <span className="small muted mono">{props.user.display_name} · {props.user.role}</span>
       </div>
     </>
   );

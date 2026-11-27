@@ -25,9 +25,9 @@ function PhaseRowHeaderActions(props: {
   readonly onStartEarly: () => void;
 }) {
   return (
-    <div className="row" style={{ gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+    <div className="row" style={{ gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
       <span className={`pill-tag ${props.state.pillTone}`}>{props.state.label}</span>
-      <span className={`pill-tag ${props.discSummary.tone}`}>
+      <span className="small muted mono">
         {props.discSummary.label}{props.discSummary.totalReplies ? ` (${props.discSummary.totalReplies})` : ""}
       </span>
       {props.state.canStartEarly && props.canStartEarly ? (
@@ -42,7 +42,7 @@ function PhaseRowHeaderActions(props: {
           開始執行（前置作業）
         </button>
       ) : null}
-      <span className={`pill-tag ${props.state.code === "completed" ? "good" : ""}`}>
+      <span className="small muted">
         {props.expanded ? "收合細項" : "展開細項"}
       </span>
     </div>

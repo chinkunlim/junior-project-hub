@@ -102,3 +102,20 @@ export function Icon(props: { readonly name: IconName; readonly large?: boolean 
     </svg>
   );
 }
+
+/**
+ * Render monochrome geometric Brainie monster brand mark for 《腦中的小怪獸製造所》.
+ * @param props Optional pixel size (defaults to 28).
+ * @returns Brand SVG element.
+ */
+export function MonsterMark(props: { readonly size?: number }) {
+  const s = props.size ?? 28;
+  return (
+    <svg className="monster-mark" width={s} height={s} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 11L6 4l6 4a9 9 0 0 1 8 0l6-4-2 7a10 10 0 0 1 1 5c0 5.5-4.5 10-9 10s-9-4.5-9-10a10 10 0 0 1 1-5z" />
+      <circle cx="12.5" cy="15.5" r="1.2" fill="currentColor" />
+      <circle cx="19.5" cy="15.5" r="1.2" fill="currentColor" />
+      <path d="M12.5 20c2.2 1.4 4.8 1.4 7 0" />
+    </svg>
+  );
+}

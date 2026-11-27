@@ -11,4 +11,4 @@
 | 規格 | 狀態 | 說明 |
 |---|---|---|
 | [`001-junior-project-hub-design.md`](001-junior-project-hub-design.md) | Approved | 大三專案協作中心系統設計規格（NotebookLM Studio 風格、階段甘特圖與細項標註完成者、Google Drive GAS 清單串接＋GitHub、留言與討論區、日報/週報勾選自動化、防竄改 Audit Log 與真實專題數據 `seed/project-seed.json`） |
-| [`002-post-audit-enhancements.md`](002-post-audit-enhancements.md) | Approved | 全面體檢優化規格（AI 全類型批次發佈管線、任務與甘特圖編修強化、我的今日焦點收斂、視覺減法與小怪獸品牌徽章、工程技術債修復） |
+| [`002-post-audit-enhancements.md`](002-post-audit-enhancements.md) | Implemented | 全面體檢優化規格（AI 全類型批次發佈管線、任務與甘特圖編修強化、我的今日焦點收斂、視覺減法與小怪獸品牌徽章、工程技術債修復） |

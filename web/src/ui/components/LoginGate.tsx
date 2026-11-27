@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { AllowedEmail, ProjectSettings } from "../../domain/types.ts";
 import type { LoginInput } from "../../adapters/repository.ts";
-import { Icon } from "./Icons.tsx";
+import { Icon, MonsterMark } from "./Icons.tsx";
 import { ErrorBanner } from "./UiStates.tsx";
 
 /**
@@ -67,9 +67,12 @@ export function LoginGate(props: {
         <div className="grid-2" style={{ gap: 0 }}>
           <div className="login-brand">
             <div className="stack">
-              <span className="pill-tag" style={{ background: "rgba(255,255,255,.12)", color: "#fff", width: "fit-content" }}>
-                Email Whitelist Gate · {props.mode === "live" ? "Supabase Live" : "Demo Mode"}
-              </span>
+              <div className="row" style={{ gap: 10 }}>
+                <MonsterMark size={34} />
+                <span className="pill-tag" style={{ background: "rgba(255,255,255,.12)", color: "#fff", width: "fit-content" }}>
+                  Email Whitelist Gate · {props.mode === "live" ? "Supabase Live" : "Demo Mode"}
+                </span>
+              </div>
               <h1 style={{ fontSize: "26px", lineHeight: 1.25 }}>{props.settings.title}</h1>
               <p className="small" style={{ opacity: 0.82 }}>
                 {props.settings.subtitle}
