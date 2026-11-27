@@ -399,20 +399,31 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   box-shadow: 0 2px 6px rgba(255, 255, 255, .65);
   pointer-events: none;
 }
+.typo-index-row.resource-index-row.is-selected {
+  border-color: var(--primary) !important;
+  border-bottom-color: transparent !important;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
 .resource-accordion {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 280ms var(--ease), opacity 220ms var(--ease);
+  transition: grid-template-rows 260ms var(--ease), opacity 200ms var(--ease);
 }
 .resource-accordion.is-open {
   grid-template-rows: 1fr;
   opacity: 1;
+  border: 1px solid var(--primary);
+  border-top: 1px dashed var(--line);
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+  background: color-mix(in srgb, var(--accent-soft) 28%, var(--surface));
+  margin-bottom: 10px;
 }
 .resource-accordion-inner {
   overflow: hidden;
   min-height: 0;
 }
 .resource-accordion.is-open > .resource-accordion-inner {
-  padding: 12px 4px 16px;
+  padding: 12px 14px 14px;
 }

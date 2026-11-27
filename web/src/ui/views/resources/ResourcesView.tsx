@@ -44,6 +44,7 @@ function resolveResourceCategory(res: HubDataset["resources"][number]): Resource
 function DrivePreviewPanel(props: {
   readonly resource: HubDataset["resources"][number] | null;
   readonly canManage: boolean;
+  readonly onCollapse: () => void;
   readonly onSaveComment: (id: string, description: string) => Promise<void>;
 }) {
   const [commentDraft, setCommentDraft] = useState(props.resource?.description ?? "");
@@ -53,13 +54,7 @@ function DrivePreviewPanel(props: {
     setCommentDraft(props.resource?.description ?? "");
   }, [props.resource?.id, props.resource?.description]);
 
-  if (!props.resource) {
-    return (
-      <div className="card">
-        <EmptyState title="尚未選擇資源" description="點選左側任何 Google Drive 或 GitHub 資源以預覽。" />
-      </div>
-    );
-  }
+  if (!props.resource) return null;
   const embedUrl = toDriveEmbedUrl(props.resource.url);
   const isEmbeddable = embedUrl.includes("docs.google.com/") || embedUrl.includes("drive.google.com/file/");
 
@@ -79,29 +74,32 @@ function DrivePreviewPanel(props: {
   };
 
   return (
-    <div className="card stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <span className="eyebrow">Google Drive 內嵌預覽</span>
-        <a className="btn btn-ghost btn-sm" href={props.resource.url} target="_blank" rel="noreferrer">
-          <Icon name="external" />
-          另開編輯
-        </a>
+        <div className="row" style={{ gap: 6 }}>
+          <a className="btn btn-ghost btn-sm" href={props.resource.url} target="_blank" rel="noreferrer">
+            <Icon name="external" />
+            另開編輯
+          </a>
+          <button type="button" className="btn btn-soft btn-sm" onClick={props.onCollapse}>
+            收合預覽
+          </button>
+        </div>
       </div>
-      <div className="h2">{props.resource.title}</div>
-      <div className="small muted">{props.resource.description || props.resource.url}</div>
       {isEmbeddable ? (
         <div className="stack" style={{ gap: 6 }}>
           <iframe
             title={props.resource.title}
             src={embedUrl}
-            style={{ width: "100%", height: "clamp(280px, 50dvh, 620px)", border: "1px solid var(--line)", borderRadius: "var(--radius-m)" }}
+            style={{ width: "100%", height: "clamp(280px, 50dvh, 620px)", border: "1px solid var(--line)", borderRadius: "var(--radius-m)", background: "var(--surface)" }}
           />
           <div className="small muted">
             若手機或無痕模式因第三方 Cookie 限制顯示無法存取，請點右上角「另開編輯」直接於 Google Drive 開啟。
           </div>
         </div>
       ) : (
-        <div className="subcard stack" style={{ minHeight: 240, justifyContent: "center", textAlign: "center" }}>
+        <div className="subcard stack" style={{ minHeight: 160, justifyContent: "center", textAlign: "center" }}>
           <div style={{ fontWeight: 600 }}>{props.resource.title}</div>
           <div className="small muted">此類型連結（例如 GitHub Repo）請點擊右上角「另開編輯」檢視完整內容。</div>
         </div>
@@ -116,13 +114,22 @@ function DrivePreviewPanel(props: {
             placeholder="為這份文件加上組員備註、版本說明或閱讀重點..."
             onChange={(e) => setCommentDraft(e.target.value)}
           />
-          <div className="row" style={{ justifyContent: "flex-end" }}>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={props.onCollapse}>
+              收合此預覽
+            </button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
               {saving ? "儲存中..." : "儲存備註"}
             </button>
           </div>
         </form>
-      ) : null}
+      ) : (
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onCollapse}>
+            收合此預覽
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -149,6 +156,17 @@ export function ResourcesView(props: {
   const [desc, setDesc] = useState("");
   const [archiveTargetId, setArchiveTargetId] = useState<string | null>(null);
   const canManage = hasPermission(props.user, "resources.manage");
+
+  useEffect(() => {
+    if (!expandedId) return undefined;
+    /**
+     * Collapse inline resource preview when Escape is pressed.
+     * @param e Keyboard event.
+     */
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setExpandedId(""); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expandedId]);
 
   const folderNames = Array.from(
     new Set(props.dataset.resources.map((r) => splitResourceFolder(r.title).folder).filter(Boolean)),
@@ -333,6 +351,7 @@ export function ResourcesView(props: {
                     <DrivePreviewPanel
                       resource={res}
                       canManage={canManage}
+                      onCollapse={() => setExpandedId("")}
                       onSaveComment={(id, description) => props.onUpdateResource(id, { description })}
                     />
                   ) : null}
