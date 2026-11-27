@@ -58,11 +58,11 @@ export class SupabaseRepository implements HubRepository {
   private readonly fallbackDefaults: HubDataset;
 
   /**
-   * Create a SupabaseRepository instance from validated env credentials.
-   * @param options Supabase URL, anon key, and seed fallback baseline.
+   * Create a SupabaseRepository instance from validated env credentials or injected mock client.
+   * @param options Supabase URL, anon key, seed fallback baseline, and optional client for tests.
    */
-  constructor(options: { readonly url: string; readonly anonKey: string; readonly seed: Record<string, unknown> }) {
-    this.client = createClient(options.url, options.anonKey);
+  constructor(options: { readonly url: string; readonly anonKey: string; readonly seed: Record<string, unknown>; readonly client?: SupabaseClient }) {
+    this.client = options.client ?? createClient(options.url, options.anonKey);
     this.fallbackDefaults = buildInitialDemoDataset(options.seed);
     logger.info("SupabaseRepository initialized");
   }

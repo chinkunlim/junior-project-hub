@@ -1,0 +1,147 @@
+/**
+ * @file Offline unit tests for SupabaseRepository using an injected mock SupabaseClient.
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { SupabaseRepository } from "../web/src/adapters/supabaseRepository.ts";
+import { unwrapSupabase } from "../web/src/adapters/supabaseLoader.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SEED = JSON.parse(fs.readFileSync(path.join(ROOT, "seed/project-seed.json"), "utf-8"));
+
+function createQueryChain(resolvedValue) {
+  const chain = {
+    select: () => chain,
+    insert: () => chain,
+    update: () => chain,
+    upsert: () => chain,
+    delete: () => chain,
+    eq: () => chain,
+    order: () => chain,
+    limit: () => chain,
+    maybeSingle: async () => resolvedValue,
+    single: async () => resolvedValue,
+    then: (onFulfilled, onRejected) => Promise.resolve(resolvedValue).then(onFulfilled, onRejected),
+  };
+  return chain;
+}
+
+function createMockSupabase(handlers = {}) {
+  const calls = [];
+  const client = {
+    auth: {
+      getSession: async () => handlers.getSession ?? { data: { session: null }, error: null },
+      signInWithOtp: async (args) => {
+        calls.push({ op: "signInWithOtp", args });
+        return handlers.signInWithOtp ?? { data: {}, error: null };
+      },
+      signInWithPassword: async (args) => {
+        calls.push({ op: "signInWithPassword", args });
+        return handlers.signInWithPassword ?? { data: {}, error: null };
+      },
+      signOut: async () => {
+        calls.push({ op: "signOut" });
+        return { error: null };
+      },
+    },
+    functions: {
+      invoke: async (name, opts) => {
+        calls.push({ op: "invoke", name, opts });
+        return handlers.invoke ?? { data: { ok: true, count: 1 }, error: null };
+      },
+    },
+    from: (table) => {
+      const custom = handlers.from?.(table, calls);
+      if (custom) return custom;
+      return createQueryChain({ data: [], error: null });
+    },
+  };
+  return { client, calls };
+}
+
+test("SupabaseRepository.getSession returns null for inactive or missing profile", async () => {
+  const { client } = createMockSupabase({
+    getSession: { data: { session: { user: { email: "s002@example.edu" } } }, error: null },
+    from: () => createQueryChain({ data: { email: "s002@example.edu", is_active: false }, error: null }),
+  });
+  const repo = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client });
+  assert.equal(await repo.getSession(), null);
+});
+
+test("SupabaseRepository.login supports Magic Link OTP and rejects non-whitelisted password login", async () => {
+  const prevWin = globalThis.window;
+  globalThis.window = { location: { href: "https://example.github.io/hub" } };
+  try {
+    const { client, calls } = createMockSupabase({
+      getSession: { data: { session: { user: { email: "outsider@gmail.com" } } }, error: null },
+      from: () => createQueryChain({ data: null, error: null }),
+    });
+    const repo = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client });
+
+    await assert.rejects(() => repo.login({ email: "advisor@gms.ndhu.edu.tw", method: "magic_link" }), /已寄送免密碼登入連結/);
+    assert.equal(calls.some((c) => c.op === "signInWithOtp" && c.args.email === "advisor@gms.ndhu.edu.tw"), true);
+
+    await assert.rejects(() => repo.login({ email: "outsider@gmail.com", password: "pw", method: "password" }), /白名單/);
+    assert.equal(calls.some((c) => c.op === "signOut"), true);
+  } finally {
+    globalThis.window = prevWin;
+  }
+});
+
+test("SupabaseRepository.getDataset assembles parallel tables, phase checklists, and user preferences", async () => {
+  const { client } = createMockSupabase({
+    from: (table) => {
+      if (table === "phases") return createQueryChain({ data: [{ id: "p1", order_index: 1, title: "Phase 1", start_date: "2026-09-01", end_date: "2026-10-31", deliverables: [], blocked: false, blocked_reason: "" }], error: null });
+      if (table === "phase_checklists") return createQueryChain({ data: [{ id: "c1", phase_id: "p1", title: "Task A", owner_email: "a@b.c", completed: true, completed_by: "王小明", completed_at: "2026-10-20" }], error: null });
+      if (table === "user_preferences") return createQueryChain({ data: [{ email: "s001@example.edu", preferences: { palette: "indigo", mode: "dark", style: "editorial", glass: true, dock_expanded: true, side_pct: 40 } }], error: null });
+      if (table === "project_settings" || table === "email_automation_settings" || table === "report_automation_settings") {
+        return createQueryChain({ data: null, error: null });
+      }
+      return createQueryChain({ data: [], error: null });
+    },
+  });
+  const repo = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client });
+  const ds = await repo.getDataset();
+  assert.equal(ds.phases.length, 1);
+  assert.equal(ds.phases[0].checklist.length, 1);
+  assert.equal(ds.user_preferences["s001@example.edu"].palette, "indigo");
+});
+
+test("SupabaseRepository.createTask invokes send-notification, togglePhaseChecklistItem stamps actor, and resetDemoDataset protects live DB", async () => {
+  const { client, calls } = createMockSupabase({
+    getSession: { data: { session: { user: { email: "s001@example.edu" } } }, error: null },
+    from: (table, callLog) => {
+      const chain = {
+        select: () => chain,
+        insert: (row) => { callLog.push({ op: "insert", table, row }); return chain; },
+        update: (patch) => { callLog.push({ op: "update", table, patch }); return chain; },
+        eq: () => chain,
+        maybeSingle: async () => table === "member_profiles"
+          ? { data: { email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", is_active: true, permissions: {} }, error: null }
+          : { data: null, error: null },
+        single: async () => table === "phase_checklists"
+          ? { data: { id: "p2-1", completed: false }, error: null }
+          : { data: { id: "t-live-1", title: "Live Task", assignees: ["s002@example.edu"] }, error: null },
+        then: (res, rej) => Promise.resolve({ data: [], error: null }).then(res, rej),
+      };
+      return chain;
+    },
+  });
+  const repo = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client });
+  const created = await repo.createTask({ title: "Live Task", assignees: ["s002@example.edu"] });
+  assert.equal(created.id, "t-live-1");
+  assert.equal(calls.some((c) => c.op === "invoke" && c.name === "send-notification"), true);
+
+  await repo.togglePhaseChecklistItem("phase-2", "p2-1");
+  const updateCall = calls.find((c) => c.op === "update" && c.table === "phase_checklists");
+  assert.equal(updateCall.patch.completed, true);
+  assert.equal(updateCall.patch.completed_by, "王小明");
+  assert.ok(updateCall.patch.completed_at);
+
+  await assert.rejects(() => repo.resetDemoDataset(), /Live Mode/);
+  assert.throws(() => unwrapSupabase("test_err", { data: null, error: { message: "RLS denied" } }), /RLS denied/);
+});

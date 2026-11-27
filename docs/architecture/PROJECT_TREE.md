@@ -166,7 +166,9 @@ junior-project-hub/
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js
-│   └── publishMeeting.test.js
+│   ├── publishMeeting.test.js
+│   ├── supabaseRepository.test.js
+│   └── supabaseSqlContract.test.js
 ├── web/
 │   ├── src/
 │   │   ├── adapters/

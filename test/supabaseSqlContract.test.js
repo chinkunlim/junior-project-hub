@@ -1,0 +1,71 @@
+/**
+ * @file Contract tests verifying Supabase SQL schema, RLS policies, immutable audit triggers, and idempotent seed.
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const readSql = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
+
+const EXPECTED_TABLES = [
+  "project_settings",
+  "role_templates",
+  "email_automation_settings",
+  "report_automation_settings",
+  "user_preferences",
+  "allowed_emails",
+  "member_profiles",
+  "phases",
+  "phase_checklists",
+  "tasks",
+  "task_comments",
+  "discussions",
+  "announcements",
+  "schedule_events",
+  "meeting_notes",
+  "resources",
+  "audit_logs",
+  "email_outbox",
+  "weekly_reports",
+];
+
+test("Supabase schema.sql defines all tables non-destructively with zero DROP TABLE", () => {
+  const schema = readSql("supabase/schema.sql");
+  assert.equal(/\bDROP\s+TABLE\b/i.test(schema), false);
+  for (const tbl of EXPECTED_TABLES) {
+    assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}\\b`), `missing table ${tbl}`);
+  }
+});
+
+test("Supabase rls.sql enables RLS on every table and locks audit_logs append-only", () => {
+  const rls = readSql("supabase/rls.sql");
+  for (const tbl of EXPECTED_TABLES) {
+    assert.match(rls, new RegExp(`ALTER TABLE public\\.${tbl} ENABLE ROW LEVEL SECURITY`), `missing RLS on ${tbl}`);
+  }
+  assert.match(rls, /REVOKE UPDATE, DELETE, TRUNCATE ON public\.audit_logs FROM anon, authenticated/);
+  assert.match(rls, /public\.has_permission\('audit\.view_all'\)/);
+});
+
+test("Supabase triggers.sql enforces immutable audit_logs and whitelist sync", () => {
+  const triggers = readSql("supabase/triggers.sql");
+  assert.match(triggers, /BEFORE UPDATE OR DELETE ON public\.audit_logs/);
+  assert.match(triggers, /RAISE EXCEPTION/);
+  assert.match(triggers, /trg_auth_user_whitelist_sync/);
+});
+
+test("Supabase seed.sql is 100% idempotent (ON CONFLICT DO NOTHING) and includes all 6 NDHU members", () => {
+  const seedSql = readSql("supabase/seed.sql");
+  const seedJson = JSON.parse(fs.readFileSync(path.join(ROOT, "seed/project-seed.json"), "utf-8"));
+  const insertCount = (seedSql.match(/\bINSERT INTO\b/gi) || []).length;
+  const conflictCount = (seedSql.match(/ON CONFLICT\s*\([^)]+\)\s*DO NOTHING/gi) || []).length;
+  assert.equal(insertCount > 0, true);
+  assert.equal(conflictCount, insertCount, "every INSERT in seed.sql must use ON CONFLICT (...) DO NOTHING");
+  for (const member of seedJson.allowed_emails) {
+    assert.equal(seedSql.includes(member.email), true, `missing seed member ${member.email}`);
+  }
+  const initMigration = readSql("supabase/migrations/001_init.sql");
+  assert.equal(initMigration.includes(seedSql.trim()), true);
+});
