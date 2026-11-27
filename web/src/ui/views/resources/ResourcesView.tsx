@@ -77,6 +77,7 @@ export function ResourcesView(props: {
   const [url, setUrl] = useState("");
   const [desc, setDesc] = useState("");
   const [archiveTargetId, setArchiveTargetId] = useState<string | null>(null);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const canManage = hasPermission(props.user, "resources.manage");
 
   const filtered = props.dataset.resources.filter((r) => (cat === "all" ? true : r.category === cat));
@@ -174,7 +175,7 @@ export function ResourcesView(props: {
         </div>
       </div>
 
-      <div className="row" style={{ marginBottom: "var(--s4)" }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: "var(--s4)" }}>
         <SegmentedControl
           value={cat}
           onChange={setCat}
@@ -187,10 +188,31 @@ export function ResourcesView(props: {
             { id: "github", label: "GitHub" },
           ]}
         />
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          aria-label={inspectorCollapsed ? "展開 Drive 內嵌預覽" : "收合檢查器"}
+          onClick={() => setInspectorCollapsed((c) => !c)}
+        >
+          {inspectorCollapsed ? (
+            <>
+              <Icon name="chevronLeft" />
+              <span>展開 Drive 內嵌預覽</span>
+            </>
+          ) : (
+            <>
+              <span>收合檢查器</span>
+              <Icon name="chevronRight" />
+            </>
+          )}
+        </button>
       </div>
 
       <ResizableSplit
         restoreLabel="展開 Drive 內嵌預覽"
+        collapsed={inspectorCollapsed}
+        onCollapsedChange={setInspectorCollapsed}
+        hideFloatingToggle
         main={
           <div className="card stack" style={{ gap: 0 }}>
             {filtered.length === 0 ? (
