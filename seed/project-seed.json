@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "project_settings": {
+    "title": "腦中的小怪獸製造所",
+    "subtitle": "以生成式 AI 外化負向想法促進情緒調節之前導性研究",
+    "english_title": "Monster Factory of the Mind: A Feasibility Study of Externalizing Negative Thoughts with Generative AI to Support Emotion Regulation",
+    "department": "國立東華大學諮商與臨床心理學系",
+    "advisor_name": "黃老師",
+    "advisor_email": "",
+    "project_start_date": "2026-09-01",
+    "project_end_date": "2027-06-05",
+    "report_due_date": "2027-04-30",
+    "drive_root_url": "",
+    "gas_bridge_url": "",
+    "google_calendar_embed_url": "",
+    "greeting_templates": {
+      "morning": "早安，{{nickname}}。今天想先推進哪一個階段的進度？",
+      "afternoon": "午安，{{nickname}}。看看本週待辦與小怪獸研究的新動態吧。",
+      "evening": "晚安，{{nickname}}。辛苦了，記得喝口水再整理今天的收穫。"
+    },
+    "daily_quotes": {
+      "enabled": true,
+      "date_specials": {
+        "2026-11-30": "今天是計劃書繳交日！先把文件送出去，晚上的鹹酥雞吃起來特別香。",
+        "2027-01-05": "IRB 送審日：我們和倫理審查之間，只差按下送出的那一根手指頭。",
+        "2027-02-15": "系統版本凍結日：從今天起提示詞不准再手癢亂改，讓小怪獸安心上班。",
+        "2027-03-31": "40 位同學施測關門日！每位參與者都是幫我們把 p 值推向美好的貴人。",
+        "2027-04-30": "專題報告繳交日！把最後一個句點打完，今天你就是全系最帥的學者。"
+      },
+      "pool": [
+        "拖延症說它明天一定會幫你寫，但昨天它也是這樣說的；先開檔案打五分鐘就好！",
+        "腦中的小怪獸很愛加班，但你今天把這一項勾完就可以準時下班。",
+        "完美的初稿不存在，但準時交出去的初稿會自己發光。",
+        "文獻看不完沒關係，先看懂摘要，你已經贏過還沒打開 PDF 的自己。",
+        "研究遇上瓶頸很正常，連大腦的自動化思考都需要重構一下。",
+        "今天進度推進 1% 也算贏，畢竟 1.01 的 365 次方還是很嚇人。",
+        "別跟腦海裡「是不是做不完」的小怪獸吵架，直接勾掉一張待辦給它看。",
+        "改完這段就可以去喝杯手搖飲了，動力有時候就這麼樸實無華。",
+        "統計軟體跑出來的數字不會背叛你，前提是資料有乖乖存好。",
+        "跟組員互相救援一下，大三專題不是一個人的副本，是六個人的團戰。",
+        "如果今天腦袋當機，請先去散步十分鐘；自我疏離一下再回來寫更有感。",
+        "APA 格式雖然很愛挑剔逗號，但搞定它的時候真的很有成就感。",
+        "別擔心系統還沒到 100 分，先讓它穩穩跑起來，我們再一起幫它變可愛。",
+        "每次勾選一個待辦事項，小怪獸的危險程度就會自動下降一格。",
+        "靈感不會自己走進來敲門，但打開 Google Docs 敲五個字通常會把它叫醒。",
+        "今天不求一次寫完十頁，只求把下一次 Meeting 要問老師的問題整理好。",
+        "笑一笑沒煩惱，大不了把今天的煩惱也做成一隻小怪獸收容起來。",
+        "再撐一下，等成果發表週站上台那一刻，現在的每一行筆記都會變成底氣。"
+      ]
+    }
+  },
+  "allowed_emails": [
+    {
+      "email": "s001@example.edu",
+      "student_id": "S001",
+      "display_name": "王小明",
+      "nickname": "小明",
+      "default_role": "admin",
+      "responsibility": "計畫統籌、研究設計、系統開發與 AI 提示設計",
+      "is_active": true
+    },
+    {
+      "email": "s002@example.edu",
+      "student_id": "S002",
+      "display_name": "陳小華",
+      "nickname": "小華",
+      "default_role": "member",
+      "responsibility": "文獻探討、量表中文版與授權確認",
+      "is_active": true
+    },
+    {
+      "email": "s003@example.edu",
+      "student_id": "S003",
+      "display_name": "李小美",
+      "nickname": "小美",
+      "default_role": "member",
+      "responsibility": "怪獸視覺風格與介面設計、使用者測試",
+      "is_active": true
+    },
+    {
+      "email": "s004@example.edu",
+      "student_id": "S004",
+      "display_name": "張小芸",
+      "nickname": "小芸",
+      "default_role": "member",
+      "responsibility": "倫理審查文件、參與者招募、海報製作",
+      "is_active": true
+    },
+    {
+      "email": "s005@example.edu",
+      "student_id": "S005",
+      "display_name": "吳小安",
+      "nickname": "小安",
+      "default_role": "member",
+      "responsibility": "施測與訪談流程規劃、前導測試、質性編碼",
+      "is_active": true
+    },
+    {
+      "email": "s006@example.edu",
+      "student_id": "S006",
+      "display_name": "周小晴",
+      "nickname": "小晴",
+      "default_role": "member",
+      "responsibility": "文獻整理、資料分析、報告統整",
+      "is_active": true
+    }
+  ],
+  "phases": [
+    {
+      "id": "phase-1",
+      "order": 1,
+      "title": "階段一：研究構想與文獻探討",
+      "start_date": "2026-09-01",
+      "end_date": "2026-10-31",
+      "deliverables": ["研究架構", "文獻探討初稿"],
+      "checklist": [
+        {
+          "id": "p1-1",
+          "title": "擬訂研究主題與四項研究問題（H1–H3 與質性探索）",
+          "owner_email": "s001@example.edu",
+          "completed": true,
+          "completed_by": "王小明",
+          "completed_at": "2026-10-20"
+        },
+        {
+          "id": "p1-2",
+          "title": "彙整認知扭曲、情緒調節、外化與 AI 心理介入相關文獻",
+          "owner_email": "s002@example.edu",
+          "completed": true,
+          "completed_by": "陳小華",
+          "completed_at": "2026-10-28"
+        },
+        {
+          "id": "p1-3",
+          "title": "聚焦讀心術、災難化、過度概化、非黑即白四類認知扭曲並完成初稿",
+          "owner_email": "s006@example.edu",
+          "completed": true,
+          "completed_by": "周小晴",
+          "completed_at": "2026-10-31"
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "order": 2,
+      "title": "階段二：計劃書撰寫與系統開發",
+      "start_date": "2026-11-01",
+      "end_date": "2026-12-31",
+      "deliverables": ["專題計劃書", "系統雛形", "研究工具", "倫理審查送件資料"],
+      "checklist": [
+        {
+          "id": "p2-1",
+          "title": "完成大學部專題製作計劃書、報名表與著作使用同意書（11/30 截止）",
+          "owner_email": "s001@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p2-2",
+          "title": "設計系統四大區域流程（事件選擇、怪獸養成、認知重構、怪獸收容）與 JSON Prompt",
+          "owner_email": "s001@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p2-3",
+          "title": "建立六隻基本怪獸視覺風格與互動介面原型",
+          "owner_email": "s003@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p2-4",
+          "title": "規劃雙重危機字詞偵測與轉介畫面（校內諮商中心 / 1925 / 1995 / 1980）",
+          "owner_email": "s001@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p2-5",
+          "title": "確認 SSCS 狀態自我慈悲與 UES 使用者經驗量表中文版與授權",
+          "owner_email": "s002@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p2-6",
+          "title": "備齊研究倫理審查送件文件與知情同意書",
+          "owner_email": "s004@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        }
+      ]
+    },
+    {
+      "id": "phase-3",
+      "order": 3,
+      "title": "階段三：倫理審查與前導測試",
+      "start_date": "2027-01-01",
+      "end_date": "2027-02-15",
+      "deliverables": ["倫理審查通過證明", "修正並凍結版系統"],
+      "checklist": [
+        {
+          "id": "p3-1",
+          "title": "1 月初正式送出研究倫理審查",
+          "owner_email": "s004@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p3-2",
+          "title": "請指導老師審閱系統提示詞與安全規則並凍結系統版本",
+          "owner_email": "s001@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p3-3",
+          "title": "邀請 3–5 名同學進行可用性前導測試並記錄修正介面與流程時間",
+          "owner_email": "s005@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        }
+      ]
+    },
+    {
+      "id": "phase-4",
+      "order": 4,
+      "title": "階段四：招募與正式施測（N = 40）",
+      "start_date": "2027-02-20",
+      "end_date": "2027-03-31",
+      "deliverables": ["前後測資料", "訪談逐字稿", "系統去識別化紀錄"],
+      "checklist": [
+        {
+          "id": "p4-1",
+          "title": "開學後公開招募東華大學 18 歲以上在學學生 40 名（排除助教修課學生）",
+          "owner_email": "s004@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p4-2",
+          "title": "完成 40 人次單次 40 分鐘個別施測（前測 → 系統體驗 → 後測 → 半結構訪談）",
+          "owner_email": "s005@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p4-3",
+          "title": "訪談錄音逐字稿同步轉錄並去識別化後刪除錄音檔",
+          "owner_email": "s005@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        }
+      ]
+    },
+    {
+      "id": "phase-5",
+      "order": 5,
+      "title": "階段五：資料分析",
+      "start_date": "2027-03-25",
+      "end_date": "2027-04-12",
+      "deliverables": ["量化統計分析結果", "質性主題編碼表", "統計圖表"],
+      "checklist": [
+        {
+          "id": "p5-1",
+          "title": "量化分析：成對樣本 t 檢定 / Wilcoxon 符號等級檢定與 Cohen's d",
+          "owner_email": "s006@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p5-2",
+          "title": "系統紀錄統計：怪獸類型分布、認知扭曲分布與各區停留時間",
+          "owner_email": "s001@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p5-3",
+          "title": "質性訪談逐字稿主題分析（Braun & Clarke, 2006）雙人編碼",
+          "owner_email": "s005@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        }
+      ]
+    },
+    {
+      "id": "phase-6",
+      "order": 6,
+      "title": "階段六：報告撰寫、繳交與成果發表",
+      "start_date": "2027-04-08",
+      "end_date": "2027-06-05",
+      "deliverables": ["專題研究報告", "成果發表海報", "系統展示版"],
+      "checklist": [
+        {
+          "id": "p6-1",
+          "title": "撰寫研究結果與討論、APA 第 7 版文獻校對並於 4/30 前繳交報告",
+          "owner_email": "s006@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p6-2",
+          "title": "製作成果發表海報與去識別化「怪獸圖鑑」展示資料",
+          "owner_email": "s004@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        },
+        {
+          "id": "p6-3",
+          "title": "準備成果發表週系統現場展示版（示範情境、不保存觀眾輸入）",
+          "owner_email": "s003@example.edu",
+          "completed": false,
+          "completed_by": null,
+          "completed_at": null
+        }
+      ]
+    }
+  ],
+  "schedule_events": [
+    {
+      "id": "evt-m1",
+      "event_type": "milestone",
+      "title": "報名表與專題計劃書繳交截止",
+      "start_at": "2026-11-30T17:00:00+08:00",
+      "end_at": "2026-11-30T17:00:00+08:00",
+      "location_or_meet": "諮臨系辦",
+      "status": "upcoming"
+    },
+    {
+      "id": "evt-adv-1",
+      "event_type": "advisor_meeting",
+      "title": "指導老師確認會議：研究設計與 IRB 送審前定案",
+      "start_at": "2026-12-03T14:00:00+08:00",
+      "end_at": "2026-12-03T15:00:00+08:00",
+      "location_or_meet": "黃老師研究室",
+      "agenda": "確認與指導老師討論之 8 項研究設計、量表授權與 AI 提示詞界線。",
+      "checklist": [
+        { "id": "ac-1", "title": "是否加入「文字重構」對照組（樣本數由 40 增為雙倍）", "done": false },
+        { "id": "ac-2", "title": "確認計畫主持人與研究倫理審查（IRB）送審單位與時程", "done": false },
+        { "id": "ac-3", "title": "確認 SSCS 短版與 UES 短版中文版來源與使用授權", "done": false },
+        { "id": "ac-4", "title": "確定預計投稿之研討會或期刊目標", "done": false },
+        { "id": "ac-5", "title": "確認招募範圍限定 18 歲以上大學生", "done": false },
+        { "id": "ac-6", "title": "確認使用的 AI 服務廠商、費用分攤與不訓練資料政策", "done": false },
+        { "id": "ac-7", "title": "確認展區保留「記憶重構區」而論文統一稱「認知重構」", "done": false },
+        { "id": "ac-8", "title": "請老師審閱系統提示詞與危機安全規則後凍結版本", "done": false }
+      ],
+      "status": "upcoming"
+    },
+    {
+      "id": "evt-m2",
+      "event_type": "milestone",
+      "title": "研究倫理審查（IRB）送件",
+      "start_at": "2027-01-05T12:00:00+08:00",
+      "end_at": "2027-01-05T12:00:00+08:00",
+      "location_or_meet": "線上審查系統",
+      "status": "upcoming"
+    },
+    {
+      "id": "evt-m3",
+      "event_type": "milestone",
+      "title": "前導測試完成與系統版本凍結",
+      "start_at": "2027-02-15T18:00:00+08:00",
+      "end_at": "2027-02-15T18:00:00+08:00",
+      "location_or_meet": "專題協作中心",
+      "status": "upcoming"
+    },
+    {
+      "id": "evt-m4",
+      "event_type": "milestone",
+      "title": "完成 40 名參與者正式施測與訪談",
+      "start_at": "2027-03-31T18:00:00+08:00",
+      "end_at": "2027-03-31T18:00:00+08:00",
+      "location_or_meet": "東華大學施測室",
+      "status": "upcoming"
+    },
+    {
+      "id": "evt-m5",
+      "event_type": "milestone",
+      "title": "專題研究報告正式繳交截止",
+      "start_at": "2027-04-30T17:00:00+08:00",
+      "end_at": "2027-04-30T17:00:00+08:00",
+      "location_or_meet": "諮臨系辦",
+      "status": "upcoming"
+    },
+    {
+      "id": "evt-m6",
+      "event_type": "milestone",
+      "title": "系上成果發表週（海報＋系統展示）",
+      "start_at": "2027-06-01T09:00:00+08:00",
+      "end_at": "2027-06-05T17:00:00+08:00",
+      "location_or_meet": "國立東華大學",
+      "status": "upcoming"
+    }
+  ],
+  "discussions": [
+    {
+      "id": "disc-1",
+      "title": "待與黃老師確認的 8 項研究與系統決策",
+      "author_email": "s001@example.edu",
+      "status": "open",
+      "items": [
+        "是否加入「文字重構」對照組（影響樣本數與倫理審查內容）",
+        "計畫主持人人選與 IRB 送審單位及費用",
+        "SSCS 短版與 UES 短版中文版授權確認",
+        "預計投稿之研討會或期刊目標",
+        "招募限定 18 歲以上大學生",
+        "AI 服務廠商、經費與 API 資料保存政策",
+        "展區名稱「記憶重構區」與論文用語「認知重構」一致性",
+        "系統提示詞與安全規則審閱後凍結版本"
+      ]
+    }
+  ]
+}

@@ -86,10 +86,14 @@ junior-project-hub/
 │   ├── architecture/                       # [系統架構與資料模型]
 │   │   ├── ARCHITECTURE.md                 # 系統架構總覽 (手動) 與自動報告索引
 │   │   └── PROJECT_TREE.md                 # 完整檔案結構樹 (自動產生)
+│   ├── design/
+│   │   ├── LAYOUT_BLUEPRINT.md
+│   │   └── layout_v01_notebooklm_style.html
 │   ├── known-issues/                       # [已知問題庫] 一問題一檔案
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── specs/                              # [功能規格書] PRD / API Contract
+│   │   ├── 001-junior-project-hub-design.md
 │   │   ├── _TEMPLATE.md                    # 規格範本
 │   │   └── SPECS.md                        # 規格清單
 │   ├── standards/                          # [工程規範] 依任務載入 (Progressive Disclosure)
@@ -125,6 +129,8 @@ junior-project-hub/
 │   └── TEMPLATE_FEEDBACK.md
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
 │   └── agentctl.py                         # [單一入口] 轉呼叫 .agents/bin/agentctl.py
+├── seed/
+│   └── project-seed.json
 ├── src/                                    # 【核心原始碼層】分層與依賴方向定義於 .agents/project.toml
 │   ├── config/                             # [設定層] 唯一允許讀取環境變數的模組、logging 設定
 │   │   ├── index.js

@@ -5,6 +5,9 @@ All notable changes to **junior-project-hub** are documented here
 
 ## [Unreleased]
 
+### Documentation
+- docs(docs): update docs documentation (by `@Antigravity`)
+
 ## [0.1.0] - 2026-11-27
 ### Added
 - Initial project scaffold (framework v3.6.0).
