@@ -15,6 +15,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(resources): add folder filter, folder badge, and move sync description under file title (by `@Antigravity`)
 - feat(schedule): allow admin to delete schedule events with confirmation and audit log (by `@Antigravity`)
 - feat(schedule): fix UTC time display and allow admin to edit schedule events (by `@Antigravity`)
+- feat(customize): add 4-color custom theme palette builder with hex codes (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

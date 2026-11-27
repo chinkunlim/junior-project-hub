@@ -326,6 +326,12 @@ export interface WeeklyReportArchive {
   readonly markdown: string;
 }
 
+export interface CustomPalette {
+  readonly id: string;
+  readonly name: string;
+  readonly colors: readonly [string, string, string, string];
+}
+
 export interface UserPreferences {
   readonly palette: PaletteName;
   readonly mode: ThemeMode;
@@ -339,6 +345,8 @@ export interface UserPreferences {
   readonly zh_font?: string;
   readonly en_font?: string;
   readonly holiday_effect?: HolidayEffectId;
+  readonly custom_palettes?: readonly CustomPalette[];
+  readonly active_custom_palette_id?: string;
 }
 
 export interface HubDataset {

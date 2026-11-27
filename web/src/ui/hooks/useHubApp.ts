@@ -6,6 +6,7 @@ import { createHubRepository } from "../../adapters/createRepository.ts";
 import type { LoginInput } from "../../adapters/repository.ts";
 import { DEFAULT_USER_PREFS } from "../../adapters/seedBuilder.ts";
 import { createLogger } from "../../config/logger.ts";
+import { buildCustomPaletteVars, CUSTOM_PALETTE_CSS_KEYS } from "../../domain/customPalette.ts";
 import { resolveFontStack } from "../../domain/fonts.ts";
 import type { AuthSession, HubDataset, UserPreferences } from "../../domain/types.ts";
 import type { ViewId } from "../components/DockNav.tsx";
@@ -36,17 +37,24 @@ function parseHashTarget(): FocusTarget | null {
 function applyThemeTokens(prefs: UserPreferences): void {
   const root = document.documentElement;
   root.dataset.palette = prefs.palette;
-  if (prefs.mode === "auto") {
-    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    root.dataset.mode = prefersDark ? "dark" : "light";
-  } else {
-    root.dataset.mode = prefs.mode;
-  }
+  const effectiveMode: "light" | "dark" = prefs.mode === "auto"
+    ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : prefs.mode;
+  root.dataset.mode = effectiveMode;
   root.dataset.style = prefs.style;
   root.dataset.glass = prefs.glass ? "on" : "off";
   const fontStack = resolveFontStack(prefs.style, prefs.zh_font, prefs.en_font);
   root.style.setProperty("--font-body", fontStack);
   root.style.setProperty("--font-head", fontStack);
+  const custom = prefs.active_custom_palette_id
+    ? (prefs.custom_palettes ?? []).find((p) => p.id === prefs.active_custom_palette_id)
+    : undefined;
+  if (custom) {
+    const vars = buildCustomPaletteVars(custom.colors, effectiveMode);
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  } else {
+    for (const k of CUSTOM_PALETTE_CSS_KEYS) root.style.removeProperty(k);
+  }
 }
 
 /**
