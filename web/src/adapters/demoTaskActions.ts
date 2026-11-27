@@ -1,6 +1,7 @@
 /**
  * @file Pure dataset mutation helpers for DemoRepository tasks and task comments.
  */
+import { assertSafeHttpUrl } from "../domain/driveUrl.ts";
 import { canEditTask, hasPermission } from "../domain/permissions.ts";
 import type { HubDataset, MemberProfile, Phase, Task, TaskComment } from "../domain/types.ts";
 import { appendAudit, enqueueOutbox, extractMentions, maybeEnqueueTaskAssignEmail, nextId } from "./demoMutations.ts";
@@ -35,12 +36,14 @@ export function applyCreateTask(
   actor: MemberProfile,
   input: CreateTaskInput,
 ): { readonly next: HubDataset; readonly task: Task } {
+  if (!input.title.trim()) throw new Error("任務標題不可為空白。");
+  const safeLinks = (input.drive_links ?? []).map((u) => assertSafeHttpUrl(u, "任務附件"));
   const now = new Date().toISOString();
   const task: Task = {
     id: nextId("task"), title: input.title.trim(), description: input.description ?? "",
     status: input.status ?? "todo", priority: input.priority ?? "medium",
     assignees: input.assignees ?? [], tags: input.tags ?? [], due_date: input.due_date ?? null,
-    phase_id: input.phase_id ?? null, subtasks: [], drive_links: input.drive_links ?? [],
+    phase_id: input.phase_id ?? null, subtasks: [], drive_links: safeLinks,
     blocked: false, blocked_reason: "", blocked_by_task_ids: input.blocked_by_task_ids ?? [],
     created_by: actor.email, created_at: now, updated_at: now,
   };
@@ -81,7 +84,9 @@ export function applyUpdateTask(
     throw new Error("權限不足：未開啟指派負責人 (tasks.assign) 權限。");
   }
   const { expected_updated_at: _ignoreExpected, ...cleanPatch } = patch;
-  const updated: Task = { ...existing, ...cleanPatch, updated_at: new Date().toISOString() };
+  if (cleanPatch.title !== undefined && !cleanPatch.title.trim()) throw new Error("任務標題不可為空白。");
+  const safePatch = cleanPatch.drive_links ? { ...cleanPatch, drive_links: cleanPatch.drive_links.map((u) => assertSafeHttpUrl(u, "任務附件")) } : cleanPatch;
+  const updated: Task = { ...existing, ...safePatch, updated_at: new Date().toISOString() };
   const action = patch.status && patch.status !== existing.status ? "status_change" : patch.assignees ? "assign" : "update";
   let next: HubDataset = {
     ...dataset,
@@ -134,10 +139,11 @@ export function applyAddTaskComment(
 ): { readonly next: HubDataset; readonly comment: TaskComment } {
   const task = dataset.tasks.find((t) => t.id === input.taskId);
   if (!task) throw new Error("找不到任務。");
+  const safeAtt = input.attachmentUrl.trim() ? assertSafeHttpUrl(input.attachmentUrl, "留言附件") : "";
   const mentions = extractMentions(input.body, dataset.member_profiles);
   const comment: TaskComment = {
     id: nextId("cmt"), task_id: input.taskId, author_email: actor.email, author_name: actor.display_name,
-    body: input.body.trim(), mentions, attachment_url: input.attachmentUrl.trim(), created_at: new Date().toISOString(),
+    body: input.body.trim(), mentions, attachment_url: safeAtt, created_at: new Date().toISOString(),
   };
   let next: HubDataset = { ...dataset, task_comments: [...dataset.task_comments, comment] };
   if (mentions.length && dataset.email_automation_settings.enabled) {

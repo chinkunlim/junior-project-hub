@@ -6,6 +6,7 @@ import { collectArchivedItems, filterActiveDataset } from "./domain/archive.ts";
 import { buildUserNotifications, countUnreadNotifications } from "./domain/notifications.ts";
 import type { PresenceMember } from "./domain/presence.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
+import type { PublishBundleResult } from "./domain/publishBundle.ts";
 import { hasPermission } from "./domain/permissions.ts";
 import { AiBundleModal } from "./ui/components/AiBundleModal.tsx";
 import { CommandPalette } from "./ui/components/CommandPalette.tsx";
@@ -225,6 +226,27 @@ function useSearchShortcut(toggleSearch: () => void): void {
 }
 
 /**
+ * Soft-archive every task, announcement, and resource created by the last imported AI bundle.
+ * @param app App hook instance.
+ * @param bundleResult Result containing `created_ids` from last bundle import.
+ * @param clearUndo Callback clearing the undo banner state.
+ */
+async function undoImportedBundle(
+  app: ReturnType<typeof useHubApp>,
+  bundleResult: PublishBundleResult,
+  clearUndo: () => void,
+): Promise<void> {
+  const ids = bundleResult.created_ids;
+  if (!ids) { clearUndo(); return; }
+  await app.runAction(async () => {
+    for (const id of ids.tasks) await app.repo.deleteTask(id);
+    for (const id of ids.announcements) await app.repo.deleteAnnouncement(id);
+    for (const id of ids.resources) await app.repo.deleteResource(id);
+  }, `已撤銷整包「${bundleResult.bundle_title}」並移至封存保險箱`);
+  clearUndo();
+}
+
+/**
  * Render workspace Notification Center and Cmd/Ctrl+K Command Palette modals.
  * @param props App state and modal visibility controls.
  * @returns Overlay modals and toast bar JSX.
@@ -237,6 +259,7 @@ function ShellModals(props: {
   readonly setNotifOpen: (open: boolean) => void;
   readonly setSearchOpen: (open: boolean) => void;
   readonly setBundleOpen: (open: boolean) => void;
+  readonly onBundleImported: (result: PublishBundleResult) => void;
   readonly notifications: ReturnType<typeof buildUserNotifications>;
 }) {
   const { app } = props;
@@ -248,9 +271,35 @@ function ShellModals(props: {
         onSelectItem={(item) => { markReadIds(app, [item.id]); app.navigateTo(item.targetView, item.targetId, item.subTab); props.setNotifOpen(false); }}
       />
       <CommandPalette open={props.searchOpen} dataset={app.dataset!} onClose={() => props.setSearchOpen(false)} onSelectResult={(r) => app.navigateTo(r.targetView, r.targetId, r.subTab)} />
-      <AiBundleModal open={props.bundleOpen} onClose={() => props.setBundleOpen(false)} onImportBundle={(payload) => app.runAction(() => app.repo.importPublishBundle(payload), `已完成批次發佈「${payload.bundle_title}」`)} />
+      <AiBundleModal
+        open={props.bundleOpen} phases={app.dataset!.phases} members={app.dataset!.member_profiles} onClose={() => props.setBundleOpen(false)}
+        onImportBundle={(payload) => app.runAction(async () => { const r = await app.repo.importPublishBundle(payload); if (r.created_ids) props.onBundleImported(r); }, `已完成批次發佈「${payload.bundle_title}」`)}
+      />
       <ToastBar message={app.toastMsg} />
     </>
+  );
+}
+
+/**
+ * Render dismissible banner offering one-click soft-archive undo for the last imported AI bundle.
+ * @param props Bundle result with `created_ids`, undo callback, and dismiss callback.
+ * @returns Banner subcard JSX or null.
+ */
+function BundleUndoBanner(props: {
+  readonly bundleResult: PublishBundleResult | null;
+  readonly onUndo: (bundleResult: PublishBundleResult) => void;
+  readonly onDismiss: () => void;
+}) {
+  const b = props.bundleResult;
+  if (!b) return null;
+  return (
+    <div className="subcard row" style={{ justifyContent: "space-between", marginBottom: "var(--s4)" }}>
+      <span className="small">剛匯入組合包「{b.bundle_title}」（任務 {b.tasks}、公告 {b.announcements}、資源 {b.resources}）</span>
+      <div className="row" style={{ gap: 6 }}>
+        <button type="button" className="btn btn-danger btn-sm" onClick={() => props.onUndo(b)}>撤銷剛才整包匯入</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={props.onDismiss}>忽略</button>
+      </div>
+    </div>
   );
 }
 
@@ -266,6 +315,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [bundleOpen, setBundleOpen] = useState(false);
+  const [lastBundleUndo, setLastBundleUndo] = useState<PublishBundleResult | null>(null);
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
   const ds = app.dataset!;
   const session = app.session!;
@@ -274,27 +324,18 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   return (
     <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
       <div className="shell">
-        <DockNav
-          activeView={app.activeView} user={session.user} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded}
-          onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }}
-          onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))}
-        />
+        <DockNav activeView={app.activeView} user={session.user} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded} onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }} onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))} />
         <main className="main">
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
-          <TopbarGreeting
-            settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
-            unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)}
-            onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
-            onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }}
-            onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()}
-          />
+          <TopbarGreeting settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
+            <BundleUndoBanner bundleResult={lastBundleUndo} onUndo={(b) => void undoImportedBundle(app, b, () => setLastBundleUndo(null))} onDismiss={() => setLastBundleUndo(null)} />
             <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}><ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onOpenNotif={() => setNotifOpen(true)} onOpenSearch={() => setSearchOpen(true)} onOpenBundle={() => setBundleOpen(true)} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} /></Suspense>
           </div>
         </main>
       </div>
-      <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} bundleOpen={bundleOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} setBundleOpen={setBundleOpen} notifications={notifications} />
+      <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} bundleOpen={bundleOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} setBundleOpen={setBundleOpen} onBundleImported={setLastBundleUndo} notifications={notifications} />
     </div>
   );
 }

@@ -2,7 +2,7 @@
  * @file Pure parser and validation contract for AI multi-entity bundle publishing (CLI and web import modal).
  */
 import type { EventType, MeetingType, ResourceCategory, TaskPriority } from "./types.ts";
-import { detectResourceCategory } from "./driveUrl.ts";
+import { assertSafeHttpUrl, detectResourceCategory } from "./driveUrl.ts";
 
 export interface BundleAnnouncementInput {
   readonly title: string;
@@ -83,6 +83,11 @@ export interface PublishBundleResult {
   readonly discussions: number;
   readonly resources: number;
   readonly schedule_events: number;
+  readonly created_ids?: {
+    readonly tasks: readonly string[];
+    readonly announcements: readonly string[];
+    readonly resources: readonly string[];
+  };
 }
 
 /**
@@ -92,14 +97,7 @@ export interface PublishBundleResult {
  * @returns Trimmed valid URL string.
  */
 function assertValidUrl(raw: unknown, label: string): string {
-  const txt = String(raw ?? "").trim();
-  try {
-    const parsed = new URL(txt);
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("protocol");
-    return txt;
-  } catch {
-    throw new Error(`${label} URL 格式不合法：${txt || "(空白)"}`);
-  }
+  return assertSafeHttpUrl(String(raw ?? ""), label);
 }
 
 /**

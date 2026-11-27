@@ -88,13 +88,14 @@ test("ISSUE-002: fetchSingleSupabaseTable refreshes only changed table without r
       const chain = {
         select: () => chain,
         order: () => chain,
-        then: (res, rej) => Promise.resolve({ data: table === "tasks" ? [{ ...baseline.tasks[0], title: "增量更新任務" }] : [], error: null }).then(res, rej),
+        limit: () => chain,
+        then: (res, rej) => Promise.resolve({ data: table === "announcements" ? [{ ...baseline.announcements[0], title: "增量更新公告" }] : [], error: null }).then(res, rej),
       };
       return chain;
     },
   };
-  const next = await fetchSingleSupabaseTable(mockClient, "tasks", baseline, baseline);
-  assert.deepEqual(queriedTables, ["tasks"]);
-  assert.equal(next.tasks[0].title, "增量更新任務");
-  assert.equal(next.announcements.length, baseline.announcements.length);
+  const next = await fetchSingleSupabaseTable(mockClient, "announcements", baseline, baseline);
+  assert.deepEqual(queriedTables.slice().sort(), ["announcements", "audit_logs"]);
+  assert.equal(next.announcements[0].title, "增量更新公告");
+  assert.equal(next.tasks.length, baseline.tasks.length);
 });

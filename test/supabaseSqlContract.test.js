@@ -121,3 +121,13 @@ test("Supabase migration 006_rls_rpc_and_locks.sql secures acknowledge_item and 
   assert.match(m006, /REVOKE ALL ON FUNCTION public\.acknowledge_item\(TEXT, TEXT\) FROM PUBLIC/i);
   assert.match(m006, /GRANT EXECUTE ON FUNCTION public\.submit_advisor_review\(TEXT, TEXT, TEXT, TEXT\) TO authenticated/i);
 });
+
+test("Supabase migration 007_atomic_bundle_rpc.sql secures atomic import_publish_bundle RPC", () => {
+  const m007 = readSql("supabase/migrations/007_atomic_bundle_rpc.sql");
+  assert.match(m007, /CREATE OR REPLACE FUNCTION public\.import_publish_bundle\(p_payload JSONB\)/i);
+  assert.match(m007, /SECURITY DEFINER/i);
+  assert.match(m007, /SET search_path = public/i);
+  assert.match(m007, /public\.is_whitelisted_user\(\)/i);
+  assert.match(m007, /REVOKE ALL ON FUNCTION public\.import_publish_bundle\(JSONB\) FROM PUBLIC/i);
+  assert.match(m007, /GRANT EXECUTE ON FUNCTION public\.import_publish_bundle\(JSONB\) TO authenticated/i);
+});

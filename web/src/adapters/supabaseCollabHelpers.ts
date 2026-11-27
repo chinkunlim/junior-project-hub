@@ -151,13 +151,20 @@ export async function supabaseImportPublishBundle(
   actorName: string,
   bundle: PublishBundlePayload,
 ): Promise<PublishBundleResult> {
-  for (const a of bundle.announcements) unwrapSupabase("bundle.ann", await client.from("announcements").insert({ ...a, author_email: actorEmail, author_name: actorName }));
+  const maybeRpc = client as unknown as { rpc?: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> };
+  if (typeof maybeRpc.rpc === "function") {
+    return unwrapSupabase("bundle.import_rpc", await maybeRpc.rpc("import_publish_bundle", { p_payload: bundle })) as PublishBundleResult;
+  }
+  const createdTasks: string[] = [];
+  const createdAnns: string[] = [];
+  const createdRes: string[] = [];
+  for (const a of bundle.announcements) { const row = unwrapSupabase("bundle.ann", await client.from("announcements").insert({ ...a, author_email: actorEmail, author_name: actorName }).select("id").single()) as { id?: string } | null; if (row?.id) createdAnns.push(row.id); }
   for (const m of bundle.meeting_notes) unwrapSupabase("bundle.meet", await client.from("meeting_notes").insert({ ...m, created_by: actorEmail }));
-  for (const t of bundle.tasks) unwrapSupabase("bundle.task", await client.from("tasks").insert({ ...t, status: "todo", created_by: actorEmail }));
+  for (const t of bundle.tasks) { const row = unwrapSupabase("bundle.task", await client.from("tasks").insert({ ...t, status: "todo", created_by: actorEmail }).select("id").single()) as { id?: string } | null; if (row?.id) createdTasks.push(row.id); }
   for (const p of bundle.phase_updates) { const { phase_id, ...patch } = p; unwrapSupabase("bundle.phase", await client.from("phases").update(patch).eq("id", phase_id)); }
   for (const d of bundle.discussions) unwrapSupabase("bundle.disc", await client.from("discussions").insert({ ...d, author_email: actorEmail, status: "open", replies: [], converted_task_ids: [] }));
-  for (const r of bundle.resources) unwrapSupabase("bundle.res", await client.from("resources").insert({ ...r, source: "manual", added_by: actorEmail }));
+  for (const r of bundle.resources) { const row = unwrapSupabase("bundle.res", await client.from("resources").insert({ ...r, source: "manual", added_by: actorEmail }).select("id").single()) as { id?: string } | null; if (row?.id) createdRes.push(row.id); }
   for (const ev of bundle.schedule_events) unwrapSupabase("bundle.evt", await client.from("schedule_events").insert({ ...ev, status: "upcoming", feedback: "", checklist: [] }));
   await client.from("audit_logs").insert({ actor_email: actorEmail, actor_name: actorName, module: "bundle", action: "create", target_id: bundle.bundle_title, target_title: bundle.bundle_title, summary: `${actorName} 匯入 AI 批次發佈包「${bundle.bundle_title}」` });
-  return { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length };
+  return { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length, created_ids: { tasks: createdTasks, announcements: createdAnns, resources: createdRes } };
 }

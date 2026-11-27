@@ -18,6 +18,9 @@ export interface BundleWizardInput {
   readonly meetingType?: "team" | "advisor";
   readonly meetingSummary?: string;
   readonly taskLines?: string;
+  readonly phaseId?: string | null;
+  readonly priority?: "high" | "medium" | "low";
+  readonly assignees?: readonly string[];
   readonly discussionTitle?: string;
   readonly resourceTitle?: string;
   readonly resourceUrl?: string;
@@ -132,9 +135,15 @@ export function buildBundleFromWizard(input: BundleWizardInput): string {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((title) => ({ title, priority: "medium", tags: ["表單匯入"] }));
+    .map((title) => ({
+      title,
+      priority: input.priority ?? "medium",
+      phase_id: input.phaseId || null,
+      assignees: input.assignees ? [...input.assignees] : [],
+      tags: ["表單匯入"],
+    }));
   const discussions = input.discussionTitle?.trim()
-    ? [{ title: input.discussionTitle.trim(), items: ["待會議補充決議選項"] }]
+    ? [{ title: input.discussionTitle.trim(), items: ["待會議補充決議選項"], phase_id: input.phaseId || null }]
     : [];
   const resources = input.resourceTitle?.trim() && input.resourceUrl?.trim()
     ? [{ title: input.resourceTitle.trim(), url: input.resourceUrl.trim(), description: "由表單精靈新增" }]

@@ -4,6 +4,41 @@
 import type { ResourceCategory } from "./types.ts";
 
 /**
+ * Validate that a URL uses an explicit safe `http:` or `https:` protocol (blocking `javascript:` / `data:` XSS URIs).
+ * @param rawUrl Candidate URL string.
+ * @param label Field label for clear validation error message.
+ * @returns Normalized safe HTTP/HTTPS URL string.
+ */
+export function assertSafeHttpUrl(rawUrl: string, label = "連結"): string {
+  const trimmed = String(rawUrl ?? "").trim();
+  if (!trimmed) throw new Error(`${label} 不可為空白，請填入有效的 http:// 或 https:// 網址。`);
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`${label} URL 格式不合法，僅允許 http:// 或 https:// 安全連結。`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`${label} URL 格式不合法，僅允許 http:// 或 https:// 安全連結。`);
+  }
+  return trimmed;
+}
+
+/**
+ * Check whether a URL uses an explicit `http:` or `https:` protocol without throwing.
+ * @param rawUrl Candidate URL string.
+ * @returns True if safe HTTP/HTTPS URL.
+ */
+export function isSafeHttpUrl(rawUrl: string): boolean {
+  try {
+    assertSafeHttpUrl(rawUrl);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Convert a Google Docs, Slides, Sheets, or Drive file URL into an embeddable `/preview` URL.
  * @param rawUrl Original sharing or edit URL.
  * @returns Embeddable preview URL when convertible, else original URL.

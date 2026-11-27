@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { AI_BUNDLE_SYSTEM_PROMPT, BUNDLE_TEMPLATES, buildBundleFromWizard } from "../../domain/bundleTemplates.ts";
 import { parsePublishBundle, type PublishBundlePayload } from "../../domain/publishBundle.ts";
+import type { MemberProfile, Phase, TaskPriority } from "../../domain/types.ts";
 import { SegmentedControl } from "./SegmentedControl.tsx";
 import { ModalShell } from "./UiStates.tsx";
 
@@ -62,10 +63,13 @@ function AiBundleTemplateBar(props: {
 /**
  * Render guided form wizard converting plain-text fields into a multi-entity AI bundle.
  * @param props Wizard submission handler returning generated JSON text to preview or publish.
+ * Supports optional phases, priority, and assignees fields.
  * @returns Guided wizard form JSX.
  */
 function AiBundleWizardForm(props: {
   readonly busy: boolean;
+  readonly phases: readonly Phase[];
+  readonly members: readonly MemberProfile[];
   readonly onGenerateJson: (jsonText: string, publishNow: boolean) => void;
 }) {
   const [bundleTitle, setBundleTitle] = useState("本週會議整理與分工");
@@ -74,6 +78,9 @@ function AiBundleWizardForm(props: {
   const [meetTitle, setMeetTitle] = useState("");
   const [meetSummary, setMeetSummary] = useState("");
   const [taskLines, setTaskLines] = useState("");
+  const [phaseId, setPhaseId] = useState("");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [assignees, setAssignees] = useState<string[]>([]);
   const [discTitle, setDiscTitle] = useState("");
   const [resTitle, setResTitle] = useState("");
   const [resUrl, setResUrl] = useState("");
@@ -81,7 +88,7 @@ function AiBundleWizardForm(props: {
    * Build bundle JSON from current wizard state and invoke preview or immediate publish.
    * @param publishNow True to validate and publish directly, false to inspect JSON first.
    */
-  const submit = (publishNow: boolean) => props.onGenerateJson(buildBundleFromWizard({ bundleTitle, announcementTitle: annTitle, announcementBody: annBody, meetingTitle: meetTitle, meetingSummary: meetSummary, taskLines, discussionTitle: discTitle, resourceTitle: resTitle, resourceUrl: resUrl }), publishNow);
+  const submit = (publishNow: boolean) => props.onGenerateJson(buildBundleFromWizard({ bundleTitle, announcementTitle: annTitle, announcementBody: annBody, meetingTitle: meetTitle, meetingSummary: meetSummary, taskLines, phaseId: phaseId || null, priority, assignees, discussionTitle: discTitle, resourceTitle: resTitle, resourceUrl: resUrl }), publishNow);
 
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -91,10 +98,24 @@ function AiBundleWizardForm(props: {
         <input className="input" placeholder="選填：會議紀錄標題" value={meetTitle} onChange={(e) => setMeetTitle(e.target.value)} />
       </div>
       {annTitle ? <input className="input" placeholder="公告詳細內容..." value={annBody} onChange={(e) => setAnnBody(e.target.value)} /> : null}
-      {meetTitle ? <textarea className="textarea" style={{ minHeight: 64 }} placeholder="會議重點與決議摘要..." value={meetSummary} onChange={(e) => setMeetSummary(e.target.value)} /> : null}
-      <textarea className="textarea" style={{ minHeight: 74 }} placeholder="批次任務（每行一項任務標題）..." value={taskLines} onChange={(e) => setTaskLines(e.target.value)} />
+      {meetTitle ? <textarea className="textarea" style={{ minHeight: 56 }} placeholder="會議重點與決議摘要..." value={meetSummary} onChange={(e) => setMeetSummary(e.target.value)} /> : null}
+      <textarea className="textarea" style={{ minHeight: 68 }} placeholder="批次任務（每行一項任務標題）..." value={taskLines} onChange={(e) => setTaskLines(e.target.value)} />
       <div className="grid-2" style={{ gap: 8 }}>
-        <input className="input" placeholder="選填：發起討論議題標題" value={discTitle} onChange={(e) => setDiscTitle(e.target.value)} />
+        <select className="select" aria-label="關聯階段" value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
+          <option value="">任務關聯階段（選填）</option>
+          {props.phases.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+        <select className="select" aria-label="任務優先級" value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
+          <option value="high">高優先 (high)</option><option value="medium">中優先 (medium)</option><option value="low">低優先 (low)</option>
+        </select>
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        {props.members.filter((m) => m.role !== "advisor").map((m) => (
+          <button key={m.email} type="button" className={`btn btn-sm ${assignees.includes(m.email) ? "btn-primary" : "btn-ghost"}`} onClick={() => setAssignees((cur) => (cur.includes(m.email) ? cur.filter((x) => x !== m.email) : [...cur, m.email]))}>{m.nickname}</button>
+        ))}
+      </div>
+      <div className="grid-2" style={{ gap: 8 }}>
+        <input className="input" placeholder="選填：討論議題標題" value={discTitle} onChange={(e) => setDiscTitle(e.target.value)} />
         <input className="input" placeholder="選填：Drive/參考資源標題" value={resTitle} onChange={(e) => setResTitle(e.target.value)} />
       </div>
       {resTitle ? <input className="input" placeholder="資源 URL（https://...）" value={resUrl} onChange={(e) => setResUrl(e.target.value)} /> : null}
@@ -109,10 +130,13 @@ function AiBundleWizardForm(props: {
 /**
  * Render AI multi-entity batch publishing import modal.
  * @param props Open flag, close callback, and bundle submit handler.
+ * Accepts phases and members lists for wizard assignment selectors.
  * @returns Modal dialog JSX.
  */
 export function AiBundleModal(props: {
   readonly open: boolean;
+  readonly phases: readonly Phase[];
+  readonly members: readonly MemberProfile[];
   readonly onClose: () => void;
   readonly onImportBundle: (payload: PublishBundlePayload) => Promise<void>;
 }) {
@@ -170,7 +194,7 @@ export function AiBundleModal(props: {
         {mode === "wizard" ? (
           <>
             {wizardErr ? <div className="small" style={{ color: "var(--danger)" }}>{wizardErr}</div> : null}
-            <AiBundleWizardForm busy={busy} onGenerateJson={handleWizard} />
+            <AiBundleWizardForm busy={busy} phases={props.phases} members={props.members} onGenerateJson={handleWizard} />
           </>
         ) : (
           <>

@@ -151,13 +151,16 @@ export function applyPublishBundle(
   bundle: PublishBundlePayload,
 ): { readonly next: HubDataset; readonly result: PublishBundleResult } {
   let next = dataset;
-  for (const a of bundle.announcements) next = applyCreateAnnouncement(next, actor, { title: a.title, body: a.body, category: a.category ?? "一般通知", is_pinned: a.is_pinned }).next;
+  const createdAnns: string[] = [];
+  const createdTasks: string[] = [];
+  const createdRes: string[] = [];
+  for (const a of bundle.announcements) { const r = applyCreateAnnouncement(next, actor, { title: a.title, body: a.body, category: a.category ?? "一般通知", is_pinned: a.is_pinned }); next = r.next; createdAnns.push(r.ann.id); }
   for (const m of bundle.meeting_notes) next = applyCreateMeeting(next, actor, { meeting_type: m.meeting_type ?? "team", title: m.title, meeting_date: m.meeting_date ?? new Date().toISOString().slice(0, 10), attendees: m.attendees ?? [], summary: m.summary, advisor_feedback: m.advisor_feedback, action_items: (m.action_items ?? []).map((it, idx) => ({ id: `act-${Date.now()}-${idx}`, title: it.title, assignee_email: it.assignee_email ?? "", due_date: it.due_date ?? null })) }).next;
-  for (const t of bundle.tasks) next = applyCreateTask(next, actor, { title: t.title, description: t.description, priority: t.priority, assignees: t.assignees, due_date: t.due_date, phase_id: t.phase_id, tags: t.tags }).next;
+  for (const t of bundle.tasks) { const r = applyCreateTask(next, actor, { title: t.title, description: t.description, priority: t.priority, assignees: t.assignees, due_date: t.due_date, phase_id: t.phase_id, tags: t.tags }); next = r.next; createdTasks.push(r.task.id); }
   for (const d of bundle.discussions) next = applyCreateDiscussion(next, actor, d.title, d.items ?? [], d.phase_id ?? null).next;
-  for (const r of bundle.resources) next = applyCreateResource(next, actor, { title: r.title, url: r.url, category: r.category, description: r.description }).next;
+  for (const r of bundle.resources) { const resItem = applyCreateResource(next, actor, { title: r.title, url: r.url, category: r.category, description: r.description }); next = resItem.next; createdRes.push(resItem.item.id); }
   for (const ev of bundle.schedule_events) next = applyCreateEvent(next, actor, { event_type: ev.event_type ?? "milestone", title: ev.title, start_at: ev.start_at, end_at: ev.end_at, location_or_meet: ev.location_or_meet ?? "", agenda: ev.agenda }).next;
   const phases = next.phases.map((p) => { const upd = bundle.phase_updates.find((u) => u.phase_id === p.id); return upd ? { ...p, ...upd } : p; });
   next = appendAudit({ ...next, phases }, actor, { module: "bundle", action: "create", target_id: bundle.bundle_title, target_title: bundle.bundle_title, before_data: null, after_data: { tasks: bundle.tasks.length, announcements: bundle.announcements.length }, summary: `${actor.display_name} 匯入 AI 批次發佈包「${bundle.bundle_title}」` });
-  return { next, result: { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length } };
+  return { next, result: { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length, created_ids: { tasks: createdTasks, announcements: createdAnns, resources: createdRes } } };
 }

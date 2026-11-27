@@ -3,7 +3,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createLogger } from "../config/logger.ts";
-import { detectResourceCategory } from "../domain/driveUrl.ts";
+import { assertSafeHttpUrl, detectResourceCategory } from "../domain/driveUrl.ts";
 import { validateImportPayload } from "../domain/migration.ts";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import { buildProgressReportMarkdown } from "../domain/reports.ts";
@@ -149,7 +149,8 @@ export class SupabaseRepository implements HubRepository {
    */
   async addTaskComment(taskId: string, body: string, attachmentUrl = ""): Promise<TaskComment> {
     const s = await this.getSession();
-    return unwrapSupabase("task_comments.insert", await this.client.from("task_comments").insert({ task_id: taskId, author_email: s?.user.email ?? "", author_name: s?.user.display_name ?? "", body: body.trim(), mentions: [], attachment_url: attachmentUrl }).select("*").single()) as TaskComment;
+    const safeAtt = attachmentUrl.trim() ? assertSafeHttpUrl(attachmentUrl, "留言附件") : "";
+    return unwrapSupabase("task_comments.insert", await this.client.from("task_comments").insert({ task_id: taskId, author_email: s?.user.email ?? "", author_name: s?.user.display_name ?? "", body: body.trim(), mentions: [], attachment_url: safeAtt }).select("*").single()) as TaskComment;
   }
 
   /**
@@ -333,7 +334,8 @@ export class SupabaseRepository implements HubRepository {
    */
   async createResource(input: CreateResourceInput): Promise<ResourceItem> {
     const s = await this.getSession();
-    return unwrapSupabase("resources.insert", await this.client.from("resources").insert({ title: input.title, category: input.category ?? detectResourceCategory(input.url), url: input.url, description: input.description ?? "", source: input.source ?? "manual", added_by: s?.user.email ?? "" }).select("*").single()) as ResourceItem;
+    const safeUrl = assertSafeHttpUrl(input.url, "資源連結");
+    return unwrapSupabase("resources.insert", await this.client.from("resources").insert({ title: input.title, category: input.category ?? detectResourceCategory(safeUrl), url: safeUrl, description: input.description ?? "", source: input.source ?? "manual", added_by: s?.user.email ?? "" }).select("*").single()) as ResourceItem;
   }
 
   /**

@@ -171,12 +171,14 @@ junior-project-hub/
 │   │   ├── 003_soft_delete_archive.sql
 │   │   ├── 004_discussion_phase_link.sql
 │   │   ├── 005_collaboration_enhancements.sql
-│   │   └── 006_rls_rpc_and_locks.sql
+│   │   ├── 006_rls_rpc_and_locks.sql
+│   │   └── 007_atomic_bundle_rpc.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
 │   └── triggers.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
+│   ├── comprehensiveChaosSecurity.test.mjs
 │   ├── environmentGuard.test.js
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js

@@ -145,13 +145,27 @@ export async function fetchSingleSupabaseTable(
   defaults: HubDataset,
 ): Promise<HubDataset> {
   // Refs: ISSUE-002 — incremental single-table refresh instead of re-querying all 19 tables per event.
-  if (table === "tasks") return { ...current, tasks: ((await client.from("tasks").select("*").order("created_at", { ascending: false })).data as Task[] | null) ?? current.tasks };
-  if (table === "task_comments") return { ...current, task_comments: ((await client.from("task_comments").select("*").order("created_at")).data as TaskComment[] | null) ?? current.task_comments };
-  if (table === "discussions") return { ...current, discussions: ((await client.from("discussions").select("*").order("created_at", { ascending: false })).data as Discussion[] | null) ?? current.discussions };
-  if (table === "announcements") return { ...current, announcements: ((await client.from("announcements").select("*").order("created_at", { ascending: false })).data as Announcement[] | null) ?? current.announcements };
+  // Also refreshes audit_logs & auto-started phases alongside the changed collection.
+  const auditRes = client.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+  if (table === "tasks") {
+    const [tk, ph, chk, au] = await Promise.all([client.from("tasks").select("*").order("created_at", { ascending: false }), client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*"), auditRes]);
+    return { ...current, tasks: (tk.data as Task[] | null) ?? current.tasks, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>), audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
+  }
+  if (table === "task_comments") {
+    const [cm, au] = await Promise.all([client.from("task_comments").select("*").order("created_at"), auditRes]);
+    return { ...current, task_comments: (cm.data as TaskComment[] | null) ?? current.task_comments, audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
+  }
+  if (table === "discussions") {
+    const [ds, au] = await Promise.all([client.from("discussions").select("*").order("created_at", { ascending: false }), auditRes]);
+    return { ...current, discussions: (ds.data as Discussion[] | null) ?? current.discussions, audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
+  }
+  if (table === "announcements") {
+    const [an, au] = await Promise.all([client.from("announcements").select("*").order("created_at", { ascending: false }), auditRes]);
+    return { ...current, announcements: (an.data as Announcement[] | null) ?? current.announcements, audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
+  }
   if (table === "phases") {
-    const [ph, chk] = await Promise.all([client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*")]);
-    return { ...current, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>) };
+    const [ph, chk, au] = await Promise.all([client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*"), auditRes]);
+    return { ...current, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>), audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
   }
   return fetchAllSupabaseTables(client, defaults);
 }

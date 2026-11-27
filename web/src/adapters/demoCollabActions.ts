@@ -1,7 +1,7 @@
 /**
  * @file Pure dataset mutation helpers for DemoRepository phases, schedule, meetings, discussions, announcements, and resources.
  */
-import { detectResourceCategory } from "../domain/driveUrl.ts";
+import { assertSafeHttpUrl, detectResourceCategory } from "../domain/driveUrl.ts";
 import { canModifyAnnouncement, hasPermission } from "../domain/permissions.ts";
 import type {
   Announcement,
@@ -216,9 +216,10 @@ export function applyCreateResource(
   actor: MemberProfile,
   input: CreateResourceInput,
 ): { readonly next: HubDataset; readonly item: ResourceItem } {
+  const safeUrl = assertSafeHttpUrl(input.url, "資源連結");
   const item: ResourceItem = {
-    id: nextId("res"), title: input.title.trim(), category: input.category ?? detectResourceCategory(input.url),
-    url: input.url.trim(), description: input.description ?? "", source: input.source ?? "manual",
+    id: nextId("res"), title: input.title.trim(), category: input.category ?? detectResourceCategory(safeUrl),
+    url: safeUrl, description: input.description ?? "", source: input.source ?? "manual",
     added_by: actor.email, updated_at: new Date().toISOString(),
   };
   const next = appendAudit({ ...dataset, resources: [item, ...dataset.resources] }, actor, {
