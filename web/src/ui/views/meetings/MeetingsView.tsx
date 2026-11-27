@@ -34,6 +34,7 @@ export function MeetingsView(props: {
   readonly onTogglePinAnnouncement: (id: string) => Promise<void>;
   readonly onDeleteAnnouncement: (id: string) => Promise<void>;
   readonly onAcknowledge: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
+  readonly onOpenAiBundle: () => void;
 }) {
   const [tab, setTab] = useState<MeetingsTab>((props.focusSubTab as MeetingsTab) || "notes");
   useEffect(() => {
@@ -54,6 +55,9 @@ export function MeetingsView(props: {
             { id: "announcements", label: "專案公告中心" },
           ]}
         />
+        <button type="button" className="btn btn-soft btn-sm" onClick={props.onOpenAiBundle}>
+          AI 批次發佈匯入
+        </button>
       </div>
 
       {tab === "notes" ? (

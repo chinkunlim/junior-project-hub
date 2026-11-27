@@ -2,6 +2,7 @@
  * @file Supabase helper operations for archive restoration, read acknowledgements, advisor reviews, and Realtime subscriptions.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type { Task } from "../domain/types.ts";
 import { unwrapSupabase } from "./supabaseLoader.ts";
 
@@ -117,4 +118,46 @@ export function supabaseSubscribeRealtime(client: SupabaseClient, onChange: (tab
   }
   ch.subscribe();
   return () => maybeClient.removeChannel?.(ch);
+}
+
+/**
+ * Update start and end dates on a project phase in Supabase.
+ * @param client Authenticated SupabaseClient.
+ * @param phaseId Phase ID.
+ * @param startDate YYYY-MM-DD start date.
+ * @param endDate YYYY-MM-DD end date.
+ */
+export async function supabaseUpdatePhaseDates(
+  client: SupabaseClient,
+  phaseId: string,
+  startDate: string,
+  endDate: string,
+): Promise<void> {
+  if (!startDate || !endDate || startDate > endDate) throw new Error("日期範圍錯誤：開始日不得晚於結束日。");
+  unwrapSupabase("phases.dates", await client.from("phases").update({ start_date: startDate, end_date: endDate }).eq("id", phaseId));
+}
+
+/**
+ * Persist all entities in an AI publish bundle via authenticated Supabase client.
+ * @param client Authenticated SupabaseClient.
+ * @param actorEmail Signed-in actor email.
+ * @param actorName Signed-in actor display name.
+ * @param bundle Validated PublishBundlePayload.
+ * @returns Inserted counts summary.
+ */
+export async function supabaseImportPublishBundle(
+  client: SupabaseClient,
+  actorEmail: string,
+  actorName: string,
+  bundle: PublishBundlePayload,
+): Promise<PublishBundleResult> {
+  for (const a of bundle.announcements) unwrapSupabase("bundle.ann", await client.from("announcements").insert({ ...a, author_email: actorEmail, author_name: actorName }));
+  for (const m of bundle.meeting_notes) unwrapSupabase("bundle.meet", await client.from("meeting_notes").insert({ ...m, created_by: actorEmail }));
+  for (const t of bundle.tasks) unwrapSupabase("bundle.task", await client.from("tasks").insert({ ...t, status: "todo", created_by: actorEmail }));
+  for (const p of bundle.phase_updates) { const { phase_id, ...patch } = p; unwrapSupabase("bundle.phase", await client.from("phases").update(patch).eq("id", phase_id)); }
+  for (const d of bundle.discussions) unwrapSupabase("bundle.disc", await client.from("discussions").insert({ ...d, author_email: actorEmail, status: "open", replies: [], converted_task_ids: [] }));
+  for (const r of bundle.resources) unwrapSupabase("bundle.res", await client.from("resources").insert({ ...r, source: "manual", added_by: actorEmail }));
+  for (const ev of bundle.schedule_events) unwrapSupabase("bundle.evt", await client.from("schedule_events").insert({ ...ev, status: "upcoming", feedback: "", checklist: [] }));
+  await client.from("audit_logs").insert({ actor_email: actorEmail, actor_name: actorName, module: "bundle", action: "create", target_id: bundle.bundle_title, target_title: bundle.bundle_title, summary: `${actorName} 匯入 AI 批次發佈包「${bundle.bundle_title}」` });
+  return { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length };
 }

@@ -7,6 +7,7 @@ import { buildUserNotifications, countUnreadNotifications } from "./domain/notif
 import type { PresenceMember } from "./domain/presence.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import { hasPermission } from "./domain/permissions.ts";
+import { AiBundleModal } from "./ui/components/AiBundleModal.tsx";
 import { CommandPalette } from "./ui/components/CommandPalette.tsx";
 import { DockNav } from "./ui/components/DockNav.tsx";
 import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
@@ -53,6 +54,8 @@ function ActiveWorkspaceView(ctx: {
   readonly overdueFilter: boolean;
   readonly taskModalOpen: boolean;
   readonly setTaskModalOpen: (open: boolean) => void;
+  readonly onOpenNotif: () => void;
+  readonly onOpenBundle: () => void;
   readonly onFilterOverdueTasks: () => void;
   readonly onExportWeekly: () => void;
 }) {
@@ -65,7 +68,10 @@ function ActiveWorkspaceView(ctx: {
       <OverviewView
         dataset={ds}
         user={user}
+        readNotificationIds={app.activePrefs.read_notification_ids ?? []}
         onNavigate={app.setActiveView}
+        onOpenTask={(id) => app.navigateTo("tasks", id)}
+        onOpenNotifications={ctx.onOpenNotif}
         onFilterOverdueTasks={ctx.onFilterOverdueTasks}
         onExportWeekly={ctx.onExportWeekly}
         onSubmitAdvisorReview={(ent, id, st, note) => app.runAction(() => app.repo.submitAdvisorReview(ent, id, st, note), "已儲存指導老師審閱回饋")}
@@ -87,6 +93,7 @@ function ActiveWorkspaceView(ctx: {
         onUpdateTask={(id, patch) => void app.runAction(() => app.repo.updateTask(id, patch), "已更新任務狀態")}
         onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已歸檔封存任務（資料庫保留、介面隱藏）")}
         onAddComment={(id, body, att) => void app.runAction(() => app.repo.addTaskComment(id, body, att), "已送出任務留言")}
+        onNotify={app.notify}
       />
     );
   }
@@ -101,6 +108,8 @@ function ActiveWorkspaceView(ctx: {
         onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
         onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段")}
+        onUpdatePhaseDates={(pId, s, e) => void app.runAction(() => app.repo.updatePhaseDates(pId, s, e), "已更新專題階段時程")}
+        onOpenTask={(taskId) => app.navigateTo("tasks", taskId)}
         onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已開啟階段討論串")}
         onAddDiscussionReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出階段討論回覆")}
         onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已同步更新討論解決狀態")}
@@ -129,6 +138,7 @@ function ActiveWorkspaceView(ctx: {
         onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態")}
         onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已歸檔封存公告（資料庫保留、介面隱藏）")}
         onAcknowledge={(ent, id) => app.runAction(() => app.repo.acknowledgeItem(ent, id), "已記錄您的詳閱確認")}
+        onOpenAiBundle={ctx.onOpenBundle}
       />
     );
   }
@@ -218,8 +228,10 @@ function ShellModals(props: {
   readonly app: ReturnType<typeof useHubApp>;
   readonly notifOpen: boolean;
   readonly searchOpen: boolean;
+  readonly bundleOpen: boolean;
   readonly setNotifOpen: (open: boolean) => void;
   readonly setSearchOpen: (open: boolean) => void;
+  readonly setBundleOpen: (open: boolean) => void;
   readonly notifications: ReturnType<typeof buildUserNotifications>;
 }) {
   const { app } = props;
@@ -231,6 +243,7 @@ function ShellModals(props: {
         onSelectItem={(item) => { markReadIds(app, [item.id]); app.navigateTo(item.targetView, item.targetId, item.subTab); props.setNotifOpen(false); }}
       />
       <CommandPalette open={props.searchOpen} dataset={app.dataset!} onClose={() => props.setSearchOpen(false)} onSelectResult={(r) => app.navigateTo(r.targetView, r.targetId, r.subTab)} />
+      <AiBundleModal open={props.bundleOpen} onClose={() => props.setBundleOpen(false)} onImportBundle={(payload) => app.runAction(() => app.repo.importPublishBundle(payload), `已完成批次發佈「${payload.bundle_title}」`)} />
       <ToastBar message={app.toastMsg} />
     </>
   );
@@ -247,6 +260,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [bundleOpen, setBundleOpen] = useState(false);
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
   const ds = app.dataset!;
   const session = app.session!;
@@ -271,13 +285,11 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
-            <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}>
-              <ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} />
-            </Suspense>
+            <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}><ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onOpenNotif={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} /></Suspense>
           </div>
         </main>
       </div>
-      <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} notifications={notifications} />
+      <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} bundleOpen={bundleOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} setBundleOpen={setBundleOpen} notifications={notifications} />
     </div>
   );
 }

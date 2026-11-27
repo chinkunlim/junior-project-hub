@@ -59,6 +59,7 @@ export function TasksView(props: {
   readonly onUpdateTask: (taskId: string, patch: Partial<Task>) => void;
   readonly onDeleteTask: (taskId: string) => void;
   readonly onAddComment: (taskId: string, body: string, attachmentUrl: string) => void;
+  readonly onNotify?: (msg: string) => void;
 }) {
   const [mode, setMode] = useState<TaskMode>("kanban");
   const [assigneeFilter, setAssigneeFilter] = useState("");
@@ -173,9 +174,11 @@ export function TasksView(props: {
             user={props.user}
             members={props.dataset.member_profiles}
             phases={props.dataset.phases}
+            settings={props.dataset.project_settings}
             onUpdate={props.onUpdateTask}
             onDelete={props.onDeleteTask}
             onAddComment={props.onAddComment}
+            onNotify={props.onNotify}
           />
         }
       />

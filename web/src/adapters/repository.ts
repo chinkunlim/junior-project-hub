@@ -1,6 +1,7 @@
 /**
  * @file Repository abstraction and input DTOs shared by Demo Mode and Supabase Live Mode.
  */
+import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type {
   AllowedEmail,
   Announcement,
@@ -107,6 +108,8 @@ export interface HubRepository {
   togglePhaseChecklistItem: (phaseId: string, itemId: string) => Promise<void>;
   togglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => Promise<void>;
   togglePhaseEarlyStart: (phaseId: string, started: boolean) => Promise<void>;
+  updatePhaseDates: (phaseId: string, startDate: string, endDate: string) => Promise<void>;
+  importPublishBundle: (payload: PublishBundlePayload) => Promise<PublishBundleResult>;
   createScheduleEvent: (input: CreateEventInput) => Promise<ScheduleEvent>;
   toggleEventChecklistItem: (eventId: string, itemId: string) => Promise<void>;
   updateEventFeedback: (eventId: string, feedback: string) => Promise<void>;

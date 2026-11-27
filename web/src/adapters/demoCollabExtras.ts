@@ -2,8 +2,11 @@
  * @file Additional pure collaboration dataset mutations: archive restore, read acknowledgements, advisor reviews, and task linking.
  */
 import { hasPermission } from "../domain/permissions.ts";
+import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type { HubDataset, MemberProfile } from "../domain/types.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource } from "./demoCollabActions.ts";
 import { appendAudit } from "./demoMutations.ts";
+import { applyCreateTask } from "./demoTaskActions.ts";
 
 /**
  * Restore a soft-deleted task, announcement, or resource back to active status with audit logging.
@@ -102,4 +105,59 @@ export function applyAdvisorReview(
     after_data: { status, note: note.trim() },
     summary: `${actor.display_name} 審閱「${target.title}」：${status === "approved" ? "核可通過" : "需修訂"}`,
   });
+}
+
+/**
+ * Update start and end dates of a Gantt phase with validation and audit trail.
+ * @param dataset Current dataset.
+ * @param actor Authorized member profile (`schedule.manage`).
+ * @param phaseId Target phase ID.
+ * @param startDate YYYY-MM-DD start date.
+ * @param endDate YYYY-MM-DD end date.
+ * @returns Updated HubDataset.
+ */
+export function applyUpdatePhaseDates(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  phaseId: string,
+  startDate: string,
+  endDate: string,
+): HubDataset {
+  if (!startDate || !endDate || startDate > endDate) throw new Error("日期範圍錯誤：開始日不得晚於結束日。");
+  const target = dataset.phases.find((p) => p.id === phaseId);
+  if (!target) throw new Error("找不到指定專題階段。");
+  const phases = dataset.phases.map((p) => (p.id === phaseId ? { ...p, start_date: startDate, end_date: endDate } : p));
+  return appendAudit({ ...dataset, phases }, actor, {
+    module: "schedule",
+    action: "update",
+    target_id: phaseId,
+    target_title: target.title,
+    before_data: { start_date: target.start_date, end_date: target.end_date },
+    after_data: { start_date: startDate, end_date: endDate },
+    summary: `${actor.display_name} 調整階段「${target.title}」時程為 ${startDate} ~ ${endDate}`,
+  });
+}
+
+/**
+ * Apply a multi-entity AI publish bundle atomically in Demo Mode with full audit trail.
+ * @param dataset Current dataset.
+ * @param actor Signed-in member triggering import.
+ * @param bundle Validated PublishBundlePayload.
+ * @returns Updated HubDataset and imported item counts summary.
+ */
+export function applyPublishBundle(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  bundle: PublishBundlePayload,
+): { readonly next: HubDataset; readonly result: PublishBundleResult } {
+  let next = dataset;
+  for (const a of bundle.announcements) next = applyCreateAnnouncement(next, actor, { title: a.title, body: a.body, category: a.category ?? "一般通知", is_pinned: a.is_pinned }).next;
+  for (const m of bundle.meeting_notes) next = applyCreateMeeting(next, actor, { meeting_type: m.meeting_type ?? "team", title: m.title, meeting_date: m.meeting_date ?? new Date().toISOString().slice(0, 10), attendees: m.attendees ?? [], summary: m.summary, advisor_feedback: m.advisor_feedback, action_items: (m.action_items ?? []).map((it, idx) => ({ id: `act-${Date.now()}-${idx}`, title: it.title, assignee_email: it.assignee_email ?? "", due_date: it.due_date ?? null })) }).next;
+  for (const t of bundle.tasks) next = applyCreateTask(next, actor, { title: t.title, description: t.description, priority: t.priority, assignees: t.assignees, due_date: t.due_date, phase_id: t.phase_id, tags: t.tags }).next;
+  for (const d of bundle.discussions) next = applyCreateDiscussion(next, actor, d.title, d.items ?? [], d.phase_id ?? null).next;
+  for (const r of bundle.resources) next = applyCreateResource(next, actor, { title: r.title, url: r.url, category: r.category, description: r.description }).next;
+  for (const ev of bundle.schedule_events) next = applyCreateEvent(next, actor, { event_type: ev.event_type ?? "milestone", title: ev.title, start_at: ev.start_at, end_at: ev.end_at, location_or_meet: ev.location_or_meet ?? "", agenda: ev.agenda }).next;
+  const phases = next.phases.map((p) => { const upd = bundle.phase_updates.find((u) => u.phase_id === p.id); return upd ? { ...p, ...upd } : p; });
+  next = appendAudit({ ...next, phases }, actor, { module: "bundle", action: "create", target_id: bundle.bundle_title, target_title: bundle.bundle_title, before_data: null, after_data: { tasks: bundle.tasks.length, announcements: bundle.announcements.length }, summary: `${actor.display_name} 匯入 AI 批次發佈包「${bundle.bundle_title}」` });
+  return { next, result: { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length } };
 }

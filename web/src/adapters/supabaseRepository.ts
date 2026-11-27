@@ -5,6 +5,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createLogger } from "../config/logger.ts";
 import { detectResourceCategory } from "../domain/driveUrl.ts";
 import { validateImportPayload } from "../domain/migration.ts";
+import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import { buildProgressReportMarkdown } from "../domain/reports.ts";
 import type {
   AllowedEmail, Announcement, AuthSession, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates,
@@ -21,7 +22,7 @@ import {
   supabaseSyncEventFeedback, supabaseSyncWhitelistUpdate, supabaseTogglePhaseChecklist,
   supabaseTogglePhaseEarlyStart, supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase,
 } from "./supabaseLoader.ts";
-import { supabaseAcknowledgeItem, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseSubscribeRealtime, supabaseUpdateTaskWithLock } from "./supabaseCollabHelpers.ts";
+import { supabaseAcknowledgeItem, supabaseImportPublishBundle, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseSubscribeRealtime, supabaseUpdatePhaseDates, supabaseUpdateTaskWithLock } from "./supabaseCollabHelpers.ts";
 
 const logger = createLogger("adapters/supabaseRepository");
 
@@ -110,14 +111,7 @@ export class SupabaseRepository implements HubRepository {
    */
   async createTask(input: CreateTaskInput): Promise<Task> {
     const session = await this.getSession();
-    const row = {
-      title: input.title.trim(), description: input.description ?? "",
-      status: input.status ?? "todo", priority: input.priority ?? "medium",
-      assignees: input.assignees ?? [], tags: input.tags ?? [],
-      due_date: input.due_date ?? null, phase_id: input.phase_id ?? null,
-      drive_links: input.drive_links ?? [], blocked_by_task_ids: input.blocked_by_task_ids ?? [],
-      created_by: session?.user.email ?? "",
-    };
+    const row = { title: input.title.trim(), description: input.description ?? "", status: input.status ?? "todo", priority: input.priority ?? "medium", assignees: input.assignees ?? [], tags: input.tags ?? [], due_date: input.due_date ?? null, phase_id: input.phase_id ?? null, drive_links: input.drive_links ?? [], blocked_by_task_ids: input.blocked_by_task_ids ?? [], created_by: session?.user.email ?? "" };
     const created = unwrapSupabase<Task>("tasks.insert", await this.client.from("tasks").insert(row).select("*").single());
     await supabaseMaybeAutoStartPhase(this.client, created.phase_id, created.status, session?.user.display_name ?? null);
     await this.client.functions.invoke("send-notification", { body: { trigger_type: "task_assigned", task: created } });
@@ -131,8 +125,7 @@ export class SupabaseRepository implements HubRepository {
    * @returns Updated Task.
    */
   async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
-    const session = await this.getSession();
-    const updated = await supabaseUpdateTaskWithLock(this.client, taskId, patch);
+    const session = await this.getSession(); const updated = await supabaseUpdateTaskWithLock(this.client, taskId, patch);
     await supabaseMaybeAutoStartPhase(this.client, updated.phase_id, updated.status, session?.user.display_name ?? null);
     return updated;
   }
@@ -155,13 +148,8 @@ export class SupabaseRepository implements HubRepository {
    * @returns Created TaskComment.
    */
   async addTaskComment(taskId: string, body: string, attachmentUrl = ""): Promise<TaskComment> {
-    const session = await this.getSession();
-    const res = await this.client.from("task_comments").insert({
-      task_id: taskId, author_email: session?.user.email ?? "",
-      author_name: session?.user.display_name ?? "", body: body.trim(),
-      mentions: [], attachment_url: attachmentUrl,
-    }).select("*").single();
-    return unwrapSupabase("task_comments.insert", res) as TaskComment;
+    const s = await this.getSession();
+    return unwrapSupabase("task_comments.insert", await this.client.from("task_comments").insert({ task_id: taskId, author_email: s?.user.email ?? "", author_name: s?.user.display_name ?? "", body: body.trim(), mentions: [], attachment_url: attachmentUrl }).select("*").single()) as TaskComment;
   }
 
   /**
@@ -177,6 +165,24 @@ export class SupabaseRepository implements HubRepository {
    * @param started True to mark early-started, false to revert.
    */
   async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> { const s = await this.getSession(); await supabaseTogglePhaseEarlyStart(this.client, s?.user.display_name ?? null, phaseId, started); }
+
+  /**
+   * Update start and end dates on a project phase in Supabase.
+   * @param phaseId Phase ID.
+   * @param startDate YYYY-MM-DD start date.
+   * @param endDate YYYY-MM-DD end date.
+   */
+  async updatePhaseDates(phaseId: string, startDate: string, endDate: string): Promise<void> { await supabaseUpdatePhaseDates(this.client, phaseId, startDate, endDate); }
+
+  /**
+   * Batch-import an AI-structured publish bundle in Supabase.
+   * @param payload Validated PublishBundlePayload.
+   * @returns Imported counts summary.
+   */
+  async importPublishBundle(payload: PublishBundlePayload): Promise<PublishBundleResult> {
+    const s = await this.getSession();
+    return supabaseImportPublishBundle(this.client, s?.user.email ?? "", s?.user.display_name ?? "團隊成員", payload);
+  }
 
   /**
    * Update blocked state on a project phase.
@@ -300,11 +306,8 @@ export class SupabaseRepository implements HubRepository {
    * @returns Created Announcement.
    */
   async createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement> {
-    const session = await this.getSession();
-    const res = await this.client.from("announcements").insert({
-      ...input, author_email: session?.user.email ?? "", author_name: session?.user.display_name ?? "",
-    }).select("*").single();
-    return unwrapSupabase("announcements.insert", res) as Announcement;
+    const s = await this.getSession();
+    return unwrapSupabase("announcements.insert", await this.client.from("announcements").insert({ ...input, author_email: s?.user.email ?? "", author_name: s?.user.display_name ?? "" }).select("*").single()) as Announcement;
   }
 
   /**
@@ -329,13 +332,8 @@ export class SupabaseRepository implements HubRepository {
    * @returns Created ResourceItem.
    */
   async createResource(input: CreateResourceInput): Promise<ResourceItem> {
-    const session = await this.getSession();
-    const res = await this.client.from("resources").insert({
-      title: input.title, category: input.category ?? detectResourceCategory(input.url),
-      url: input.url, description: input.description ?? "", source: input.source ?? "manual",
-      added_by: session?.user.email ?? "",
-    }).select("*").single();
-    return unwrapSupabase("resources.insert", res) as ResourceItem;
+    const s = await this.getSession();
+    return unwrapSupabase("resources.insert", await this.client.from("resources").insert({ title: input.title, category: input.category ?? detectResourceCategory(input.url), url: input.url, description: input.description ?? "", source: input.source ?? "manual", added_by: s?.user.email ?? "" }).select("*").single()) as ResourceItem;
   }
 
   /**

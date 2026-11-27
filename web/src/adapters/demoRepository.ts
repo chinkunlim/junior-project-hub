@@ -3,6 +3,7 @@
  */
 import { createLogger } from "../config/logger.ts";
 import { CURRENT_SCHEMA_VERSION, migrateHubDataset, validateImportPayload } from "../domain/migration.ts";
+import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type {
   AllowedEmail, Announcement, AuthSession, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates,
   HubDataset, MeetingNote, MemberProfile, PermissionMap, ProjectSettings, ReportAutomationSettings, ResourceItem,
@@ -10,7 +11,7 @@ import type {
 } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
 import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteResource, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
-import { applyAcknowledgeItem, applyAdvisorReview, applyRestoreArchivedItem } from "./demoCollabExtras.ts";
+import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
 import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput, CreateTaskInput, HubRepository, LoginInput, StorageLike } from "./repository.ts";
@@ -121,11 +122,8 @@ export class DemoRepository implements HubRepository {
    * @returns Active AuthSession.
    */
   async login(input: LoginInput): Promise<AuthSession> {
-    this.authMethod = input.method ?? "demo_switch";
-    const { next, profile } = applyWhitelistLogin(this.dataset, input.email, this.authMethod);
-    this.currentUserEmail = profile.email;
-    this.storage.setItem(SESSION_KEY, profile.email);
-    this.save(next);
+    this.authMethod = input.method ?? "demo_switch"; const { next, profile } = applyWhitelistLogin(this.dataset, input.email, this.authMethod);
+    this.currentUserEmail = profile.email; this.storage.setItem(SESSION_KEY, profile.email); this.save(next);
     return { user: profile, mode: "demo", auth_method: this.authMethod };
   }
 
@@ -143,11 +141,7 @@ export class DemoRepository implements HubRepository {
    * @param input Task fields.
    * @returns Created Task record.
    */
-  async createTask(input: CreateTaskInput): Promise<Task> {
-    const res = applyCreateTask(this.dataset, requirePerm(this.actor(), "tasks.create", "建立任務"), input);
-    this.save(res.next);
-    return res.task;
-  }
+  async createTask(input: CreateTaskInput): Promise<Task> { const res = applyCreateTask(this.dataset, requirePerm(this.actor(), "tasks.create", "建立任務"), input); this.save(res.next); return res.task; }
 
   /**
    * Update a task with dynamic ownership/permission checks and Before->After audit diff.
@@ -155,11 +149,7 @@ export class DemoRepository implements HubRepository {
    * @param patch Partial task fields to update.
    * @returns Updated Task record.
    */
-  async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
-    const res = applyUpdateTask(this.dataset, this.actor(), taskId, patch);
-    this.save(res.next);
-    return res.task;
-  }
+  async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> { const res = applyUpdateTask(this.dataset, this.actor(), taskId, patch); this.save(res.next); return res.task; }
 
   /**
    * Delete a task when caller holds `tasks.delete` permission.
@@ -174,11 +164,7 @@ export class DemoRepository implements HubRepository {
    * @param attachmentUrl Optional screenshot or Drive URL.
    * @returns Created TaskComment.
    */
-  async addTaskComment(taskId: string, body: string, attachmentUrl = ""): Promise<TaskComment> {
-    const res = applyAddTaskComment(this.dataset, this.requireActor(), { taskId, body, attachmentUrl });
-    this.save(res.next);
-    return res.comment;
-  }
+  async addTaskComment(taskId: string, body: string, attachmentUrl = ""): Promise<TaskComment> { const res = applyAddTaskComment(this.dataset, this.requireActor(), { taskId, body, attachmentUrl }); this.save(res.next); return res.comment; }
 
   /**
    * Toggle a Gantt phase checklist item and auto-stamp `completed_by` and `completed_at`.
@@ -203,15 +189,26 @@ export class DemoRepository implements HubRepository {
   async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> { this.save(applyTogglePhaseEarlyStart(this.dataset, this.actor(), phaseId, started)); }
 
   /**
+   * Update start and end dates on a project phase in Demo Mode.
+   * @param phaseId Target phase ID.
+   * @param startDate YYYY-MM-DD start date.
+   * @param endDate YYYY-MM-DD end date.
+   */
+  async updatePhaseDates(phaseId: string, startDate: string, endDate: string): Promise<void> { this.save(applyUpdatePhaseDates(this.dataset, requirePerm(this.actor(), "schedule.manage", "調整階段日期"), phaseId, startDate, endDate)); }
+
+  /**
+   * Batch-import an AI-structured publish bundle in Demo Mode.
+   * @param payload Validated PublishBundlePayload.
+   * @returns Imported counts summary.
+   */
+  async importPublishBundle(payload: PublishBundlePayload): Promise<PublishBundleResult> { const res = applyPublishBundle(this.dataset, this.requireActor(), payload); this.save(res.next); return res.result; }
+
+  /**
    * Create a milestone or advisor meeting on the schedule.
    * @param input Event creation payload.
    * @returns Created ScheduleEvent.
    */
-  async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> {
-    const res = applyCreateEvent(this.dataset, requirePerm(this.actor(), "schedule.manage", "管理行程與 Meeting"), input);
-    this.save(res.next);
-    return res.event;
-  }
+  async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> { const res = applyCreateEvent(this.dataset, requirePerm(this.actor(), "schedule.manage", "管理行程與 Meeting"), input); this.save(res.next); return res.event; }
 
   /**
    * Toggle a pre-meeting checklist item inside a schedule event.
@@ -232,11 +229,7 @@ export class DemoRepository implements HubRepository {
    * @param input Meeting note fields.
    * @returns Created MeetingNote.
    */
-  async createMeetingNote(input: CreateMeetingInput): Promise<MeetingNote> {
-    const res = applyCreateMeeting(this.dataset, requirePerm(this.actor(), "meetings.manage", "建立會議紀錄"), input);
-    this.save(res.next);
-    return res.note;
-  }
+  async createMeetingNote(input: CreateMeetingInput): Promise<MeetingNote> { const res = applyCreateMeeting(this.dataset, requirePerm(this.actor(), "meetings.manage", "建立會議紀錄"), input); this.save(res.next); return res.note; }
 
   /**
    * Convert a meeting action item into a real To-do task.

@@ -145,6 +145,7 @@ junior-project-hub/
 │   └── DriveBridge.gs
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
 │   ├── agentctl.py                         # [單一入口] 轉呼叫 .agents/bin/agentctl.py
+│   ├── publish_bundle.mjs
 │   └── publish_meeting.mjs
 ├── seed/
 │   └── project-seed.json
@@ -180,6 +181,7 @@ junior-project-hub/
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
+│   ├── publishBundle.test.mjs
 │   ├── publishMeeting.test.js
 │   ├── supabaseRepository.test.js
 │   └── supabaseSqlContract.test.js
@@ -218,10 +220,12 @@ junior-project-hub/
 │   │   │   ├── phaseDiscussions.ts
 │   │   │   ├── phaseState.ts
 │   │   │   ├── presence.ts
+│   │   │   ├── publishBundle.ts
 │   │   │   ├── reports.ts
 │   │   │   └── types.ts
 │   │   ├── ui/
 │   │   │   ├── components/
+│   │   │   │   ├── AiBundleModal.tsx
 │   │   │   │   ├── CommandPalette.tsx
 │   │   │   │   ├── ConfirmDialog.tsx
 │   │   │   │   ├── DockNav.tsx
@@ -259,6 +263,7 @@ junior-project-hub/
 │   │   │       │   └── MeetingsView.tsx
 │   │   │       ├── overview/
 │   │   │       │   ├── AdvisorReviewCard.tsx
+│   │   │       │   ├── MyFocusCard.tsx
 │   │   │       │   ├── OverviewCharts.tsx
 │   │   │       │   ├── OverviewHeatmap.tsx
 │   │   │       │   ├── OverviewRoadmap.tsx

@@ -45,6 +45,8 @@ export function ScheduleView(props: {
   readonly onTogglePhaseChecklist: (phaseId: string, itemId: string) => void;
   readonly onTogglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onTogglePhaseEarlyStart: (phaseId: string, started: boolean) => void;
+  readonly onUpdatePhaseDates: (phaseId: string, startDate: string, endDate: string) => void;
+  readonly onOpenTask: (taskId: string) => void;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
@@ -59,6 +61,7 @@ export function ScheduleView(props: {
   const [modalOpen, setModalOpen] = useState(false);
   const todayDate = new Date().toISOString().slice(0, 10);
   const canStartEarly = hasPermission(props.user, "tasks.edit_own") || hasPermission(props.user, "schedule.manage");
+  const canManageDates = hasPermission(props.user, "schedule.manage");
   const canResolveDiscussion = hasPermission(props.user, "meetings.manage") || hasPermission(props.user, "tasks.edit_own");
 
   return (
@@ -108,10 +111,13 @@ export function ScheduleView(props: {
                 onFocusEditingTarget={props.onFocusEditingTarget}
                 focusPhaseId={props.focusTargetId}
                 canStartEarly={canStartEarly}
+                canManageDates={canManageDates}
                 canResolveDiscussion={canResolveDiscussion}
                 onToggleChecklist={props.onTogglePhaseChecklist}
                 onToggleBlocked={props.onTogglePhaseBlocked}
                 onToggleEarlyStart={props.onTogglePhaseEarlyStart}
+                onUpdateDates={props.onUpdatePhaseDates}
+                onOpenTask={props.onOpenTask}
                 onCreateDiscussion={props.onCreateDiscussion}
                 onAddDiscussionReply={props.onAddDiscussionReply}
                 onToggleDiscussionStatus={props.onToggleDiscussionStatus}
