@@ -90,11 +90,16 @@ function DrivePreviewPanel(props: {
       <div className="h2">{props.resource.title}</div>
       <div className="small muted">{props.resource.description || props.resource.url}</div>
       {isEmbeddable ? (
-        <iframe
-          title={props.resource.title}
-          src={embedUrl}
-          style={{ width: "100%", height: 620, border: "1px solid var(--line)", borderRadius: "var(--radius-m)" }}
-        />
+        <div className="stack" style={{ gap: 6 }}>
+          <iframe
+            title={props.resource.title}
+            src={embedUrl}
+            style={{ width: "100%", height: "clamp(280px, 50dvh, 620px)", border: "1px solid var(--line)", borderRadius: "var(--radius-m)" }}
+          />
+          <div className="small muted">
+            若手機或無痕模式因第三方 Cookie 限制顯示無法存取，請點右上角「另開編輯」直接於 Google Drive 開啟。
+          </div>
+        </div>
       ) : (
         <div className="subcard stack" style={{ minHeight: 240, justifyContent: "center", textAlign: "center" }}>
           <div style={{ fontWeight: 600 }}>{props.resource.title}</div>
@@ -285,8 +290,7 @@ export function ResourcesView(props: {
           return (
             <div key={res.id}>
               <div
-                className={`typo-index-row${isExpanded ? " is-selected" : ""}`}
-                style={{ gridTemplateColumns: "96px minmax(0, 1fr) auto" }}
+                className={`typo-index-row resource-index-row${isExpanded ? " is-selected" : ""}`}
                 onClick={() => setExpandedId((cur) => (cur === res.id ? "" : res.id))}
               >
                 <span className="mono small" style={{ color: "var(--primary)", fontWeight: 600 }}>
