@@ -64,7 +64,8 @@ junior-project-hub/
 │   │   │   └── SKILL.md
 │   │   └── catalog.json                    # [Skills 目錄] 各 skill 的分層 (core/stack/optional)、觸發時機與指令
 │   ├── tasks/                              # [任務卡] 建立、接手、交接、完成 (agentctl task)
-│   │   └── TASK-001-implement-junior-project-hub-per.json
+│   │   ├── TASK-001-implement-junior-project-hub-per.json
+│   │   └── TASK-002-chrome-bdd-rwd.json
 │   ├── framework.lock                      # [框架鎖定檔] 框架版本與檔案雜湊，供 update_framework 判斷是否被修改
 │   └── project.toml                        # [專案設定・各專案自訂] 語言、分層、品質門檻、指令、業務規則
 ├── .cursor/                                # [Agent 轉接] Cursor 規則 (自動產生)
