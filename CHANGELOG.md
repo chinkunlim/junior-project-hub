@@ -17,6 +17,7 @@ All notable changes to **junior-project-hub** are documented here
 
 ### Fixed
 - fix(live): resolve `ISSUE-001` and `ISSUE-002` (Supabase optimistic lock, RLS RPC `006`, shared auth client in presence adapter, incremental single-table + audit sync, Vite code splitting, `ModalShell` Esc/backdrop/focus trap) (by `@antigravity`)
+- fix(auth): skip unauthenticated Live Mode dataset fetch before login gate (by `@Antigravity`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)

@@ -52,10 +52,15 @@ function applyThemeTokens(prefs: UserPreferences): void {
 /**
  * Synchronize session and dataset snapshot from repository.
  * @param repo Active repository instance.
- * @returns Tuple of session and dataset.
+ * @returns Tuple of session and dataset (`ds` is null when Live Mode has no active session yet).
  */
 async function loadWorkspaceSnapshot(repo: ReturnType<typeof createHubRepository>) {
-  const [sess, ds] = await Promise.all([repo.getSession(), repo.getDataset()]);
+  const sess = await repo.getSession();
+  if (repo.mode === "live" && !sess) {
+    applyThemeTokens(DEFAULT_USER_PREFS);
+    return { sess: null, ds: null };
+  }
+  const ds = await repo.getDataset();
   const email = sess?.user.email ?? "s001@example.edu";
   applyThemeTokens(ds.user_preferences[email] ?? DEFAULT_USER_PREFS);
   return { sess, ds };

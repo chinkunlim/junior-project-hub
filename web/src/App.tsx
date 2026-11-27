@@ -9,6 +9,7 @@ import type { PresenceMember } from "./domain/presence.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import type { PublishBundleResult } from "./domain/publishBundle.ts";
 import { hasPermission } from "./domain/permissions.ts";
+import type { ProjectSettings } from "./domain/types.ts";
 import { AiBundleModal } from "./ui/components/AiBundleModal.tsx";
 import { CommandPalette } from "./ui/components/CommandPalette.tsx";
 import { DockNav } from "./ui/components/DockNav.tsx";
@@ -364,13 +365,32 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   );
 }
 
+const DEFAULT_LOGIN_SETTINGS: ProjectSettings = Object.freeze({
+  id: "default",
+  title: "腦中的小怪獸製造所",
+  subtitle: "大三團隊專題協作中心",
+  english_title: "Monster Factory of the Mind",
+  department: "資訊管理學系",
+  advisor_name: "指導老師",
+  advisor_email: "",
+  project_start_date: "",
+  project_end_date: "",
+  report_due_date: "",
+  drive_root_url: "",
+  gas_bridge_url: "",
+  gas_bridge_token: "",
+  google_calendar_embed_url: "",
+  greeting_templates: { morning: "", afternoon: "", evening: "", late_night: "" },
+  daily_quotes: { enabled: false, date_specials: {}, pool: [] },
+});
+
 /**
  * Root Application component managing loading and whitelist authentication gate.
  * @returns Root JSX.
  */
 export function App() {
   const app = useHubApp();
-  if (app.loading || !app.dataset) {
+  if (app.loading) {
     return (
       <div className="app">
         <div className="views" style={{ paddingTop: 40 }}><LoadingCard /></div>
@@ -378,16 +398,27 @@ export function App() {
     );
   }
   if (!app.session) {
+    const loginSettings = app.dataset?.project_settings ?? DEFAULT_LOGIN_SETTINGS;
     return (
       <div className="app">
-        <EnvironmentBanner mode={app.repo.mode} projectTitle={app.dataset.project_settings.title} />
+        <EnvironmentBanner mode={app.repo.mode} projectTitle={loginSettings.title} />
         <LoginGate
-          settings={app.dataset.project_settings}
+          settings={loginSettings}
           mode={app.repo.mode}
-          whitelist={app.dataset.allowed_emails}
+          whitelist={app.dataset?.allowed_emails ?? []}
           onLogin={app.login}
         />
         <ToastBar message={app.toastMsg} />
+      </div>
+    );
+  }
+  if (!app.dataset) {
+    return (
+      <div className="app">
+        <div className="views" style={{ paddingTop: 40 }}>
+          <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
+          <LoadingCard />
+        </div>
       </div>
     );
   }
