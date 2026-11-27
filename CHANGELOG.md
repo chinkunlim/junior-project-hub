@@ -31,6 +31,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(customize): collapse 4-color palette builder behind add button (by `@Antigravity`)
 - fix(auth): use actual NDHU counseling department and advisor name on login gate (by `@Antigravity`)
 - fix(ui): center LoginGate card both horizontally and vertically (by `@Antigravity`)
+- fix(auth): clear default email in Live Mode and generalize Magic Link label (by `@Antigravity`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)

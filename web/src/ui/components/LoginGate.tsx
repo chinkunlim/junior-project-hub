@@ -19,7 +19,7 @@ export function LoginGate(props: {
   readonly whitelist: readonly AllowedEmail[];
   readonly onLogin: (input: LoginInput) => Promise<void>;
 }) {
-  const [email, setEmail] = useState("s001@example.edu");
+  const [email, setEmail] = useState(props.mode === "demo" ? "s001@example.edu" : "");
   const [password, setPassword] = useState("");
   const [authMethod, setAuthMethod] = useState<"password" | "magic_link">("password");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function LoginGate(props: {
               <div className="stack small" style={{ opacity: 0.84 }}>
                 <div>{props.settings.department} · 指導老師：{props.settings.advisor_name}</div>
                 <div>只有授權白名單的組員與指導老師可進入工作區</div>
-                <div>指導老師支援免密碼 Magic Link 一鍵登入審閱進度</div>
+                <div>所有白名單成員與指導老師皆支援免密碼 Magic Link 登入</div>
                 <div>端對端加密團隊聊天與防竄改 Audit Log 雙軌治理</div>
               </div>
             </div>
@@ -115,7 +115,7 @@ export function LoginGate(props: {
                 className={`btn btn-sm ${authMethod === "magic_link" ? "btn-primary" : "btn-ghost"}`}
                 onClick={() => setAuthMethod("magic_link")}
               >
-                免密碼 Magic Link（老師適用）
+                免密碼 Magic Link
               </button>
             </div>
 
