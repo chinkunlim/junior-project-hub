@@ -53,6 +53,9 @@ function buildPhasesFromRows(
     start_date: String(p.start_date), end_date: String(p.end_date),
     deliverables: (p.deliverables as string[]) ?? [], blocked: Boolean(p.blocked),
     blocked_reason: String(p.blocked_reason || ""),
+    started_early: Boolean(p.started_early),
+    started_by: p.started_by ? String(p.started_by) : null,
+    started_at: p.started_at ? String(p.started_at) : null,
     checklist: checkRows.filter((c) => c.phase_id === p.id) as unknown as Phase["checklist"],
   }));
 }
@@ -176,4 +179,54 @@ export async function supabaseUpsertPrefs(
   const merged: UserPreferences = { ...defaults, ...((data?.preferences as UserPreferences) ?? {}), ...patch };
   unwrapSupabase("user_preferences.upsert", await client.from("user_preferences").upsert({ email, preferences: merged }));
   return merged;
+}
+
+/**
+ * Toggle a phase checklist item and auto-start future phases when a checklist item is checked.
+ * @param client Authenticated SupabaseClient.
+ * @param displayName Active member display name.
+ * @param phaseId Phase ID.
+ * @param itemId Checklist item ID.
+ */
+export async function supabaseTogglePhaseChecklist(
+  client: SupabaseClient,
+  displayName: string | null,
+  phaseId: string,
+  itemId: string,
+): Promise<void> {
+  const cur = unwrapSupabase("phase_checklists.get", await client.from("phase_checklists").select("*").eq("id", itemId).single()) as { completed: boolean };
+  const nextDone = !cur.completed;
+  const today = new Date().toISOString().slice(0, 10);
+  unwrapSupabase("phase_checklists.update", await client.from("phase_checklists").update({
+    completed: nextDone, completed_by: nextDone ? displayName : null, completed_at: nextDone ? today : null,
+  }).eq("id", itemId));
+  if (!nextDone) return;
+  const { data: phaseRow } = await client.from("phases").select("start_date,started_early").eq("id", phaseId).maybeSingle();
+  const typed = phaseRow as { start_date?: string; started_early?: boolean } | null;
+  if (typed?.start_date && typed.start_date > today && !typed.started_early) {
+    unwrapSupabase("phases.early_auto", await client.from("phases").update({
+      started_early: true, started_by: displayName, started_at: today,
+    }).eq("id", phaseId));
+  }
+}
+
+/**
+ * Mark or revert early execution on a future phase in Supabase `phases`.
+ * @param client Authenticated SupabaseClient.
+ * @param displayName Active member display name.
+ * @param phaseId Target phase ID.
+ * @param started True to mark early-started, false to revert.
+ */
+export async function supabaseTogglePhaseEarlyStart(
+  client: SupabaseClient,
+  displayName: string | null,
+  phaseId: string,
+  started: boolean,
+): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10);
+  unwrapSupabase("phases.early_start", await client.from("phases").update({
+    started_early: started,
+    started_by: started ? displayName : null,
+    started_at: started ? today : null,
+  }).eq("id", phaseId));
 }

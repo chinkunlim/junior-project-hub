@@ -69,3 +69,13 @@ test("Supabase seed.sql is 100% idempotent (ON CONFLICT DO NOTHING) and includes
   const initMigration = readSql("supabase/migrations/001_init.sql");
   assert.equal(initMigration.includes(seedSql.trim()), true);
 });
+
+test("Supabase migration 002_phase_early_start.sql non-destructively adds started_early columns", () => {
+  const schema = readSql("supabase/schema.sql");
+  const m002 = readSql("supabase/migrations/002_phase_early_start.sql");
+  assert.match(schema, /started_early\s+BOOLEAN\s+NOT\s+NULL\s+DEFAULT\s+false/i);
+  assert.match(m002, /ALTER\s+TABLE\s+public\.phases/i);
+  assert.match(m002, /ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+started_early/i);
+  assert.match(m002, /ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+started_by/i);
+  assert.match(m002, /ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+started_at/i);
+});

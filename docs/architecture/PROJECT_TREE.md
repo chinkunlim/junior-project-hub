@@ -159,7 +159,8 @@ junior-project-hub/
 │   │   └── send-notification/
 │   │       └── index.ts
 │   ├── migrations/
-│   │   └── 001_init.sql
+│   │   ├── 001_init.sql
+│   │   └── 002_phase_early_start.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
@@ -197,6 +198,7 @@ junior-project-hub/
 │   │   │   ├── greetings.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── permissions.ts
+│   │   │   ├── phaseState.ts
 │   │   │   ├── reports.ts
 │   │   │   └── types.ts
 │   │   ├── ui/

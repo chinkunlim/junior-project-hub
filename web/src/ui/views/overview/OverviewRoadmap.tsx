@@ -2,21 +2,23 @@
  * @file Brainie-style milestone/phase roadmap (.path + .ring) and recent Audit Log stream.
  */
 import { computePhaseBar } from "../../../domain/calendar.ts";
+import { resolvePhaseExecutionState } from "../../../domain/phaseState.ts";
 import type { AuditLogEntry, Phase, ProjectSettings } from "../../../domain/types.ts";
 
 /**
  * Render the Brainie-style vertical phase & milestone roadmap plus recent audit feed.
  * @param props Phases, project settings, recent audit logs, and navigation callbacks.
+ * @param props.todayDate Reference date in YYYY-MM-DD format for resolving active and early-started phases.
  * @returns Two-column roadmap and audit stream JSX.
  */
 export function OverviewRoadmap(props: {
   readonly phases: readonly Phase[];
   readonly settings: ProjectSettings;
+  readonly todayDate: string;
   readonly logs: readonly AuditLogEntry[];
   readonly onGoSchedule: () => void;
   readonly onGoAudit: () => void;
 }) {
-  const activeIdx = props.phases.findIndex((p) => p.checklist.some((c) => !c.completed));
 
   return (
     <div className="grid-2 wide-left section-gap">
@@ -32,12 +34,12 @@ export function OverviewRoadmap(props: {
         </div>
 
         <ul className="path">
-          {props.phases.map((phase, idx) => {
+          {props.phases.map((phase) => {
             const bar = computePhaseBar(phase, props.settings.project_start_date, props.settings.project_end_date);
+            const state = resolvePhaseExecutionState(phase, props.todayDate);
             const dashOffset = Math.round(119 * (1 - bar.completionPct / 100));
-            const isCurrent = idx === (activeIdx >= 0 ? activeIdx : 0);
             return (
-              <li key={phase.id} className={isCurrent ? "current" : ""}>
+              <li key={phase.id} className={state.isActive ? "current" : ""}>
                 <div className="ring">
                   <svg viewBox="0 0 44 44" aria-hidden="true">
                     <circle className="bg" cx="22" cy="22" r="19" />
@@ -49,11 +51,10 @@ export function OverviewRoadmap(props: {
                   <div className="path-title">{phase.title}</div>
                   <div className="path-meta">
                     {phase.start_date} ~ {phase.end_date} · 細項 {bar.doneCount}/{bar.totalCount}
+                    {state.code === "early_started" && phase.started_by ? ` · ${phase.started_by} 提前啟動` : ""}
                   </div>
                 </div>
-                <span className={`pill-tag ${phase.blocked ? "danger" : bar.completionPct === 100 ? "good" : isCurrent ? "warn" : ""}`}>
-                  {phase.blocked ? "卡關中" : bar.completionPct === 100 ? "已完成" : isCurrent ? "目前階段" : "待推進"}
-                </span>
+                <span className={`pill-tag ${state.pillTone}`}>{state.label}</span>
               </li>
             );
           })}

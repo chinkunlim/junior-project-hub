@@ -40,6 +40,7 @@ export function ScheduleView(props: {
   readonly user: MemberProfile;
   readonly onTogglePhaseChecklist: (phaseId: string, itemId: string) => void;
   readonly onTogglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
+  readonly onTogglePhaseEarlyStart: (phaseId: string, started: boolean) => void;
   readonly onCreateEvent: (input: CreateEventInput) => Promise<void>;
   readonly onToggleEventChecklist: (eventId: string, itemId: string) => void;
   readonly onSaveFeedback: (eventId: string, feedback: string) => void;
@@ -50,6 +51,7 @@ export function ScheduleView(props: {
   );
   const [modalOpen, setModalOpen] = useState(false);
   const todayDate = new Date().toISOString().slice(0, 10);
+  const canStartEarly = hasPermission(props.user, "tasks.edit_own") || hasPermission(props.user, "schedule.manage");
 
   return (
     <section className="view-enter">
@@ -91,8 +93,10 @@ export function ScheduleView(props: {
                 phases={props.dataset.phases}
                 settings={props.dataset.project_settings}
                 todayDate={todayDate}
+                canStartEarly={canStartEarly}
                 onToggleChecklist={props.onTogglePhaseChecklist}
                 onToggleBlocked={props.onTogglePhaseBlocked}
+                onToggleEarlyStart={props.onTogglePhaseEarlyStart}
               />
             ) : null}
             {tab === "weekly" ? (

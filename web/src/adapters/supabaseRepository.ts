@@ -7,44 +7,18 @@ import { detectResourceCategory } from "../domain/driveUrl.ts";
 import { validateImportPayload } from "../domain/migration.ts";
 import { buildProgressReportMarkdown } from "../domain/reports.ts";
 import type {
-  AllowedEmail,
-  Announcement,
-  AuthSession,
-  DailyQuotesConfig,
-  Discussion,
-  EmailAutomationSettings,
-  GreetingTemplates,
-  HubDataset,
-  MeetingNote,
-  MemberProfile,
-  PermissionMap,
-  ProjectSettings,
-  ReportAutomationSettings,
-  ResourceItem,
-  RoleTemplate,
-  RoleType,
-  ScheduleEvent,
-  Task,
-  TaskComment,
-  UserPreferences,
-  WeeklyReportArchive,
+  AllowedEmail, Announcement, AuthSession, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates,
+  HubDataset, MeetingNote, MemberProfile, PermissionMap, ProjectSettings, ReportAutomationSettings, ResourceItem,
+  RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
 import type {
-  CreateAnnouncementInput,
-  CreateEventInput,
-  CreateMeetingInput,
-  CreateResourceInput,
-  CreateTaskInput,
-  HubRepository,
-  LoginInput,
+  CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput, CreateTaskInput,
+  HubRepository, LoginInput,
 } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 import {
-  fetchAllSupabaseTables,
-  supabaseAddWhitelist,
-  supabaseUpdateMemberPerms,
-  supabaseUpsertPrefs,
-  unwrapSupabase,
+  fetchAllSupabaseTables, supabaseAddWhitelist, supabaseTogglePhaseChecklist, supabaseTogglePhaseEarlyStart,
+  supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase,
 } from "./supabaseLoader.ts";
 
 const logger = createLogger("adapters/supabaseRepository");
@@ -177,14 +151,19 @@ export class SupabaseRepository implements HubRepository {
    * @param _phaseId Phase ID.
    * @param itemId Checklist item ID.
    */
-  async togglePhaseChecklistItem(_phaseId: string, itemId: string): Promise<void> {
+  async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> {
     const session = await this.getSession();
-    const cur = unwrapSupabase("phase_checklists.get", await this.client.from("phase_checklists").select("*").eq("id", itemId).single()) as { completed: boolean };
-    const nextDone = !cur.completed;
-    unwrapSupabase("phase_checklists.update", await this.client.from("phase_checklists").update({
-      completed: nextDone, completed_by: nextDone ? session?.user.display_name ?? null : null,
-      completed_at: nextDone ? new Date().toISOString().slice(0, 10) : null,
-    }).eq("id", itemId));
+    await supabaseTogglePhaseChecklist(this.client, session?.user.display_name ?? null, phaseId, itemId);
+  }
+
+  /**
+   * Mark or revert early execution on a future phase for pre-work.
+   * @param phaseId Phase ID.
+   * @param started True to mark early-started, false to revert.
+   */
+  async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> {
+    const session = await this.getSession();
+    await supabaseTogglePhaseEarlyStart(this.client, session?.user.display_name ?? null, phaseId, started);
   }
 
   /**

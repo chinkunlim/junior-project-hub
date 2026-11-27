@@ -142,6 +142,12 @@ test("SupabaseRepository.createTask invokes send-notification, togglePhaseCheckl
   assert.equal(updateCall.patch.completed_by, "王小明");
   assert.ok(updateCall.patch.completed_at);
 
+  await repo.togglePhaseEarlyStart("phase-3", true);
+  const phaseUpdate = calls.find((c) => c.op === "update" && c.table === "phases");
+  assert.equal(phaseUpdate.patch.started_early, true);
+  assert.equal(phaseUpdate.patch.started_by, "王小明");
+  assert.ok(phaseUpdate.patch.started_at);
+
   await assert.rejects(() => repo.resetDemoDataset(), /Live Mode/);
   assert.throws(() => unwrapSupabase("test_err", { data: null, error: { message: "RLS denied" } }), /RLS denied/);
 });

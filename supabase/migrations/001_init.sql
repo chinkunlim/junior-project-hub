@@ -99,7 +99,10 @@ CREATE TABLE IF NOT EXISTS public.phases (
   end_date DATE NOT NULL,
   deliverables TEXT[] NOT NULL DEFAULT '{}',
   blocked BOOLEAN NOT NULL DEFAULT false,
-  blocked_reason TEXT NOT NULL DEFAULT ''
+  blocked_reason TEXT NOT NULL DEFAULT '',
+  started_early BOOLEAN NOT NULL DEFAULT false,
+  started_by TEXT,
+  started_at DATE
 );
 
 CREATE TABLE IF NOT EXISTS public.phase_checklists (

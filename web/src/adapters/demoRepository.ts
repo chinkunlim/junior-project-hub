@@ -4,26 +4,15 @@
 import { createLogger } from "../config/logger.ts";
 import { CURRENT_SCHEMA_VERSION, migrateHubDataset, validateImportPayload } from "../domain/migration.ts";
 import type {
-  AllowedEmail, Announcement, AuthSession, DailyQuotesConfig, Discussion, EmailAutomationSettings,
-  GreetingTemplates, HubDataset, MeetingNote, MemberProfile, PermissionMap, ProjectSettings,
-  ReportAutomationSettings, ResourceItem, RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment,
-  UserPreferences, WeeklyReportArchive,
+  AllowedEmail, Announcement, AuthSession, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates,
+  HubDataset, MeetingNote, MemberProfile, PermissionMap, ProjectSettings, ReportAutomationSettings, ResourceItem,
+  RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
-import {
-  applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch,
-  applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin,
-} from "./demoAdminActions.ts";
-import {
-  applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource,
-  applyDeleteResource, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseItem,
-  applyUpdateDiscussion, applyUpdateScheduleEvent,
-} from "./demoCollabActions.ts";
+import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteResource, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
-import type {
-  CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput,
-  CreateTaskInput, HubRepository, LoginInput, StorageLike,
-} from "./repository.ts";
+import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput, CreateTaskInput, HubRepository, LoginInput, StorageLike } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 
 const logger = createLogger("adapters/demoRepository");
@@ -107,6 +96,16 @@ export class DemoRepository implements HubRepository {
   }
 
   /**
+   * Ensure a signed-in active member exists before executing mutations.
+   * @returns Authenticated MemberProfile.
+   */
+  private requireActor(): MemberProfile {
+    const actor = this.actor();
+    if (!actor) throw new Error("請先登入。");
+    return actor;
+  }
+
+  /**
    * Retrieve active authenticated session if present and still whitelisted.
    * @returns AuthSession or null.
    */
@@ -182,9 +181,7 @@ export class DemoRepository implements HubRepository {
    * @returns Created TaskComment.
    */
   async addTaskComment(taskId: string, body: string, attachmentUrl = ""): Promise<TaskComment> {
-    const actor = this.actor();
-    if (!actor) throw new Error("請先登入。");
-    const res = applyAddTaskComment(this.dataset, actor, { taskId, body, attachmentUrl });
+    const res = applyAddTaskComment(this.dataset, this.requireActor(), { taskId, body, attachmentUrl });
     this.save(res.next);
     return res.comment;
   }
@@ -195,9 +192,7 @@ export class DemoRepository implements HubRepository {
    * @param itemId Checklist item ID.
    */
   async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> {
-    const actor = this.actor();
-    if (!actor) throw new Error("請先登入。");
-    this.save(applyTogglePhaseItem(this.dataset, actor, phaseId, itemId));
+    this.save(applyTogglePhaseItem(this.dataset, this.requireActor(), phaseId, itemId));
   }
 
   /**
@@ -208,6 +203,15 @@ export class DemoRepository implements HubRepository {
    */
   async togglePhaseBlocked(phaseId: string, blocked: boolean, reason: string): Promise<void> {
     this.save(applyTogglePhaseBlocked(this.dataset, requirePerm(this.actor(), "schedule.manage", "管理行程與階段"), phaseId, blocked, reason));
+  }
+
+  /**
+   * Mark or revert early execution on a future phase for pre-work.
+   * @param phaseId Target phase ID.
+   * @param started True to start early, false to revert.
+   */
+  async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> {
+    this.save(applyTogglePhaseEarlyStart(this.dataset, this.actor(), phaseId, started));
   }
 
   /**
@@ -227,9 +231,7 @@ export class DemoRepository implements HubRepository {
    * @param itemId Checklist item ID.
    */
   async toggleEventChecklistItem(eventId: string, itemId: string): Promise<void> {
-    const actor = this.actor();
-    if (!actor) throw new Error("請先登入。");
-    this.save(applyUpdateScheduleEvent(this.dataset, actor, eventId, { itemId }));
+    this.save(applyUpdateScheduleEvent(this.dataset, this.requireActor(), eventId, { itemId }));
   }
 
   /**
@@ -275,9 +277,7 @@ export class DemoRepository implements HubRepository {
    * @returns Created Discussion.
    */
   async createDiscussion(title: string, items: readonly string[]): Promise<Discussion> {
-    const actor = this.actor();
-    if (!actor) throw new Error("請先登入。");
-    const res = applyCreateDiscussion(this.dataset, actor, title, items);
+    const res = applyCreateDiscussion(this.dataset, this.requireActor(), title, items);
     this.save(res.next);
     return res.disc;
   }
@@ -288,9 +288,7 @@ export class DemoRepository implements HubRepository {
    * @param body Reply text.
    */
   async addDiscussionReply(discussionId: string, body: string): Promise<void> {
-    const actor = this.actor();
-    if (!actor) throw new Error("請先登入。");
-    this.save(applyUpdateDiscussion(this.dataset, actor, discussionId, body));
+    this.save(applyUpdateDiscussion(this.dataset, this.requireActor(), discussionId, body));
   }
 
   /**

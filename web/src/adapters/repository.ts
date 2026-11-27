@@ -103,6 +103,7 @@ export interface HubRepository {
   addTaskComment: (taskId: string, body: string, attachmentUrl?: string) => Promise<TaskComment>;
   togglePhaseChecklistItem: (phaseId: string, itemId: string) => Promise<void>;
   togglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => Promise<void>;
+  togglePhaseEarlyStart: (phaseId: string, started: boolean) => Promise<void>;
   createScheduleEvent: (input: CreateEventInput) => Promise<ScheduleEvent>;
   toggleEventChecklistItem: (eventId: string, itemId: string) => Promise<void>;
   updateEventFeedback: (eventId: string, feedback: string) => Promise<void>;

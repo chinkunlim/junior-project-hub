@@ -109,6 +109,7 @@ export function OverviewView(props: {
       <OverviewRoadmap
         phases={props.dataset.phases}
         settings={props.dataset.project_settings}
+        todayDate={todayDate}
         logs={props.dataset.audit_logs}
         onGoSchedule={() => props.onNavigate("schedule")}
         onGoAudit={() => props.onNavigate("audit")}

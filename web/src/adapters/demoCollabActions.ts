@@ -2,7 +2,7 @@
  * @file Pure dataset mutation helpers for DemoRepository phases, schedule, meetings, discussions, announcements, and resources.
  */
 import { detectResourceCategory } from "../domain/driveUrl.ts";
-import { canModifyAnnouncement } from "../domain/permissions.ts";
+import { canModifyAnnouncement, hasPermission } from "../domain/permissions.ts";
 import type {
   Announcement,
   Discussion,
@@ -32,16 +32,20 @@ export function applyTogglePhaseItem(
   let itemTitle = itemId;
   let beforeDone = false;
   let afterDone = false;
+  const today = new Date().toISOString().slice(0, 10);
   const phases = dataset.phases.map((p) => (p.id !== phaseId ? p : {
     ...p,
+    started_early: p.started_early,
     checklist: p.checklist.map((c) => {
       if (c.id !== itemId) return c;
       itemTitle = c.title;
       beforeDone = c.completed;
       afterDone = !c.completed;
-      return { ...c, completed: afterDone, completed_by: afterDone ? actor.display_name : null, completed_at: afterDone ? new Date().toISOString().slice(0, 10) : null };
+      return { ...c, completed: afterDone, completed_by: afterDone ? actor.display_name : null, completed_at: afterDone ? today : null };
     }),
-  }));
+  })).map((p) => (p.id === phaseId && afterDone && p.start_date > today && !p.started_early
+    ? { ...p, started_early: true, started_by: actor.display_name, started_at: today }
+    : p));
   return appendAudit({ ...dataset, phases }, actor, {
     module: "phases", action: "check_item", target_id: itemId, target_title: itemTitle,
     before_data: { completed: beforeDone }, after_data: { completed: afterDone, completed_by: afterDone ? actor.display_name : null },
@@ -237,6 +241,44 @@ export function applyTogglePhaseBlocked(
   return appendAudit({ ...dataset, phases }, actor, {
     module: "phases", action: "update", target_id: phaseId, target_title: target.title,
     before_data: { blocked: target.blocked }, after_data: { blocked, reason }, summary: `更新階段「${target.title}」卡關狀態`,
+  });
+}
+
+/**
+ * Mark or revert early execution of a future phase for pre-work with audit logging.
+ * @param dataset Current dataset.
+ * @param actor Active member requesting early phase start.
+ * @param phaseId Phase ID.
+ * @param started True to mark as early started; false to revert.
+ * @returns Updated HubDataset.
+ */
+export function applyTogglePhaseEarlyStart(
+  dataset: HubDataset,
+  actor: MemberProfile | null,
+  phaseId: string,
+  started: boolean,
+): HubDataset {
+  if (!actor || (!hasPermission(actor, "tasks.edit_own") && !hasPermission(actor, "schedule.manage"))) {
+    throw new Error("權限不足：目前角色無法切換階段執行狀態。");
+  }
+  const target = dataset.phases.find((p) => p.id === phaseId);
+  if (!target) return dataset;
+  const today = new Date().toISOString().slice(0, 10);
+  const nextBy = started ? actor.display_name : null;
+  const nextAt = started ? today : null;
+  const phases = dataset.phases.map((p) => (
+    p.id === phaseId ? { ...p, started_early: started, started_by: nextBy, started_at: nextAt } : p
+  ));
+  return appendAudit({ ...dataset, phases }, actor, {
+    module: "phases",
+    action: "status_change",
+    target_id: phaseId,
+    target_title: target.title,
+    before_data: { started_early: target.started_early, started_by: target.started_by },
+    after_data: { started_early: started, started_by: nextBy, started_at: nextAt },
+    summary: started
+      ? `${actor.display_name} 提前啟動未來階段「${target.title}」進行前置作業`
+      : `${actor.display_name} 將階段「${target.title}」恢復為未來階段`,
   });
 }
 

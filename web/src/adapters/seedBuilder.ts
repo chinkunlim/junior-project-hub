@@ -146,6 +146,9 @@ function parseSeedArrays(rawSeed: Record<string, unknown>): {
     id: String(p.id), order: Number(p.order || 1), title: String(p.title),
     start_date: String(p.start_date), end_date: String(p.end_date),
     deliverables: (p.deliverables as string[]) ?? [], blocked: false, blocked_reason: "",
+    started_early: Boolean(p.started_early),
+    started_by: p.started_by ? String(p.started_by) : null,
+    started_at: p.started_at ? String(p.started_at) : null,
     checklist: (p.checklist as Phase["checklist"]) ?? [],
   }));
   const events: ScheduleEvent[] = ((rawSeed.schedule_events as Record<string, unknown>[]) ?? []).map((e) => ({

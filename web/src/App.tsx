@@ -82,6 +82,7 @@ function ActiveWorkspaceView(ctx: {
         user={user}
         onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
+        onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段")}
         onCreateEvent={(inp) => app.runAction(() => app.repo.createScheduleEvent(inp), "已新增行程並寫入 Audit Log")}
         onToggleEventChecklist={(eId, iId) => void app.runAction(() => app.repo.toggleEventChecklistItem(eId, iId))}
         onSaveFeedback={(eId, fb) => void app.runAction(() => app.repo.updateEventFeedback(eId, fb), "已儲存指導老師回饋")}

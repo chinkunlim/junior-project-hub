@@ -114,6 +114,9 @@ export interface Phase {
   readonly deliverables: readonly string[];
   readonly blocked: boolean;
   readonly blocked_reason: string;
+  readonly started_early: boolean;
+  readonly started_by: string | null;
+  readonly started_at: string | null;
   readonly checklist: readonly PhaseChecklistItem[];
 }
 

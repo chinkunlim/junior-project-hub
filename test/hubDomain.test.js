@@ -11,6 +11,7 @@ import { DemoRepository } from "../web/src/adapters/demoRepository.ts";
 import { buildInitialDemoDataset } from "../web/src/adapters/seedBuilder.ts";
 import { formatGreeting, pickDailyQuote, resolveTimePeriod } from "../web/src/domain/greetings.ts";
 import { buildGoogleCalendarUrl, computePhaseBar, computeProjectSpanMetrics, generateIcsContent } from "../web/src/domain/calendar.ts";
+import { resolvePhaseExecutionState } from "../web/src/domain/phaseState.ts";
 import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
 import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
 import { CURRENT_SCHEMA_VERSION, migrateHubDataset } from "../web/src/domain/migration.ts";
@@ -240,4 +241,66 @@ test("Report Builder, Drive URL Preview & Non-destructive Schema Migration", () 
   assert.equal(migrated.tasks[0].title, "使用者自訂任務");
   assert.ok(migrated.phases.length === 6);
   assert.ok(migrated.report_automation_settings.weekly_report.sections.includes("weekly_todos"));
+
+  const legacyWithPhases = {
+    schema_version: 0,
+    phases: [{ id: "p-legacy", order: 1, title: "舊版階段", start_date: "2027-01-01", end_date: "2027-02-01", deliverables: [], blocked: false, blocked_reason: "", checklist: [] }],
+  };
+  const migratedPhases = migrateHubDataset(legacyWithPhases, ds);
+  assert.equal(migratedPhases.phases[0].started_early, false);
+  assert.equal(migratedPhases.phases[0].started_by, null);
+  assert.equal(migratedPhases.phases[0].started_at, null);
+});
+
+test("Early Phase Start: future phases can be started early for pre-work, audited, reverted, and auto-activated by checklist", async () => {
+  const ds0 = buildInitialDemoDataset(SEED);
+  const futurePhase = ds0.phases.find((p) => p.start_date > "2026-11-27");
+  assert.ok(futurePhase, "seed must include a future phase after 2026-11-27");
+  assert.equal(futurePhase.started_early, false);
+
+  const initialState = resolvePhaseExecutionState(futurePhase, "2026-11-27");
+  assert.equal(initialState.code, "upcoming");
+  assert.equal(initialState.canStartEarly, true);
+  assert.equal(initialState.isActive, false);
+
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  await repo.togglePhaseEarlyStart(futurePhase.id, true);
+  const dsStarted = await repo.getDataset();
+  const startedPhase = dsStarted.phases.find((p) => p.id === futurePhase.id);
+  assert.equal(startedPhase.started_early, true);
+  assert.equal(startedPhase.started_by, "王小明");
+  assert.ok(startedPhase.started_at);
+  assert.equal(resolvePhaseExecutionState(startedPhase, "2026-11-27").code, "early_started");
+  assert.equal(resolvePhaseExecutionState(startedPhase, "2026-11-27").canRevertEarly, true);
+  assert.ok(dsStarted.audit_logs.some((a) => a.module === "phases" && a.action === "status_change" && a.target_id === futurePhase.id));
+
+  const md = buildProgressReportMarkdown(dsStarted, "weekly", "2026-11-27");
+  assert.ok(md.includes("提前執行中"));
+
+  await repo.togglePhaseEarlyStart(futurePhase.id, false);
+  const dsReverted = await repo.getDataset();
+  const reverted = dsReverted.phases.find((p) => p.id === futurePhase.id);
+  assert.equal(reverted.started_early, false);
+  assert.equal(reverted.started_by, null);
+
+  // Checking an item on a future phase automatically marks started_early when start_date > today
+  const farFuture = {
+    ...futurePhase,
+    id: "phase-far-future",
+    start_date: "2099-01-01",
+    end_date: "2099-02-01",
+    started_early: false,
+    started_by: null,
+    started_at: null,
+  };
+  const customDs = { ...dsReverted, phases: [...dsReverted.phases, farFuture] };
+  const repo2 = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo2.login({ email: "s001@example.edu" });
+  await repo2.importDatasetJson(JSON.stringify(customDs));
+  await repo2.togglePhaseChecklistItem("phase-far-future", farFuture.checklist[0].id);
+  const dsAuto = await repo2.getDataset();
+  const autoPhase = dsAuto.phases.find((p) => p.id === "phase-far-future");
+  assert.equal(autoPhase.started_early, true);
 });

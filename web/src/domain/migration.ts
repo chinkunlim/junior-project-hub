@@ -1,9 +1,25 @@
 /**
  * @file Non-destructive schema migration for Demo Mode localStorage and JSON backup imports.
  */
-import type { HubDataset } from "./types.ts";
+import type { HubDataset, Phase } from "./types.ts";
 
 export const CURRENT_SCHEMA_VERSION = 1;
+
+/**
+ * Normalize phase records from older backups by backfilling early-start fields non-destructively.
+ * @param rawPhases Phase array stored in older localStorage/JSON payload.
+ * @param fallback Baseline phase array from seed.
+ * @returns Normalized Phase array with required started_early metadata.
+ */
+function normalizePhases(rawPhases: readonly Phase[] | undefined, fallback: readonly Phase[]): Phase[] {
+  const source = rawPhases?.length ? rawPhases : fallback;
+  return source.map((p) => ({
+    ...p,
+    started_early: Boolean(p.started_early),
+    started_by: p.started_by ?? null,
+    started_at: p.started_at ?? null,
+  }));
+}
 
 /**
  * Merge partial project_settings while preserving existing user customizations.
@@ -60,7 +76,7 @@ export function migrateHubDataset(raw: unknown, defaults: HubDataset): HubDatase
     allowed_emails: src.allowed_emails?.length ? src.allowed_emails : defaults.allowed_emails,
     member_profiles: src.member_profiles?.length ? src.member_profiles : defaults.member_profiles,
     role_templates: src.role_templates?.length ? src.role_templates : defaults.role_templates,
-    phases: src.phases?.length ? src.phases : defaults.phases,
+    phases: normalizePhases(src.phases, defaults.phases),
     tasks: Array.isArray(src.tasks) ? src.tasks : defaults.tasks,
     task_comments: Array.isArray(src.task_comments) ? src.task_comments : defaults.task_comments,
     discussions: Array.isArray(src.discussions) ? src.discussions : defaults.discussions,

@@ -1,9 +1,96 @@
 /**
  * @file Full Project Span Gantt chart with expandable phase checklists and completed_by/at auto-stamping.
+ * Supports early pre-work start on future phases.
  */
 import { useState } from "react";
 import { computePhaseBar, computeProjectSpanMetrics } from "../../../domain/calendar.ts";
+import { resolvePhaseExecutionState, type PhaseExecutionState } from "../../../domain/phaseState.ts";
 import type { Phase, ProjectSettings } from "../../../domain/types.ts";
+
+/**
+ * Render status pill and early-start CTA buttons inside a Gantt phase header.
+ * @param props Execution state, permissions, expanded flag, and early-start action handler.
+ * @returns Header action tags JSX.
+ */
+function PhaseRowHeaderActions(props: {
+  readonly state: PhaseExecutionState;
+  readonly canStartEarly: boolean;
+  readonly expanded: boolean;
+  readonly onStartEarly: () => void;
+}) {
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+      <span className={`pill-tag ${props.state.pillTone}`}>{props.state.label}</span>
+      {props.state.canStartEarly && props.canStartEarly ? (
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            props.onStartEarly();
+          }}
+        >
+          開始執行（前置作業）
+        </button>
+      ) : null}
+      <span className={`pill-tag ${props.state.code === "completed" ? "good" : ""}`}>
+        {props.expanded ? "收合細項" : "展開細項"}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Render expanded checklist items, early-start metadata/revert control, and blocked reason form.
+ * @param props Phase record, execution state, permission flag, and mutation callbacks.
+ * @returns Expanded phase panel JSX.
+ */
+function PhaseExpandedBody(props: {
+  readonly phase: Phase;
+  readonly state: PhaseExecutionState;
+  readonly canStartEarly: boolean;
+  readonly onToggleChecklist: (itemId: string) => void;
+  readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
+  readonly onRevertEarly: () => void;
+}) {
+  const [reason, setReason] = useState(props.phase.blocked_reason);
+
+  return (
+    <div className="stack" style={{ gap: 8, paddingTop: 6, borderTop: "1px solid var(--line)" }}>
+      {props.state.code === "early_started" ? (
+        <div className="row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
+          <span className="muted">
+            提前啟動進行前置作業{props.phase.started_by ? `（由 ${props.phase.started_by} 於 ${props.phase.started_at} 啟動）` : ""}
+          </span>
+          {props.state.canRevertEarly && props.canStartEarly ? (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={props.onRevertEarly}>
+              恢復為未來階段
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {props.phase.checklist.map((item) => (
+        <label key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13 }}>
+          <span className="row" style={{ gap: 8, flex: 1 }}>
+            <input type="checkbox" checked={item.completed} onChange={() => props.onToggleChecklist(item.id)} />
+            <span style={{ textDecoration: item.completed ? "line-through" : undefined }}>{item.title}</span>
+          </span>
+          <span className="mono muted" style={{ fontSize: 11.5 }}>
+            {item.completed && item.completed_by ? `由 ${item.completed_by} 完成 (${item.completed_at})` : "未完成"}
+          </span>
+        </label>
+      ))}
+
+      <div className="row" style={{ gap: 8, paddingTop: 6 }}>
+        <input className="input" style={{ maxWidth: 320 }} placeholder="若有卡關請輸入原因說明..." value={reason} onChange={(e) => setReason(e.target.value)} />
+        <button type="button" className={`btn btn-sm ${props.phase.blocked ? "btn-soft" : "btn-danger"}`} onClick={() => props.onToggleBlocked(!props.phase.blocked, reason)}>
+          {props.phase.blocked ? "解除卡關標記" : "標記階段卡關"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Render one expandable Gantt phase bar with checklist items and blocked toggle.
@@ -13,17 +100,16 @@ import type { Phase, ProjectSettings } from "../../../domain/types.ts";
 function PhaseGanttRow(props: {
   readonly phase: Phase;
   readonly settings: ProjectSettings;
+  readonly todayDate: string;
+  readonly canStartEarly: boolean;
   readonly expanded: boolean;
   readonly onToggleExpand: () => void;
   readonly onToggleChecklist: (itemId: string) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
+  readonly onToggleEarlyStart: (started: boolean) => void;
 }) {
-  const bar = computePhaseBar(
-    props.phase,
-    props.settings.project_start_date,
-    props.settings.project_end_date,
-  );
-  const [reason, setReason] = useState(props.phase.blocked_reason);
+  const bar = computePhaseBar(props.phase, props.settings.project_start_date, props.settings.project_end_date);
+  const state = resolvePhaseExecutionState(props.phase, props.todayDate);
 
   return (
     <div className="subcard stack" style={{ gap: 10 }}>
@@ -34,58 +120,30 @@ function PhaseGanttRow(props: {
             {props.phase.start_date} ~ {props.phase.end_date} · 細項 {bar.doneCount}/{bar.totalCount} ({bar.completionPct}%)
           </div>
         </div>
-        <div className="row">
-          {props.phase.blocked ? <span className="pill-tag danger">卡關中</span> : null}
-          <span className={`pill-tag ${bar.completionPct === 100 ? "good" : ""}`}>{props.expanded ? "收合細項" : "展開細項"}</span>
-        </div>
+        <PhaseRowHeaderActions
+          state={state}
+          canStartEarly={props.canStartEarly}
+          expanded={props.expanded}
+          onStartEarly={() => props.onToggleEarlyStart(true)}
+        />
       </div>
 
       <div className="gantt-track" title={`時間位置 ${bar.leftPct}% ~ ${(bar.leftPct + bar.widthPct).toFixed(1)}%`}>
         <div
           className="gantt-fill"
-          style={{
-            left: `${bar.leftPct}%`,
-            width: `${bar.widthPct}%`,
-            opacity: bar.completionPct === 100 ? 1 : 0.78,
-          }}
+          style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%`, opacity: bar.completionPct === 100 ? 1 : 0.78 }}
         />
       </div>
 
       {props.expanded ? (
-        <div className="stack" style={{ gap: 8, paddingTop: 6, borderTop: "1px solid var(--line)" }}>
-          {props.phase.checklist.map((item) => (
-            <label key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13 }}>
-              <span className="row" style={{ gap: 8, flex: 1 }}>
-                <input
-                  type="checkbox"
-                  checked={item.completed}
-                  onChange={() => props.onToggleChecklist(item.id)}
-                />
-                <span style={{ textDecoration: item.completed ? "line-through" : undefined }}>{item.title}</span>
-              </span>
-              <span className="mono muted" style={{ fontSize: 11.5 }}>
-                {item.completed && item.completed_by ? `由 ${item.completed_by} 完成 (${item.completed_at})` : "未完成"}
-              </span>
-            </label>
-          ))}
-
-          <div className="row" style={{ gap: 8, paddingTop: 6 }}>
-            <input
-              className="input"
-              style={{ maxWidth: 320 }}
-              placeholder="若有卡關請輸入原因說明..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            <button
-              type="button"
-              className={`btn btn-sm ${props.phase.blocked ? "btn-soft" : "btn-danger"}`}
-              onClick={() => props.onToggleBlocked(!props.phase.blocked, reason)}
-            >
-              {props.phase.blocked ? "解除卡關標記" : "標記階段卡關"}
-            </button>
-          </div>
-        </div>
+        <PhaseExpandedBody
+          phase={props.phase}
+          state={state}
+          canStartEarly={props.canStartEarly}
+          onToggleChecklist={props.onToggleChecklist}
+          onToggleBlocked={props.onToggleBlocked}
+          onRevertEarly={() => props.onToggleEarlyStart(false)}
+        />
       ) : null}
     </div>
   );
@@ -100,15 +158,13 @@ export function ScheduleGanttPanel(props: {
   readonly phases: readonly Phase[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
+  readonly canStartEarly: boolean;
   readonly onToggleChecklist: (phaseId: string, itemId: string) => void;
   readonly onToggleBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
+  readonly onToggleEarlyStart: (phaseId: string, started: boolean) => void;
 }) {
   const [expandedId, setExpandedId] = useState<string>(props.phases[1]?.id ?? props.phases[0]?.id ?? "");
-  const span = computeProjectSpanMetrics(
-    props.settings.project_start_date,
-    props.settings.project_end_date,
-    props.todayDate,
-  );
+  const span = computeProjectSpanMetrics(props.settings.project_start_date, props.settings.project_end_date, props.todayDate);
 
   return (
     <div className="stack">
@@ -135,10 +191,16 @@ export function ScheduleGanttPanel(props: {
           key={phase.id}
           phase={phase}
           settings={props.settings}
+          todayDate={props.todayDate}
+          canStartEarly={props.canStartEarly}
           expanded={expandedId === phase.id}
           onToggleExpand={() => setExpandedId(expandedId === phase.id ? "" : phase.id)}
           onToggleChecklist={(itemId) => props.onToggleChecklist(phase.id, itemId)}
           onToggleBlocked={(blocked, reason) => props.onToggleBlocked(phase.id, blocked, reason)}
+          onToggleEarlyStart={(started) => {
+            props.onToggleEarlyStart(phase.id, started);
+            if (started) setExpandedId(phase.id);
+          }}
         />
       ))}
     </div>

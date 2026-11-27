@@ -65,7 +65,8 @@ function renderPhaseProgressSection(dataset: HubDataset): string {
       dataset.project_settings.project_end_date,
     );
     const blockNote = phase.blocked ? ` [卡關: ${phase.blocked_reason || "待排除"}]` : "";
-    lines.push(`- **${phase.title}**：${bar.doneCount}/${bar.totalCount} (${bar.completionPct}%)${blockNote}`);
+    const earlyNote = phase.started_early && bar.completionPct < 100 ? " [提前執行中]" : "";
+    lines.push(`- **${phase.title}**：${bar.doneCount}/${bar.totalCount} (${bar.completionPct}%)${earlyNote}${blockNote}`);
   }
   return lines.join("\n");
 }
