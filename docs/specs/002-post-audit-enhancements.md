@@ -1,8 +1,8 @@
 # SPEC-002：全面體檢優化、AI 批次發佈與視覺精修規格
 
-- **狀態**：Implemented
+- **狀態**：In Verification（全部建議與平面視覺重做清單彙整於 [`MULTI_ROLE_AUDIT_REPORT.md`](../design/MULTI_ROLE_AUDIT_REPORT.md)，待新對話重測與視覺重設計後再結案）
 - **日期**：2026-11-27
-- **相關任務 / ADR**：`TASK-003`、`TASK-004`、`TASK-005` / `ADR-001`、`ISSUE-001`、`ISSUE-002`
+- **相關任務 / ADR**：`TASK-003`、`TASK-004`、`TASK-005`、`TASK-006` / `ADR-001`、`ISSUE-001`、`ISSUE-002`
 
 ## 1. 目標
 

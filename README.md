@@ -100,6 +100,7 @@ python3 scripts/agentctl.py --help
 - [`docs/adr/DECISIONS.md`](docs/adr/DECISIONS.md) — 架構決策
 - [`docs/known-issues/KNOWN_ISSUES.md`](docs/known-issues/KNOWN_ISSUES.md) — 已知問題
 - [`docs/specs/SPECS.md`](docs/specs/SPECS.md) — 需求規格
+- [`docs/design/MULTI_ROLE_AUDIT_REPORT.md`](docs/design/MULTI_ROLE_AUDIT_REPORT.md) — 多角色專業審計報告與待重驗清單
 - [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) — 系統架構與目錄樹（依賴圖、審計報告需要時用 `agentctl graph` / `agentctl audit` 產生）
 - [`docs/standards/PROJECT_RULES.md`](docs/standards/PROJECT_RULES.md) — 本專案特有的規則
 - [`CHANGELOG.md`](CHANGELOG.md) — 版本變更

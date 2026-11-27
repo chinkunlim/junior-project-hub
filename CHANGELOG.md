@@ -7,16 +7,19 @@ All notable changes to **junior-project-hub** are documented here
 
 ### Added
 - feat(hub): implement Junior Project Hub web app, Supabase SQL/Edge Functions, GAS bridge, and meeting publisher (by `@Antigravity`)
-- feat(collab): add AI bundle publisher, TaskInspector editor/GAS upload, Gantt date editor, and Overview My Focus (by `@antigravity`)
+- feat(phases,notifications,presence): add per-phase discussion threads, personal notification center, read acknowledgements, task dependencies, `@` mention autocomplete, advisor review queue, Archive Vault restore, global search (`⌘K`), deep links, and live presence collision notices (by `@Antigravity`)
+- feat(collab): add AI bundle publisher (`publish_bundle.mjs` & `AiBundleModal` with 4 templates, prompt copier, wizard with assignees/phase, and batch soft-archive undo), `TaskInspector` inline editor/GAS upload, Gantt date editor, `OnboardingCard`, and Overview `MyFocusCard` (by `@antigravity`)
+- feat(security): add `assertSafeHttpUrl` XSS URL guard, atomic bundle RPC `007_atomic_bundle_rpc.sql`, GAS 15 MB/filename sanitization, CI production build gate, and seeded chaos/security test suite (`test/comprehensiveChaosSecurity.test.mjs`) (by `@antigravity`)
 
 ### Changed
-- style(ui): add MonsterMark emblem, declutter topbar menu, reduce pill fatigue, and refine typography (by `@antigravity`)
+- style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)
 
 ### Fixed
-- fix(live): resolve ISSUE-001 and ISSUE-002 (optimistic lock, RLS RPC, shared client, code splitting, modal a11y) (by `@antigravity`)
+- fix(live): resolve `ISSUE-001` and `ISSUE-002` (Supabase optimistic lock, RLS RPC `006`, shared auth client in presence adapter, incremental single-table + audit sync, Vite code splitting, `ModalShell` Esc/backdrop/focus trap) (by `@antigravity`)
 
 ### Documentation
-- docs(docs): update docs documentation (by `@Antigravity`)
+- docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)
+- docs(docs): update docs documentation (ADR-001, ISSUE-001, ISSUE-002, TASK-002, TASK-003, TASK-004, TASK-005, TASK-006) (by `@Antigravity`)
 
 ## [0.1.0] - 2026-11-27
 ### Added
