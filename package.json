@@ -1,0 +1,15 @@
+{
+  "name": "junior-project-hub",
+  "version": "0.1.0",
+  "description": "Junior-year team project collaboration hub with Notion-style workspace, announcements, to-do assignment, and progress tracking, publishable to GitHub.",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "type": "module",
+  "engines": {
+    "npm": "please-use-pnpm"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/entrypoints/cli.js"
+  }
+}
