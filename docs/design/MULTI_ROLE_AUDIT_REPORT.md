@@ -22,11 +22,12 @@
 ### 1.1 「資料經由 AI 整理後，幫你發佈到網頁」評估與缺口
 
 * **當時現況盤點**：
-  * `scripts/publish_meeting.mjs` 僅能解析 JSON/Markdown 會議紀錄、歸檔至 `docs/meetings/YYYY-MM-DD-<slug>.md` 并寫入 Supabase。
+  * `scripts/publish_meeting.mjs` 僅能解析 JSON/Markdown 會議紀錄、歸檔至 `docs/meetings/YYYY-MM-DD-<slug>.md` 並寫入 Supabase。
   * `MeetingNotesPanel.tsx` 僅支援在網頁端貼入 JSON/Markdown 會議紀錄。
 * **完整待重驗缺口**：
   - [ ] **全類型一鍵批次發佈 CLI（`scripts/publish_bundle.mjs`）**：支援單一組合包一次發佈「公告＋多張任務＋階段進度更新＋討論議題＋Google Drive 資源＋會議紀錄＋行程」。
   - [ ] **網頁端「AI 全類型批次發佈匯入台（`AiBundleModal`）」**：支援於 Demo Mode 與 Live Mode 雙模式使用（含 4 組模板、複製 AI 提示詞、表單精靈與 JSON 預覽）。
+  - [ ] **Demo Mode 無法直推限制**：CLI 腳本是寫入 Supabase（Live Mode）；在 Demo Mode 下只能由 AI 輸出 JSON（或使用表單精靈）匯入瀏覽器，需實測確認此流程順暢無阻。
   - [ ] **核心規則 13（MCP Server / AI 共用服務層）**：評估未來是否補齊 FastAPI + `entrypoints/mcp_server.py`，提供帶 `confirm` 參數的統一 MCP 工具供 AI 直接發佈。
 
 ---
