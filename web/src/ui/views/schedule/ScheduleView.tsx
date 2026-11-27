@@ -38,6 +38,7 @@ function downloadTextFile(filename: string, content: string): void {
 export function ScheduleView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
+  readonly focusTargetId?: string;
   readonly onTogglePhaseChecklist: (phaseId: string, itemId: string) => void;
   readonly onTogglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onTogglePhaseEarlyStart: (phaseId: string, started: boolean) => void;
@@ -99,6 +100,7 @@ export function ScheduleView(props: {
                 discussions={props.dataset.discussions}
                 settings={props.dataset.project_settings}
                 todayDate={todayDate}
+                focusPhaseId={props.focusTargetId}
                 canStartEarly={canStartEarly}
                 canResolveDiscussion={canResolveDiscussion}
                 onToggleChecklist={props.onTogglePhaseChecklist}

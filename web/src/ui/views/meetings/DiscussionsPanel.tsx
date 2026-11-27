@@ -1,11 +1,12 @@
 /**
  * @file Independent Discussion threads view (pre-loaded with 8 advisor decision items).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { Discussion, MemberProfile, Phase, Task } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { Icon } from "../../components/Icons.tsx";
+import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
 
@@ -18,7 +19,9 @@ export function DiscussionsPanel(props: {
   readonly discussions: readonly Discussion[];
   readonly phases: readonly Phase[];
   readonly tasks: readonly Task[];
+  readonly members: readonly MemberProfile[];
   readonly user: MemberProfile;
+  readonly focusId?: string;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleStatus: (discussionId: string) => Promise<void>;
@@ -28,7 +31,8 @@ export function DiscussionsPanel(props: {
   const visibleDiscussions = props.discussions.filter((d) => (
     phaseFilter === "all" ? true : phaseFilter === "general" ? !d.phase_id : d.phase_id === phaseFilter
   ));
-  const [selectedId, setSelectedId] = useState(props.discussions[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(props.focusId || props.discussions[0]?.id || "");
+  useEffect(() => { if (props.focusId && props.discussions.some((d) => d.id === props.focusId)) setSelectedId(props.focusId); }, [props.focusId, props.discussions]);
   const [replyText, setReplyText] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -174,7 +178,7 @@ export function DiscussionsPanel(props: {
                 </div>
               ))}
               <form className="stack" onSubmit={submitReply}>
-                <textarea className="textarea" placeholder="補充討論觀點或定案結論..." value={replyText} onChange={(e) => setReplyText(e.target.value)} />
+                <MentionTextarea placeholder="補充討論觀點或定案結論（輸入 @ 可提及組員）..." members={props.members} value={replyText} onChange={setReplyText} />
                 <button type="submit" className="btn btn-primary btn-sm">送出回覆</button>
               </form>
             </div>

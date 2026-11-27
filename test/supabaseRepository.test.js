@@ -196,4 +196,13 @@ test("SupabaseRepository archives via UPDATE archived_at instead of hard DELETE 
   const discStatusCall = calls.find((c) => c.op === "update" && c.table === "discussions" && c.patch.status === "resolved");
   assert.equal(discStatusCall.patch.resolved_by, "王小明");
   assert.ok(discStatusCall.patch.resolved_at);
+
+  await repo.restoreArchivedItem("tasks", "task-1");
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "tasks" && c.patch.archived_at === null && c.patch.archived_by === null), true);
+
+  await repo.acknowledgeItem("announcements", "ann-1");
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "announcements" && Array.isArray(c.patch.acknowledged_by)), true);
+
+  await repo.submitAdvisorReview("phases", "phase-2", "approved", "通過");
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "phases" && c.patch.advisor_review_status === "approved"), true);
 });

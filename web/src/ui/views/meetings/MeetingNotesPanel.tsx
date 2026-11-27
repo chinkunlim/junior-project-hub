@@ -1,7 +1,7 @@
 /**
  * @file Meeting Notes split panel with Action-Item-to-Task conversion and Antigravity JSON/Markdown import modal.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CreateMeetingInput } from "../../../adapters/repository.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { MeetingNote, MeetingType, MemberProfile, Task } from "../../../domain/types.ts";
@@ -170,11 +170,15 @@ function MeetingCreateModal(props: {
 export function MeetingNotesPanel(props: {
   readonly notes: readonly MeetingNote[];
   readonly tasks: readonly Task[];
+  readonly members: readonly MemberProfile[];
   readonly user: MemberProfile;
+  readonly focusId?: string;
   readonly onCreateNote: (input: CreateMeetingInput) => Promise<void>;
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
+  readonly onAcknowledge: (id: string) => Promise<void>;
 }) {
-  const [selectedId, setSelectedId] = useState(props.notes[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(props.focusId || props.notes[0]?.id || "");
+  useEffect(() => { if (props.focusId && props.notes.some((n) => n.id === props.focusId)) setSelectedId(props.focusId); }, [props.focusId, props.notes]);
   const [modalOpen, setModalOpen] = useState(false);
   const selected = props.notes.find((n) => n.id === selectedId) ?? props.notes[0] ?? null;
   const statusLabel: Record<Task["status"], string> = { todo: "待辦", in_progress: "進行中", review: "待審核", done: "已完成" };
@@ -225,7 +229,18 @@ export function MeetingNotesPanel(props: {
           selected ? (
             <div className="card stack">
               <div className="eyebrow">會議決議與待辦轉換</div>
-              <div className="h2">{selected.title}</div>
+              <div className="row" style={{ justifyContent: "space-between" }}>
+                <div className="h2">{selected.title}</div>
+                <button
+                  type="button"
+                  disabled={(selected.acknowledged_by ?? []).includes(props.user.email)}
+                  className={`btn btn-sm ${(selected.acknowledged_by ?? []).includes(props.user.email) ? "btn-ghost" : "btn-soft"}`}
+                  onClick={() => void props.onAcknowledge(selected.id)}
+                >
+                  <Icon name="check" />
+                  {(selected.acknowledged_by ?? []).includes(props.user.email) ? "已詳閱" : "我已詳閱確認"} ({(selected.acknowledged_by ?? []).length}/{props.members.filter((m) => m.is_active).length})
+                </button>
+              </div>
               <div className="small muted">{selected.summary}</div>
               {selected.advisor_feedback ? (
                 <div className="subcard stack" style={{ gap: 4 }}>

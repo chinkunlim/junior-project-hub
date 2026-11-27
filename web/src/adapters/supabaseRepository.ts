@@ -21,6 +21,7 @@ import {
   supabaseSyncEventFeedback, supabaseSyncWhitelistUpdate, supabaseTogglePhaseChecklist,
   supabaseTogglePhaseEarlyStart, supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase,
 } from "./supabaseLoader.ts";
+import { supabaseAcknowledgeItem, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseSubscribeRealtime } from "./supabaseCollabHelpers.ts";
 
 const logger = createLogger("adapters/supabaseRepository");
 
@@ -104,7 +105,8 @@ export class SupabaseRepository implements HubRepository {
       status: input.status ?? "todo", priority: input.priority ?? "medium",
       assignees: input.assignees ?? [], tags: input.tags ?? [],
       due_date: input.due_date ?? null, phase_id: input.phase_id ?? null,
-      drive_links: input.drive_links ?? [], created_by: session?.user.email ?? "",
+      drive_links: input.drive_links ?? [], blocked_by_task_ids: input.blocked_by_task_ids ?? [],
+      created_by: session?.user.email ?? "",
     };
     const created = unwrapSupabase<Task>("tasks.insert", await this.client.from("tasks").insert(row).select("*").single());
     await supabaseMaybeAutoStartPhase(this.client, created.phase_id, created.status, session?.user.display_name ?? null);
@@ -120,7 +122,8 @@ export class SupabaseRepository implements HubRepository {
    */
   async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
     const session = await this.getSession();
-    const res = await this.client.from("tasks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", taskId).select("*").single();
+    const { expected_updated_at: _ignoreExpected, ...cleanPatch } = patch;
+    const res = await this.client.from("tasks").update({ ...cleanPatch, updated_at: new Date().toISOString() }).eq("id", taskId).select("*").single();
     const updated = unwrapSupabase("tasks.update", res) as Task;
     await supabaseMaybeAutoStartPhase(this.client, updated.phase_id, updated.status, session?.user.display_name ?? null);
     return updated;
@@ -158,20 +161,14 @@ export class SupabaseRepository implements HubRepository {
    * @param _phaseId Phase ID.
    * @param itemId Checklist item ID.
    */
-  async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> {
-    const session = await this.getSession();
-    await supabaseTogglePhaseChecklist(this.client, session?.user.display_name ?? null, phaseId, itemId);
-  }
+  async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> { const s = await this.getSession(); await supabaseTogglePhaseChecklist(this.client, s?.user.display_name ?? null, phaseId, itemId); }
 
   /**
    * Mark or revert early execution on a future phase for pre-work.
    * @param phaseId Phase ID.
    * @param started True to mark early-started, false to revert.
    */
-  async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> {
-    const session = await this.getSession();
-    await supabaseTogglePhaseEarlyStart(this.client, session?.user.display_name ?? null, phaseId, started);
-  }
+  async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> { const s = await this.getSession(); await supabaseTogglePhaseEarlyStart(this.client, s?.user.display_name ?? null, phaseId, started); }
 
   /**
    * Update blocked state on a project phase.
@@ -179,19 +176,14 @@ export class SupabaseRepository implements HubRepository {
    * @param blocked Blocked flag.
    * @param reason Blocked reason.
    */
-  async togglePhaseBlocked(phaseId: string, blocked: boolean, reason: string): Promise<void> {
-    unwrapSupabase("phases.update", await this.client.from("phases").update({ blocked, blocked_reason: reason }).eq("id", phaseId));
-  }
+  async togglePhaseBlocked(phaseId: string, blocked: boolean, reason: string): Promise<void> { unwrapSupabase("phases.update", await this.client.from("phases").update({ blocked, blocked_reason: reason }).eq("id", phaseId)); }
 
   /**
    * Insert a schedule event in Supabase.
    * @param input Event payload.
    * @returns Created ScheduleEvent.
    */
-  async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> {
-    const res = await this.client.from("schedule_events").insert({ ...input, status: "upcoming", feedback: "" }).select("*").single();
-    return unwrapSupabase("schedule_events.insert", res) as ScheduleEvent;
-  }
+  async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> { return unwrapSupabase("schedule_events.insert", await this.client.from("schedule_events").insert({ ...input, status: "upcoming", feedback: "" }).select("*").single()) as ScheduleEvent; }
 
   /**
    * Toggle a schedule event's checklist item inside JSONB array.
@@ -209,9 +201,7 @@ export class SupabaseRepository implements HubRepository {
    * @param eventId Event ID.
    * @param feedback Feedback text.
    */
-  async updateEventFeedback(eventId: string, feedback: string): Promise<void> {
-    await supabaseSyncEventFeedback(this.client, eventId, feedback);
-  }
+  async updateEventFeedback(eventId: string, feedback: string): Promise<void> { await supabaseSyncEventFeedback(this.client, eventId, feedback); }
 
   /**
    * Create a meeting note in `meeting_notes`.
@@ -333,10 +323,7 @@ export class SupabaseRepository implements HubRepository {
    * Archives the announcement in DB instead of hard-deleting it.
    * @param announcementId Announcement ID.
    */
-  async deleteAnnouncement(announcementId: string): Promise<void> {
-    const session = await this.getSession();
-    await supabaseArchiveRow(this.client, "announcements", announcementId, session?.user.email ?? "");
-  }
+  async deleteAnnouncement(announcementId: string): Promise<void> { const s = await this.getSession(); await supabaseArchiveRow(this.client, "announcements", announcementId, s?.user.email ?? ""); }
 
   /**
    * Create a resource entry in `resources`.
@@ -358,27 +345,50 @@ export class SupabaseRepository implements HubRepository {
    * Archives the resource link in DB instead of hard-deleting it.
    * @param resourceId Resource ID.
    */
-  async deleteResource(resourceId: string): Promise<void> {
-    const session = await this.getSession();
-    await supabaseArchiveRow(this.client, "resources", resourceId, session?.user.email ?? "");
-  }
+  async deleteResource(resourceId: string): Promise<void> { const s = await this.getSession(); await supabaseArchiveRow(this.client, "resources", resourceId, s?.user.email ?? ""); }
+
+  /**
+   * Restore an archived item in Supabase.
+   * @param entity Target table.
+   * @param id Record ID.
+   */
+  async restoreArchivedItem(entity: "tasks" | "announcements" | "resources", id: string): Promise<void> { await supabaseRestoreArchivedRow(this.client, entity, id); }
+
+  /**
+   * Append read acknowledgement for active user in Supabase.
+   * @param entity Target table.
+   * @param id Record ID.
+   */
+  async acknowledgeItem(entity: "announcements" | "meeting_notes", id: string): Promise<void> { const s = await this.getSession(); if (s?.user.email) await supabaseAcknowledgeItem(this.client, entity, id, s.user.email); }
+
+  /**
+   * Persist advisor/admin review status and note in Supabase.
+   * @param entity Target table.
+   * @param id Record ID.
+   * @param status Review verdict.
+   * @param note Review feedback.
+   */
+  async submitAdvisorReview(entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string): Promise<void> { await supabaseSubmitAdvisorReview(this.client, entity, id, status, note); }
+
+  /**
+   * Subscribe to Realtime database updates across collaboration tables.
+   * @param onChange Callback invoked on remote change events.
+   * @returns Cleanup unsubscribe function.
+   */
+  subscribeChanges(onChange: () => void): () => void { return supabaseSubscribeRealtime(this.client, onChange); }
 
   /**
    * Add a whitelisted email & profile in Supabase.
    * @param entry Whitelist entry fields.
    */
-  async addWhitelistEntry(entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }): Promise<void> {
-    await supabaseAddWhitelist(this.client, entry);
-  }
+  async addWhitelistEntry(entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }): Promise<void> { await supabaseAddWhitelist(this.client, entry); }
 
   /**
    * Update whitelist entry fields in Supabase.
    * @param email Member email.
    * @param patch Partial whitelist fields.
    */
-  async updateWhitelistEntry(email: string, patch: Partial<AllowedEmail>): Promise<void> {
-    await supabaseSyncWhitelistUpdate(this.client, email, patch);
-  }
+  async updateWhitelistEntry(email: string, patch: Partial<AllowedEmail>): Promise<void> { await supabaseSyncWhitelistUpdate(this.client, email, patch); }
 
   /**
    * Update a role template in `role_templates`.
@@ -386,52 +396,39 @@ export class SupabaseRepository implements HubRepository {
    * @param permissions Full permission map.
    * @returns Updated RoleTemplate.
    */
-  async updateRoleTemplate(role: RoleType, permissions: PermissionMap): Promise<RoleTemplate> {
-    const res = await this.client.from("role_templates").update({ permissions }).eq("role", role).select("*").single();
-    return unwrapSupabase("role_templates.update", res) as RoleTemplate;
-  }
+  async updateRoleTemplate(role: RoleType, permissions: PermissionMap): Promise<RoleTemplate> { return unwrapSupabase("role_templates.update", await this.client.from("role_templates").update({ permissions }).eq("role", role).select("*").single()) as RoleTemplate; }
 
   /**
    * Update a member's dynamic 14-permission JSONB column.
    * @param email Member email.
    * @param patch Partial permission toggles.
    */
-  async updateMemberPermissions(email: string, patch: Partial<PermissionMap>): Promise<void> {
-    await supabaseUpdateMemberPerms(this.client, email, patch);
-  }
+  async updateMemberPermissions(email: string, patch: Partial<PermissionMap>): Promise<void> { await supabaseUpdateMemberPerms(this.client, email, patch); }
 
   /**
    * Update `email_automation_settings` singleton row.
    * @param patch Partial settings.
    */
-  async updateEmailAutomation(patch: Partial<EmailAutomationSettings>): Promise<void> {
-    unwrapSupabase("email_automation_settings.update", await this.client.from("email_automation_settings").update(patch).eq("id", "singleton"));
-  }
+  async updateEmailAutomation(patch: Partial<EmailAutomationSettings>): Promise<void> { unwrapSupabase("email_automation_settings.update", await this.client.from("email_automation_settings").update(patch).eq("id", "singleton")); }
 
   /**
    * Update `report_automation_settings` singleton row.
    * @param patch Partial report settings.
    */
-  async updateReportAutomation(patch: Partial<ReportAutomationSettings>): Promise<void> {
-    unwrapSupabase("report_automation_settings.update", await this.client.from("report_automation_settings").update(patch).eq("id", "singleton"));
-  }
+  async updateReportAutomation(patch: Partial<ReportAutomationSettings>): Promise<void> { unwrapSupabase("report_automation_settings.update", await this.client.from("report_automation_settings").update(patch).eq("id", "singleton")); }
 
   /**
    * Update `project_settings` singleton row.
    * @param patch Partial project settings.
    */
-  async updateProjectSettings(patch: Partial<ProjectSettings>): Promise<void> {
-    unwrapSupabase("project_settings.update", await this.client.from("project_settings").update(patch).eq("id", "singleton"));
-  }
+  async updateProjectSettings(patch: Partial<ProjectSettings>): Promise<void> { unwrapSupabase("project_settings.update", await this.client.from("project_settings").update(patch).eq("id", "singleton")); }
 
   /**
    * Update greeting templates and daily quotes in `project_settings`.
    * @param greetings Greeting templates.
    * @param quotes Daily quotes config.
    */
-  async updateGreetingsAndQuotes(greetings: GreetingTemplates, quotes: DailyQuotesConfig): Promise<void> {
-    unwrapSupabase("project_settings.greetings", await this.client.from("project_settings").update({ greeting_templates: greetings, daily_quotes: quotes }).eq("id", "singleton"));
-  }
+  async updateGreetingsAndQuotes(greetings: GreetingTemplates, quotes: DailyQuotesConfig): Promise<void> { unwrapSupabase("project_settings.greetings", await this.client.from("project_settings").update({ greeting_templates: greetings, daily_quotes: quotes }).eq("id", "singleton")); }
 
   /**
    * Trigger Supabase Edge Function `check-due-reminders` on demand.

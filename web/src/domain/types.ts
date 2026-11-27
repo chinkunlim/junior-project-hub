@@ -117,6 +117,8 @@ export interface Phase {
   readonly started_early: boolean;
   readonly started_by: string | null;
   readonly started_at: string | null;
+  readonly advisor_review_status?: "pending" | "approved" | "changes_requested";
+  readonly advisor_review_note?: string;
   readonly checklist: readonly PhaseChecklistItem[];
 }
 
@@ -140,6 +142,8 @@ export interface Task {
   readonly drive_links: readonly string[];
   readonly blocked: boolean;
   readonly blocked_reason: string;
+  readonly blocked_by_task_ids?: readonly string[];
+  readonly expected_updated_at?: string;
   readonly created_by: string;
   readonly created_at: string;
   readonly updated_at: string;
@@ -217,6 +221,9 @@ export interface MeetingNote {
   readonly advisor_feedback: string;
   readonly related_event_id: string | null;
   readonly action_items: readonly MeetingActionItem[];
+  readonly acknowledged_by?: readonly string[];
+  readonly advisor_review_status?: "pending" | "approved" | "changes_requested";
+  readonly advisor_review_note?: string;
   readonly created_by: string;
   readonly created_at: string;
 }
@@ -227,6 +234,7 @@ export interface Announcement {
   readonly body: string;
   readonly category: string;
   readonly is_pinned: boolean;
+  readonly acknowledged_by?: readonly string[];
   readonly author_email: string;
   readonly author_name: string;
   readonly created_at: string;

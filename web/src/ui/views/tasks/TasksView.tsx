@@ -1,7 +1,7 @@
 /**
  * @file Tasks workspace view combining SegmentedControl (Kanban / List / Mine), multi-filters, and ResizableSplit.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CreateTaskInput } from "../../../adapters/repository.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { HubDataset, MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
@@ -48,6 +48,7 @@ function filterTasks(params: {
 export function TasksView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
+  readonly focusTaskId?: string;
   readonly initialOverdueOnly?: boolean;
   readonly createModalOpen: boolean;
   readonly onSetCreateModalOpen: (open: boolean) => void;
@@ -60,7 +61,8 @@ export function TasksView(props: {
   const [assigneeFilter, setAssigneeFilter] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(Boolean(props.initialOverdueOnly));
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState(props.dataset.tasks[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(props.focusTaskId || props.dataset.tasks[0]?.id || "");
+  useEffect(() => { if (props.focusTaskId) setSelectedId(props.focusTaskId); }, [props.focusTaskId]);
   const todayDate = new Date().toISOString().slice(0, 10);
 
   const filtered = filterTasks({
@@ -161,6 +163,7 @@ export function TasksView(props: {
         side={
           <TaskInspector
             task={selectedTask}
+            allTasks={props.dataset.tasks}
             comments={comments}
             user={props.user}
             members={props.dataset.member_profiles}

@@ -99,3 +99,15 @@ test("Supabase migration 004_discussion_phase_link.sql non-destructively adds ph
   assert.match(m004, /ADD COLUMN IF NOT EXISTS resolved_by/i);
   assert.match(m004, /ADD COLUMN IF NOT EXISTS resolved_at/i);
 });
+
+test("Supabase migration 005_collaboration_enhancements.sql adds dependencies, acks, and advisor review columns", () => {
+  const schema = readSql("supabase/schema.sql");
+  const m005 = readSql("supabase/migrations/005_collaboration_enhancements.sql");
+  assert.match(schema, /blocked_by_task_ids\s+TEXT\[\]/i);
+  assert.match(schema, /acknowledged_by\s+TEXT\[\]/i);
+  assert.match(schema, /advisor_review_status\s+TEXT/i);
+  assert.match(m005, /ADD COLUMN IF NOT EXISTS blocked_by_task_ids/i);
+  assert.match(m005, /ADD COLUMN IF NOT EXISTS acknowledged_by/i);
+  assert.match(m005, /ADD COLUMN IF NOT EXISTS advisor_review_status/i);
+  assert.match(m005, /ADD COLUMN IF NOT EXISTS advisor_review_note/i);
+});

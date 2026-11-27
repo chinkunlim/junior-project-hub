@@ -1,5 +1,5 @@
 /**
- * @file Central React hook coordinating HubRepository state, theme tokens, and toast feedback.
+ * @file Central React hook coordinating HubRepository state, theme tokens, live sync, deep links, and toast feedback.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createHubRepository } from "../../adapters/createRepository.ts";
@@ -10,6 +10,23 @@ import type { AuthSession, HubDataset, UserPreferences } from "../../domain/type
 import type { ViewId } from "../components/DockNav.tsx";
 
 const logger = createLogger("ui/useHubApp");
+
+export interface FocusTarget {
+  readonly view: ViewId;
+  readonly targetId?: string;
+  readonly subTab?: string;
+}
+
+/**
+ * Parse initial deep-link focus target from `window.location.hash` if present.
+ * @returns Initial FocusTarget or null.
+ */
+function parseHashTarget(): FocusTarget | null {
+  if (typeof window === "undefined" || !window.location.hash.startsWith("#view=")) return null;
+  const p = new URLSearchParams(window.location.hash.slice(1));
+  const view = (p.get("view") as ViewId) || "overview";
+  return { view, targetId: p.get("id") || undefined, subTab: p.get("tab") || undefined };
+}
 
 /**
  * Synchronize NotebookLM Studio theme attributes onto the document root element.
@@ -78,7 +95,53 @@ function useAuthCallbacks(params: {
 }
 
 /**
- * Manage workspace session, dataset loading, error/toast banners, and repository mutations.
+ * Subscribe to cross-tab / Supabase Realtime updates and tab-focus refresh without manual reload.
+ * @param repo Repository instance with optional `subscribeChanges`.
+ * @param refresh Refresh callback invoked when remote or cross-tab data changes.
+ */
+function useLiveSync(repo: ReturnType<typeof createHubRepository>, refresh: () => Promise<void>) {
+  useEffect(() => {
+    let timer: number | null = null;
+    /** Debounce remote realtime/storage callbacks to avoid redundant fetches. */
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void refresh(); }, 400);
+    };
+    const unsub = repo.subscribeChanges ? repo.subscribeChanges(schedule) : () => {};
+    /** Refresh snapshot when the user switches back to this browser tab. */
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      unsub();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [repo, refresh]);
+}
+
+/**
+ * Manage view tab state and deep-link URL hash synchronization.
+ * @returns Active view, deep-link target, and `navigateTo` helper.
+ */
+function useHashNavigation() {
+  const initialFocus = useMemo(() => parseHashTarget(), []);
+  const [activeView, setActiveView] = useState<ViewId>(initialFocus?.view ?? "overview");
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(initialFocus);
+  const navigateTo = useCallback((view: ViewId, targetId?: string, subTab?: string) => {
+    setActiveView(view);
+    setFocusTarget(targetId || subTab ? { view, targetId, subTab } : null);
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams({ view });
+      if (targetId) p.set("id", targetId);
+      if (subTab) p.set("tab", subTab);
+      window.history.replaceState(null, "", `#${p.toString()}`);
+    }
+  }, []);
+  return { activeView, focusTarget, navigateTo };
+}
+
+/**
+ * Manage workspace session, dataset loading, live sync, deep linking, and repository mutations.
  * @returns Workspace state and wrapped action runner.
  */
 export function useHubApp() {
@@ -86,7 +149,7 @@ export function useHubApp() {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [dataset, setDataset] = useState<HubDataset | null>(null);
-  const [activeView, setActiveView] = useState<ViewId>("overview");
+  const { activeView, focusTarget, navigateTo } = useHashNavigation();
   const { errorMsg, setErrorMsg, toastMsg, notify } = useFeedbackBanner();
 
   const refresh = useCallback(async () => {
@@ -100,6 +163,7 @@ export function useHubApp() {
   }, [repo, setErrorMsg]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useLiveSync(repo, refresh);
 
   const runAction = useCallback(async (action: () => Promise<unknown>, successToast?: string) => {
     setErrorMsg(null);
@@ -114,5 +178,5 @@ export function useHubApp() {
 
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
   const activePrefs = dataset ? dataset.user_preferences[session?.user.email ?? "s001@example.edu"] ?? DEFAULT_USER_PREFS : DEFAULT_USER_PREFS;
-  return { repo, loading, session, dataset, activePrefs, activeView, setActiveView, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, login, logout };
+  return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, login, logout };
 }

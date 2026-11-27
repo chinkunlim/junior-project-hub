@@ -2,7 +2,7 @@
  * @file Full Project Span Gantt chart with expandable phase checklists and completed_by/at auto-stamping.
  * Supports early pre-work start on future phases.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { computePhaseBar, computeProjectSpanMetrics } from "../../../domain/calendar.ts";
 import { summarizePhaseDiscussions, type PhaseDiscussionSummary } from "../../../domain/phaseDiscussions.ts";
 import { resolvePhaseExecutionState, type PhaseExecutionState } from "../../../domain/phaseState.ts";
@@ -146,6 +146,7 @@ function PhaseGanttRow(props: {
   readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
+  readonly focusPhaseId?: string;
   readonly canStartEarly: boolean;
   readonly canResolveDiscussion: boolean;
   readonly expanded: boolean;
@@ -217,6 +218,7 @@ export function ScheduleGanttPanel(props: {
   readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
+  readonly focusPhaseId?: string;
   readonly canStartEarly: boolean;
   readonly canResolveDiscussion: boolean;
   readonly onToggleChecklist: (phaseId: string, itemId: string) => void;
@@ -226,7 +228,10 @@ export function ScheduleGanttPanel(props: {
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
 }) {
-  const [expandedId, setExpandedId] = useState<string>(props.phases[1]?.id ?? props.phases[0]?.id ?? "");
+  const [expandedId, setExpandedId] = useState<string>(props.focusPhaseId || props.phases[1]?.id || props.phases[0]?.id || "");
+  useEffect(() => {
+    if (props.focusPhaseId && props.phases.some((p) => p.id === props.focusPhaseId)) setExpandedId(props.focusPhaseId);
+  }, [props.focusPhaseId, props.phases]);
   const span = computeProjectSpanMetrics(props.settings.project_start_date, props.settings.project_end_date, props.todayDate);
 
   return (

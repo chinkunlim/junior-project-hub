@@ -16,10 +16,12 @@ import { ModalShell } from "../../components/UiStates.tsx";
  */
 export function AnnouncementsPanel(props: {
   readonly announcements: readonly Announcement[];
+  readonly members: readonly MemberProfile[];
   readonly user: MemberProfile;
   readonly onCreate: (input: CreateAnnouncementInput) => Promise<void>;
   readonly onTogglePin: (id: string) => Promise<void>;
   readonly onDelete: (id: string) => Promise<void>;
+  readonly onAcknowledge: (id: string) => Promise<void>;
 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -71,18 +73,41 @@ export function AnnouncementsPanel(props: {
             </div>
             <div className="h2">{ann.title}</div>
             <p className="small muted">{ann.body}</p>
-            {canMod ? (
-              <div className="row">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => props.onTogglePin(ann.id)}>
-                  <Icon name="pin" />
-                  {ann.is_pinned ? "取消置頂" : "置頂公告"}
-                </button>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => setArchiveTarget(ann)}>
-                  <Icon name="trash" />
-                  封存移除
-                </button>
+            <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+              <div className="row" style={{ gap: 6 }}>
+                {(() => {
+                  const acked = ann.acknowledged_by ?? [];
+                  const hasAcked = acked.includes(props.user.email);
+                  const activeCount = props.members.filter((m) => m.is_active).length;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        disabled={hasAcked}
+                        className={`btn btn-sm ${hasAcked ? "btn-ghost" : "btn-soft"}`}
+                        onClick={() => void props.onAcknowledge(ann.id)}
+                      >
+                        <Icon name="check" />
+                        {hasAcked ? "已詳閱確認" : "我已詳閱確認"}
+                      </button>
+                      <span className="small muted mono">已確認 {acked.length}/{activeCount}</span>
+                    </>
+                  );
+                })()}
               </div>
-            ) : null}
+              {canMod ? (
+                <div className="row">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => props.onTogglePin(ann.id)}>
+                    <Icon name="pin" />
+                    {ann.is_pinned ? "取消置頂" : "置頂公告"}
+                  </button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => setArchiveTarget(ann)}>
+                    <Icon name="trash" />
+                    封存移除
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         );
       })}

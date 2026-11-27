@@ -6,7 +6,7 @@ import { toUtcDayMs } from "./calendar.ts";
 import type { HubDataset, MemberProfile } from "./types.ts";
 
 export type NotificationCategory = "mention" | "task_alert" | "task_assigned" | "discussion" | "announcement" | "meeting";
-export type NotificationTargetView = "tasks" | "schedule" | "meetings" | "overview";
+export type NotificationTargetView = "tasks" | "schedule" | "meetings" | "overview" | "resources";
 
 export interface PersonalNotification {
   readonly id: string;
@@ -17,6 +17,8 @@ export interface PersonalNotification {
   readonly body: string;
   readonly created_at: string;
   readonly targetView: NotificationTargetView;
+  readonly targetId?: string;
+  readonly subTab?: string;
   readonly isRead: boolean;
 }
 
@@ -53,10 +55,23 @@ function collectMentionNotifications(
       body: c.body,
       created_at: c.created_at,
       targetView: "tasks",
+      targetId: c.task_id,
       isRead: readSet.has(id),
     });
   }
   return out;
+}
+
+/**
+ * Determine whether a task's upstream dependencies have all finished so downstream assignee is unblocked.
+ * @param ds Active filtered dataset.
+ * @param task Task record to inspect.
+ * @returns True when task has `blocked_by_task_ids` and every upstream dependency is `done`.
+ */
+function hasUnblockedDependencies(ds: HubDataset, task: HubDataset["tasks"][number]): boolean {
+  const deps = task.blocked_by_task_ids ?? [];
+  if (!deps.length) return false;
+  return deps.every((depId) => ds.tasks.find((other) => other.id === depId)?.status === "done");
 }
 
 /**
@@ -79,24 +94,28 @@ function collectTaskNotifications(
   for (const t of ds.tasks) {
     if (t.status === "done" || !t.assignees.some((a) => a.toLowerCase() === email)) continue;
     const daysLeft = t.due_date ? Math.round((toUtcDayMs(t.due_date) - todayMs) / 86_400_000) : null;
-    const isUrgent = t.blocked || (daysLeft !== null && daysLeft <= 3);
-    const id = `notif-task-${t.id}-${isUrgent ? "urgent" : "assigned"}`;
+    const unblocked = t.status === "todo" && hasUnblockedDependencies(ds, t);
+    const isUrgent = t.blocked || unblocked || (daysLeft !== null && daysLeft <= 3);
+    const id = `notif-task-${t.id}-${unblocked ? "unblocked" : isUrgent ? "urgent" : "assigned"}`;
     const body = t.blocked
       ? `任務卡關：${t.blocked_reason || "等待處理"}`
-      : daysLeft !== null && daysLeft < 0
-        ? `已逾期 ${Math.abs(daysLeft)} 天（截止 ${t.due_date}）`
-        : daysLeft !== null && daysLeft <= 3
-          ? `距離截止僅剩 ${daysLeft} 天（${t.due_date}）`
-          : `目前狀態：${t.status} · 截止日 ${t.due_date || "未定"}`;
+      : unblocked
+        ? "前置任務已全部完成，此任務可以接續推進！"
+        : daysLeft !== null && daysLeft < 0
+          ? `已逾期 ${Math.abs(daysLeft)} 天（截止 ${t.due_date}）`
+          : daysLeft !== null && daysLeft <= 3
+            ? `距離截止僅剩 ${daysLeft} 天（${t.due_date}）`
+            : `目前狀態：${t.status} · 截止日 ${t.due_date || "未定"}`;
     out.push({
       id,
       category: isUrgent ? "task_alert" : "task_assigned",
-      categoryLabel: isUrgent ? "緊急待辦" : "指派給你",
-      tone: t.blocked || (daysLeft !== null && daysLeft < 0) ? "danger" : isUrgent ? "warn" : "",
+      categoryLabel: unblocked ? "前置解鎖" : isUrgent ? "緊急待辦" : "指派給你",
+      tone: t.blocked || (daysLeft !== null && daysLeft < 0) ? "danger" : unblocked ? "good" : isUrgent ? "warn" : "",
       title: t.title,
       body,
       created_at: t.updated_at || t.created_at,
       targetView: "tasks",
+      targetId: t.id,
       isRead: readSet.has(id),
     });
   }
@@ -140,6 +159,8 @@ function collectDiscussionNotifications(
       body: latest ? `最新回覆（${latest.author_name}）：${latest.body}` : `尚有 ${d.items.length} 項議題待解決`,
       created_at: stamp,
       targetView: d.phase_id ? "schedule" : "meetings",
+      targetId: d.phase_id ?? d.id,
+      subTab: d.phase_id ? undefined : "discussions",
       isRead: readSet.has(id),
     });
   }
@@ -171,6 +192,8 @@ function collectAnnouncementAndMeetingNotifications(
       body: ann.body,
       created_at: ann.created_at,
       targetView: "meetings",
+      targetId: ann.id,
+      subTab: "announcements",
       isRead: readSet.has(id),
     });
   }
@@ -187,6 +210,7 @@ function collectAnnouncementAndMeetingNotifications(
       body: `${nextAdv.start_at.slice(0, 16).replace("T", " ")} · 會前清單 ${done}/${nextAdv.checklist.length}`,
       created_at: nextAdv.start_at,
       targetView: "schedule",
+      targetId: nextAdv.id,
       isRead: readSet.has(id),
     });
   }

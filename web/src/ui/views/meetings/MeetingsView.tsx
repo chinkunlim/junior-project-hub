@@ -1,7 +1,7 @@
 /**
  * @file Meetings, Discussions, and Announcements combined view with segmented tab switching.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CreateAnnouncementInput, CreateMeetingInput } from "../../../adapters/repository.ts";
 import type { HubDataset, MemberProfile } from "../../../domain/types.ts";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
@@ -19,6 +19,8 @@ type MeetingsTab = "notes" | "discussions" | "announcements";
 export function MeetingsView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
+  readonly focusTargetId?: string;
+  readonly focusSubTab?: string;
   readonly onCreateMeeting: (input: CreateMeetingInput) => Promise<void>;
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
@@ -28,8 +30,14 @@ export function MeetingsView(props: {
   readonly onCreateAnnouncement: (input: CreateAnnouncementInput) => Promise<void>;
   readonly onTogglePinAnnouncement: (id: string) => Promise<void>;
   readonly onDeleteAnnouncement: (id: string) => Promise<void>;
+  readonly onAcknowledge: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
 }) {
-  const [tab, setTab] = useState<MeetingsTab>("notes");
+  const [tab, setTab] = useState<MeetingsTab>((props.focusSubTab as MeetingsTab) || "notes");
+  useEffect(() => {
+    if (props.focusSubTab === "notes" || props.focusSubTab === "discussions" || props.focusSubTab === "announcements") {
+      setTab(props.focusSubTab);
+    }
+  }, [props.focusSubTab]);
 
   return (
     <section className="view-enter">
@@ -49,9 +57,12 @@ export function MeetingsView(props: {
         <MeetingNotesPanel
           notes={props.dataset.meeting_notes}
           tasks={props.dataset.tasks}
+          members={props.dataset.member_profiles}
           user={props.user}
+          focusId={props.focusTargetId}
           onCreateNote={props.onCreateMeeting}
           onConvertAction={props.onConvertAction}
+          onAcknowledge={(id) => props.onAcknowledge("meeting_notes", id)}
         />
       ) : null}
       {tab === "discussions" ? (
@@ -59,7 +70,9 @@ export function MeetingsView(props: {
           discussions={props.dataset.discussions}
           phases={props.dataset.phases}
           tasks={props.dataset.tasks}
+          members={props.dataset.member_profiles}
           user={props.user}
+          focusId={props.focusTargetId}
           onCreateDiscussion={props.onCreateDiscussion}
           onAddReply={props.onAddReply}
           onToggleStatus={props.onToggleDiscussionStatus}
@@ -69,10 +82,12 @@ export function MeetingsView(props: {
       {tab === "announcements" ? (
         <AnnouncementsPanel
           announcements={props.dataset.announcements}
+          members={props.dataset.member_profiles}
           user={props.user}
           onCreate={props.onCreateAnnouncement}
           onTogglePin={props.onTogglePinAnnouncement}
           onDelete={props.onDeleteAnnouncement}
+          onAcknowledge={(id) => props.onAcknowledge("announcements", id)}
         />
       ) : null}
     </section>

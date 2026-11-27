@@ -1,11 +1,12 @@
 /**
  * @file Root React application shell connecting NotebookLM Studio Dock, Topbar, LoginGate, and all 8 views.
  */
-import { useState } from "react";
-import { filterActiveDataset } from "./domain/archive.ts";
+import { useEffect, useState } from "react";
+import { collectArchivedItems, filterActiveDataset } from "./domain/archive.ts";
 import { buildUserNotifications, countUnreadNotifications } from "./domain/notifications.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import { hasPermission } from "./domain/permissions.ts";
+import { CommandPalette } from "./ui/components/CommandPalette.tsx";
 import { DockNav } from "./ui/components/DockNav.tsx";
 import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
 import { LoginGate } from "./ui/components/LoginGate.tsx";
@@ -57,9 +58,11 @@ function ActiveWorkspaceView(ctx: {
     return (
       <OverviewView
         dataset={ds}
+        user={user}
         onNavigate={app.setActiveView}
         onFilterOverdueTasks={ctx.onFilterOverdueTasks}
         onExportWeekly={ctx.onExportWeekly}
+        onSubmitAdvisorReview={(ent, id, st, note) => app.runAction(() => app.repo.submitAdvisorReview(ent, id, st, note), "已儲存指導老師審閱回饋")}
       />
     );
   }
@@ -68,6 +71,7 @@ function ActiveWorkspaceView(ctx: {
       <TasksView
         dataset={ds}
         user={user}
+        focusTaskId={app.focusTarget?.view === "tasks" ? app.focusTarget.targetId : undefined}
         initialOverdueOnly={ctx.overdueFilter}
         createModalOpen={ctx.taskModalOpen}
         onSetCreateModalOpen={ctx.setTaskModalOpen}
@@ -83,6 +87,7 @@ function ActiveWorkspaceView(ctx: {
       <ScheduleView
         dataset={ds}
         user={user}
+        focusTargetId={app.focusTarget?.view === "schedule" ? app.focusTarget.targetId : undefined}
         onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
         onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段")}
@@ -100,6 +105,8 @@ function ActiveWorkspaceView(ctx: {
       <MeetingsView
         dataset={ds}
         user={user}
+        focusTargetId={app.focusTarget?.view === "meetings" ? app.focusTarget.targetId : undefined}
+        focusSubTab={app.focusTarget?.view === "meetings" ? app.focusTarget.subTab : undefined}
         onCreateMeeting={(inp) => app.runAction(() => app.repo.createMeetingNote(inp), "已歸檔會議紀錄")}
         onConvertAction={(mId, aId) => app.runAction(() => app.repo.convertActionItemToTask(mId, aId), "已將 Action Item 轉為任務")}
         onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已發起討論議題")}
@@ -109,6 +116,7 @@ function ActiveWorkspaceView(ctx: {
         onCreateAnnouncement={(inp) => app.runAction(() => app.repo.createAnnouncement(inp), "已發佈公告")}
         onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態")}
         onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已歸檔封存公告（資料庫保留、介面隱藏）")}
+        onAcknowledge={(ent, id) => app.runAction(() => app.repo.acknowledgeItem(ent, id), "已記錄您的詳閱確認")}
       />
     );
   }
@@ -130,6 +138,7 @@ function ActiveWorkspaceView(ctx: {
     return (
       <AdminView
         dataset={ds}
+        archivedItems={collectArchivedItems(app.dataset!)}
         mode={app.repo.mode}
         onAddWhitelist={(entry) => app.runAction(() => app.repo.addWhitelistEntry(entry), "已新增白名單帳號")}
         onUpdateWhitelist={(email, patch) => app.runAction(() => app.repo.updateWhitelistEntry(email, patch), "已更新白名單狀態")}
@@ -144,6 +153,7 @@ function ActiveWorkspaceView(ctx: {
         onExportJson={() => app.repo.exportDatasetJson()}
         onImportJson={(txt) => app.runAction(() => app.repo.importDatasetJson(txt), "已匯入並遷移 JSON 專案資料")}
         onResetDemo={() => app.runAction(() => app.repo.resetDemoDataset(), "已重置為 seed 初始資料")}
+        onRestoreArchived={(ent, id) => app.runAction(() => app.repo.restoreArchivedItem(ent, id), "已還原封存項目至工作區")}
       />
     );
   }
@@ -172,6 +182,49 @@ function markReadIds(app: ReturnType<typeof useHubApp>, ids: readonly string[]):
 }
 
 /**
+ * Register Cmd/Ctrl+K global keyboard shortcut for Command Palette search.
+ * @param toggleSearch Callback toggling search modal state.
+ */
+function useSearchShortcut(toggleSearch: () => void): void {
+  useEffect(() => {
+    /**
+     * Toggle global Command Palette when Cmd+K or Ctrl+K is pressed.
+     * @param e Keyboard event.
+     */
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toggleSearch(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleSearch]);
+}
+
+/**
+ * Render workspace Notification Center and Cmd/Ctrl+K Command Palette modals.
+ * @param props App state and modal visibility controls.
+ * @returns Overlay modals and toast bar JSX.
+ */
+function ShellModals(props: {
+  readonly app: ReturnType<typeof useHubApp>;
+  readonly notifOpen: boolean;
+  readonly searchOpen: boolean;
+  readonly setNotifOpen: (open: boolean) => void;
+  readonly setSearchOpen: (open: boolean) => void;
+  readonly notifications: ReturnType<typeof buildUserNotifications>;
+}) {
+  const { app } = props;
+  return (
+    <>
+      <NotificationCenter
+        open={props.notifOpen} user={app.session!.user} notifications={props.notifications} onClose={() => props.setNotifOpen(false)}
+        onMarkRead={(id) => markReadIds(app, [id])} onMarkAllRead={() => markReadIds(app, props.notifications.map((n) => n.id))}
+        onSelectItem={(item) => { markReadIds(app, [item.id]); app.navigateTo(item.targetView, item.targetId, item.subTab); props.setNotifOpen(false); }}
+      />
+      <CommandPalette open={props.searchOpen} dataset={app.dataset!} onClose={() => props.setSearchOpen(false)} onSelectResult={(r) => app.navigateTo(r.targetView, r.targetId, r.subTab)} />
+      <ToastBar message={app.toastMsg} />
+    </>
+  );
+}
+
+/**
  * Render authenticated NotebookLM Studio shell with Dock, Topbar, and active view.
  * @param props App hook instance.
  * @returns Authenticated workspace JSX.
@@ -181,6 +234,8 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const [overdueFilter, setOverdueFilter] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  useSearchShortcut(() => setSearchOpen((prev) => !prev));
   const ds = app.dataset!;
   const session = app.session!;
   const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], new Date().toISOString().slice(0, 10));
@@ -196,7 +251,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
           <TopbarGreeting
             settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
-            unreadNotificationCount={countUnreadNotifications(notifications)} onOpenNotifications={() => setNotifOpen(true)}
+            unreadNotificationCount={countUnreadNotifications(notifications)} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)}
             members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
             onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }}
             onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()}
@@ -207,12 +262,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           </div>
         </main>
       </div>
-      <NotificationCenter
-        open={notifOpen} user={session.user} notifications={notifications} onClose={() => setNotifOpen(false)}
-        onMarkRead={(id) => markReadIds(app, [id])} onMarkAllRead={() => markReadIds(app, notifications.map((n) => n.id))}
-        onSelectItem={(item) => { markReadIds(app, [item.id]); app.setActiveView(item.targetView); setNotifOpen(false); }}
-      />
-      <ToastBar message={app.toastMsg} />
+      <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} notifications={notifications} />
     </div>
   );
 }

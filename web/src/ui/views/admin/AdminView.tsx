@@ -13,14 +13,16 @@ import type {
   ReportAutomationSettings,
   RoleType,
 } from "../../../domain/types.ts";
+import type { ArchivedItemSummary } from "../../../domain/archive.ts";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
+import { AdminArchiveTab } from "./AdminArchiveTab.tsx";
 import { AdminEmailReportsTab } from "./AdminEmailReportsTab.tsx";
 import { AdminGreetingsTab } from "./AdminGreetingsTab.tsx";
 import { AdminPermissionsTab } from "./AdminPermissionsTab.tsx";
 import { AdminProjectTab } from "./AdminProjectTab.tsx";
 import { AdminWhitelistTab } from "./AdminWhitelistTab.tsx";
 
-type AdminTab = "whitelist" | "perms" | "email" | "greetings" | "project";
+type AdminTab = "whitelist" | "perms" | "email" | "greetings" | "project" | "archive";
 
 /**
  * Render the Admin Database Settings Center view.
@@ -29,6 +31,7 @@ type AdminTab = "whitelist" | "perms" | "email" | "greetings" | "project";
  */
 export function AdminView(props: {
   readonly dataset: HubDataset;
+  readonly archivedItems: readonly ArchivedItemSummary[];
   readonly mode: "demo" | "live";
   readonly onAddWhitelist: (entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }) => Promise<void>;
   readonly onUpdateWhitelist: (email: string, patch: Partial<AllowedEmail>) => Promise<void>;
@@ -43,6 +46,7 @@ export function AdminView(props: {
   readonly onExportJson: () => Promise<string>;
   readonly onImportJson: (jsonText: string) => Promise<void>;
   readonly onResetDemo: () => Promise<void>;
+  readonly onRestoreArchived: (entity: ArchivedItemSummary["entity"], id: string) => Promise<void>;
 }) {
   const [tab, setTab] = useState<AdminTab>("whitelist");
 
@@ -58,6 +62,7 @@ export function AdminView(props: {
             { id: "email", label: "Email 與日/週報" },
             { id: "greetings", label: "問候語與幹話" },
             { id: "project", label: "專案連結與備份" },
+            { id: "archive", label: `歸檔封存區 (${props.archivedItems.length})` },
           ]}
         />
         <span className="pill-tag good">全部設定 100% 寫入資料庫</span>
@@ -102,6 +107,9 @@ export function AdminView(props: {
           onImportJson={props.onImportJson}
           onResetDemo={props.onResetDemo}
         />
+      ) : null}
+      {tab === "archive" ? (
+        <AdminArchiveTab items={props.archivedItems} onRestore={props.onRestoreArchived} />
       ) : null}
     </section>
   );

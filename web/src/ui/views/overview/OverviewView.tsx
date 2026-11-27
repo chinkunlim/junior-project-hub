@@ -2,9 +2,10 @@
  * @file Overview Dashboard view: Advisor Meeting banner, 3-col rhythm, Recharts, and Brainie roadmap.
  */
 import { buildGoogleCalendarUrl } from "../../../domain/calendar.ts";
-import type { HubDataset } from "../../../domain/types.ts";
+import type { HubDataset, MemberProfile } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import type { ViewId } from "../../components/DockNav.tsx";
+import { AdvisorReviewCard } from "./AdvisorReviewCard.tsx";
 import { OverviewCharts } from "./OverviewCharts.tsx";
 import { OverviewHeatmapCard, OverviewMasteryCard } from "./OverviewHeatmap.tsx";
 import { OverviewRoadmap } from "./OverviewRoadmap.tsx";
@@ -16,9 +17,11 @@ import { OverviewRoadmap } from "./OverviewRoadmap.tsx";
  */
 export function OverviewView(props: {
   readonly dataset: HubDataset;
+  readonly user: MemberProfile;
   readonly onNavigate: (view: ViewId) => void;
   readonly onFilterOverdueTasks: () => void;
   readonly onExportWeekly: () => void;
+  readonly onSubmitAdvisorReview: (entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string) => Promise<void>;
 }) {
   const todayDate = new Date().toISOString().slice(0, 10);
   const nextAdvisor = props.dataset.schedule_events.find(
@@ -114,6 +117,12 @@ export function OverviewView(props: {
         logs={props.dataset.audit_logs}
         onGoSchedule={() => props.onNavigate("schedule")}
         onGoAudit={() => props.onNavigate("audit")}
+      />
+
+      <AdvisorReviewCard
+        dataset={props.dataset}
+        user={props.user}
+        onSubmitReview={props.onSubmitAdvisorReview}
       />
     </section>
   );

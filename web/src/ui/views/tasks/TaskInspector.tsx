@@ -6,6 +6,7 @@ import { canEditTask, hasPermission } from "../../../domain/permissions.ts";
 import type { MemberProfile, Phase, Task, TaskComment, TaskPriority, TaskStatus } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { Icon } from "../../components/Icons.tsx";
+import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { EmptyState } from "../../components/UiStates.tsx";
 
 /**
@@ -117,12 +118,11 @@ function TaskCommentsBox(props: {
           </button>
         ))}
       </div>
-      <textarea
-        className="textarea"
-        style={{ minHeight: 62 }}
-        placeholder="輸入留言，點上方膠囊可快速 @提及組員..."
+      <MentionTextarea
+        placeholder="輸入 @ 可自動提示組員，或點上方膠囊快速 @提及..."
+        members={props.members}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={setBody}
       />
       <input
         className="input"
@@ -142,6 +142,7 @@ function TaskCommentsBox(props: {
  */
 export function TaskInspector(props: {
   readonly task: Task | null;
+  readonly allTasks: readonly Task[];
   readonly comments: readonly TaskComment[];
   readonly user: MemberProfile;
   readonly members: readonly MemberProfile[];
@@ -165,26 +166,46 @@ export function TaskInspector(props: {
   const canDelete = hasPermission(props.user, "tasks.delete");
 
   /**
-   * Toggle assignee membership on this task.
+   * Toggle assignee membership on this task with optimistic lock stamp.
    * @param email Member email.
    */
   const toggleAssignee = (email: string) => {
     const next = task.assignees.includes(email)
       ? task.assignees.filter((a) => a !== email)
       : [...task.assignees, email];
-    props.onUpdate(task.id, { assignees: next });
+    props.onUpdate(task.id, { assignees: next, expected_updated_at: task.updated_at });
+  };
+
+  /**
+   * Toggle an upstream blocking dependency task ID.
+   * @param depId Upstream task ID.
+   */
+  const toggleDependency = (depId: string) => {
+    const prev = task.blocked_by_task_ids ?? [];
+    const next = prev.includes(depId) ? prev.filter((id) => id !== depId) : [...prev, depId];
+    props.onUpdate(task.id, { blocked_by_task_ids: next, expected_updated_at: task.updated_at });
   };
 
   return (
     <div className="card stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <span className="eyebrow">任務檢查器</span>
-        {canDelete ? (
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmArchive(true)}>
-            <Icon name="trash" />
-            封存移除
+        <div className="row" style={{ gap: 6 }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}#view=tasks&id=${task.id}`)}
+          >
+            <Icon name="link" />
+            複製連結
           </button>
-        ) : null}
+          {canDelete ? (
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmArchive(true)}>
+              <Icon name="trash" />
+              封存移除
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="h2">{task.title}</div>
@@ -262,10 +283,30 @@ export function TaskInspector(props: {
           type="checkbox"
           checked={task.blocked}
           disabled={!editable}
-          onChange={(e) => props.onUpdate(task.id, { blocked: e.target.checked })}
+          onChange={(e) => props.onUpdate(task.id, { blocked: e.target.checked, expected_updated_at: task.updated_at })}
         />
         <span>標記此任務為卡關（自動彙整進日報/週報警示）</span>
       </label>
+
+      <div className="subcard stack" style={{ gap: 6 }}>
+        <div className="small" style={{ fontWeight: 600 }}>前置依賴任務（Blocked by — 前置完成後通知負責人）</div>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {props.allTasks.filter((other) => other.id !== task.id).slice(0, 6).map((other) => {
+            const active = (task.blocked_by_task_ids ?? []).includes(other.id);
+            return (
+              <button
+                key={other.id}
+                type="button"
+                disabled={!editable}
+                className={`btn btn-sm ${active ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => toggleDependency(other.id)}
+              >
+                {other.title.slice(0, 14)}{other.status === "done" ? " (已完成)" : ""}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <TaskSubtasksBox task={task} editable={editable} onUpdate={(p) => props.onUpdate(task.id, p)} />
       <TaskCommentsBox

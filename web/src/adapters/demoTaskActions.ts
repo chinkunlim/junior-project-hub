@@ -41,7 +41,8 @@ export function applyCreateTask(
     status: input.status ?? "todo", priority: input.priority ?? "medium",
     assignees: input.assignees ?? [], tags: input.tags ?? [], due_date: input.due_date ?? null,
     phase_id: input.phase_id ?? null, subtasks: [], drive_links: input.drive_links ?? [],
-    blocked: false, blocked_reason: "", created_by: actor.email, created_at: now, updated_at: now,
+    blocked: false, blocked_reason: "", blocked_by_task_ids: input.blocked_by_task_ids ?? [],
+    created_by: actor.email, created_at: now, updated_at: now,
   };
   let next = maybeEnqueueTaskAssignEmail({
     ...dataset,
@@ -73,10 +74,14 @@ export function applyUpdateTask(
   const existing = dataset.tasks.find((t) => t.id === taskId);
   if (!existing) throw new Error("找不到指定任務。");
   if (!canEditTask(actor, existing)) throw new Error("權限不足：無法編輯此任務。");
+  if (patch.expected_updated_at && patch.expected_updated_at !== existing.updated_at) {
+    throw new Error("資料衝突：此任務剛被其他組員更新，請重新整理後再儲存。");
+  }
   if (patch.assignees && !hasPermission(actor, "tasks.assign")) {
     throw new Error("權限不足：未開啟指派負責人 (tasks.assign) 權限。");
   }
-  const updated: Task = { ...existing, ...patch, updated_at: new Date().toISOString() };
+  const { expected_updated_at: _ignoreExpected, ...cleanPatch } = patch;
+  const updated: Task = { ...existing, ...cleanPatch, updated_at: new Date().toISOString() };
   const action = patch.status && patch.status !== existing.status ? "status_change" : patch.assignees ? "assign" : "update";
   let next: HubDataset = {
     ...dataset,

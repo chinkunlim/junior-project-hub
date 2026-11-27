@@ -14,7 +14,8 @@ import { buildGoogleCalendarUrl, computePhaseBar, computeProjectSpanMetrics, gen
 import { resolvePhaseExecutionState } from "../web/src/domain/phaseState.ts";
 import { summarizePhaseDiscussions } from "../web/src/domain/phaseDiscussions.ts";
 import { buildUserNotifications, countUnreadNotifications } from "../web/src/domain/notifications.ts";
-import { filterActiveDataset } from "../web/src/domain/archive.ts";
+import { collectArchivedItems, filterActiveDataset } from "../web/src/domain/archive.ts";
+import { searchHubDataset } from "../web/src/domain/globalSearch.ts";
 import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
 import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
 import { CURRENT_SCHEMA_VERSION, migrateHubDataset } from "../web/src/domain/migration.ts";
@@ -464,4 +465,69 @@ test("Personal Notifications: builds per-user feed (@mentions, tasks, open phase
   // Self-authored mentions should not appear for Lin
   const linFeed = buildUserNotifications(dsRead, linSession.user, [], "2026-11-27");
   assert.equal(linFeed.some((n) => n.category === "mention" && n.body.includes("@小華")), false);
+  assert.ok(hsuFeed.some((n) => Boolean(n.targetId)), "notifications should include targetId deep link");
+});
+
+test("Collaboration Suite: Archive Restore, Global Search, Optimistic Lock, Read Ack, Task Dependencies, and Advisor Review", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+  const initial = await repo.getDataset();
+
+  // 1. Archive & Restore
+  const archivedTarget = initial.tasks[0];
+  await repo.deleteTask(archivedTarget.id);
+  const withArchived = await repo.getDataset();
+  const archivedList = collectArchivedItems(withArchived);
+  assert.ok(archivedList.some((a) => a.entity === "tasks" && a.id === archivedTarget.id));
+  await repo.restoreArchivedItem("tasks", archivedTarget.id);
+  const restoredDs = await repo.getDataset();
+  assert.ok(filterActiveDataset(restoredDs).tasks.some((t) => t.id === archivedTarget.id));
+
+  // 2. Global Search across modules (excludes archived items)
+  await repo.deleteTask(archivedTarget.id);
+  const searchAfterArchive = searchHubDataset(await repo.getDataset(), archivedTarget.title);
+  assert.equal(searchAfterArchive.some((r) => r.id === archivedTarget.id), false);
+  await repo.restoreArchivedItem("tasks", archivedTarget.id);
+  const searchHits = searchHubDataset(await repo.getDataset(), "小怪獸");
+  assert.ok(searchHits.length >= 1 && searchHits.every((r) => r.targetView && r.id));
+
+  // 3. Optimistic Concurrency Lock on task updates
+  await assert.rejects(
+    () => repo.updateTask(archivedTarget.id, { title: "衝突覆蓋測試", expected_updated_at: "1999-01-01T00:00:00Z" }),
+    /衝突/,
+  );
+
+  // 4. Read Acknowledgement on Announcements & Meetings
+  const annId = initial.announcements[0].id;
+  const meetId = initial.meeting_notes[0].id;
+  await repo.acknowledgeItem("announcements", annId);
+  await repo.acknowledgeItem("announcements", annId);
+  await repo.acknowledgeItem("meeting_notes", meetId);
+  const ackedDs = await repo.getDataset();
+  assert.deepEqual(ackedDs.announcements.find((a) => a.id === annId).acknowledged_by.filter((e) => e === "s001@example.edu"), ["s001@example.edu"]);
+  assert.ok(ackedDs.meeting_notes.find((m) => m.id === meetId).acknowledged_by.includes("s001@example.edu"));
+
+  // 5. Upstream Task Dependencies notify downstream assignee once unblocked
+  const upstream = await repo.createTask({ title: "前置量表授權取得", assignees: ["s001@example.edu"], status: "todo" });
+  const downstream = await repo.createTask({
+    title: "下游 IRB 正式送審",
+    assignees: ["s002@example.edu"],
+    status: "todo",
+    blocked_by_task_ids: [upstream.id],
+  });
+  await repo.updateTask(upstream.id, { status: "done" });
+  const depDs = await repo.getDataset();
+  const hsuProfile = depDs.member_profiles.find((m) => m.email === "s002@example.edu");
+  const depFeed = buildUserNotifications(depDs, hsuProfile, [], "2026-11-27");
+  assert.ok(depFeed.some((n) => n.id.includes(downstream.id) && n.body.includes("前置任務已全部完成")));
+
+  // 6. Advisor Review Queue enforces advisor/admin role and persists review feedback
+  await repo.login({ email: "s004@example.edu" });
+  await assert.rejects(() => repo.submitAdvisorReview("phases", "phase-2", "approved", "組員不能代審"), /權限/);
+  await repo.login({ email: "advisor@example.edu", method: "magic_link" });
+  await repo.submitAdvisorReview("phases", "phase-2", "approved", "研究問題意識明確，可進入設計階段");
+  const reviewedDs = await repo.getDataset();
+  const phase2 = reviewedDs.phases.find((p) => p.id === "phase-2");
+  assert.equal(phase2.advisor_review_status, "approved");
+  assert.ok(phase2.advisor_review_note.includes("研究問題意識明確"));
 });

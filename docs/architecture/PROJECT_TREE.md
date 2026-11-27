@@ -162,7 +162,8 @@ junior-project-hub/
 │   │   ├── 001_init.sql
 │   │   ├── 002_phase_early_start.sql
 │   │   ├── 003_soft_delete_archive.sql
-│   │   └── 004_discussion_phase_link.sql
+│   │   ├── 004_discussion_phase_link.sql
+│   │   └── 005_collaboration_enhancements.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
@@ -180,6 +181,7 @@ junior-project-hub/
 │   │   │   ├── createRepository.ts
 │   │   │   ├── demoAdminActions.ts
 │   │   │   ├── demoCollabActions.ts
+│   │   │   ├── demoCollabExtras.ts
 │   │   │   ├── demoFixtures.ts
 │   │   │   ├── demoMutations.ts
 │   │   │   ├── demoRepository.ts
@@ -187,6 +189,7 @@ junior-project-hub/
 │   │   │   ├── driveBridge.ts
 │   │   │   ├── repository.ts
 │   │   │   ├── seedBuilder.ts
+│   │   │   ├── supabaseCollabHelpers.ts
 │   │   │   ├── supabaseLoader.ts
 │   │   │   └── supabaseRepository.ts
 │   │   ├── config/
@@ -198,6 +201,7 @@ junior-project-hub/
 │   │   │   ├── calendar.ts
 │   │   │   ├── driveUrl.ts
 │   │   │   ├── environmentGuard.ts
+│   │   │   ├── globalSearch.ts
 │   │   │   ├── greetings.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── notifications.ts
@@ -208,11 +212,13 @@ junior-project-hub/
 │   │   │   └── types.ts
 │   │   ├── ui/
 │   │   │   ├── components/
+│   │   │   │   ├── CommandPalette.tsx
 │   │   │   │   ├── ConfirmDialog.tsx
 │   │   │   │   ├── DockNav.tsx
 │   │   │   │   ├── EnvironmentBanner.tsx
 │   │   │   │   ├── Icons.tsx
 │   │   │   │   ├── LoginGate.tsx
+│   │   │   │   ├── MentionTextarea.tsx
 │   │   │   │   ├── NotificationCenter.tsx
 │   │   │   │   ├── ResizableSplit.tsx
 │   │   │   │   ├── SegmentedControl.tsx
@@ -222,6 +228,7 @@ junior-project-hub/
 │   │   │   │   └── useHubApp.ts
 │   │   │   └── views/
 │   │   │       ├── admin/
+│   │   │       │   ├── AdminArchiveTab.tsx
 │   │   │       │   ├── AdminEmailReportsTab.tsx
 │   │   │       │   ├── AdminGreetingsTab.tsx
 │   │   │       │   ├── AdminPermissionsTab.tsx
@@ -238,6 +245,7 @@ junior-project-hub/
 │   │   │       │   ├── MeetingNotesPanel.tsx
 │   │   │       │   └── MeetingsView.tsx
 │   │   │       ├── overview/
+│   │   │       │   ├── AdvisorReviewCard.tsx
 │   │   │       │   ├── OverviewCharts.tsx
 │   │   │       │   ├── OverviewHeatmap.tsx
 │   │   │       │   ├── OverviewRoadmap.tsx

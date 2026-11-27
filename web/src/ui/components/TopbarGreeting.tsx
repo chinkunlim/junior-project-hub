@@ -17,6 +17,7 @@ export function TopbarGreeting(props: {
   readonly activeMemberCount: number;
   readonly unreadNotificationCount: number;
   readonly onGoOverview: () => void;
+  readonly onOpenSearch: () => void;
   readonly onOpenNotifications: () => void;
   readonly onExportWeekly: () => void;
   readonly onNewTask: () => void;
@@ -63,6 +64,10 @@ export function TopbarGreeting(props: {
         </div>
 
         <div className="actions">
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="全域快速搜尋" onClick={props.onOpenSearch}>
+            <Icon name="search" />
+            搜尋 ⌘K
+          </button>
           <button
             type="button"
             className="btn btn-ghost btn-sm"

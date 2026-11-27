@@ -1,6 +1,7 @@
 /**
  * @file Four-column drag-and-drop and click-enabled Kanban board for Tasks.
  */
+import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
 
 const COLUMNS: readonly { readonly status: TaskStatus; readonly label: string }[] = [
@@ -30,6 +31,7 @@ function formatAssignees(emails: readonly string[], members: readonly MemberProf
  */
 function KanbanCard(props: {
   readonly task: Task;
+  readonly allTasks: readonly Task[];
   readonly selected: boolean;
   readonly members: readonly MemberProfile[];
   readonly todayDate: string;
@@ -37,6 +39,9 @@ function KanbanCard(props: {
 }) {
   const isOverdue = props.task.status !== "done" && Boolean(props.task.due_date) && (props.task.due_date as string) < props.todayDate;
   const doneSubs = props.task.subtasks.filter((s) => s.done).length;
+  const waitingUpstream = (props.task.blocked_by_task_ids ?? []).some(
+    (depId) => props.allTasks.find((t) => t.id === depId)?.status !== "done",
+  );
 
   return (
     <div
@@ -46,9 +51,12 @@ function KanbanCard(props: {
       onClick={() => props.onSelect(props.task.id)}
     >
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
-        <span className={`pill-tag ${props.task.blocked || isOverdue ? "danger" : props.task.priority === "high" ? "warn" : ""}`}>
-          {props.task.blocked ? "卡關" : isOverdue ? "已逾期" : props.task.priority}
-        </span>
+        <div className="row" style={{ gap: 4 }}>
+          <span className={`pill-tag ${props.task.blocked || isOverdue ? "danger" : props.task.priority === "high" ? "warn" : ""}`}>
+            {props.task.blocked ? "卡關" : isOverdue ? "已逾期" : props.task.priority}
+          </span>
+          {waitingUpstream ? <span className="pill-tag warn">等前置任務</span> : null}
+        </div>
         <span className="mono muted" style={{ fontSize: 11.5 }}>{props.task.due_date || "無期限"}</span>
       </div>
       <div style={{ fontWeight: 600, fontSize: 14 }}>{props.task.title}</div>
@@ -73,6 +81,7 @@ export function TaskKanban(props: {
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
+  const [dragCol, setDragCol] = useState<TaskStatus | null>(null);
   return (
     <div className="kanban-4">
       {COLUMNS.map((col) => {
@@ -81,9 +90,12 @@ export function TaskKanban(props: {
           <div
             key={col.status}
             className="k-col"
-            onDragOver={(e) => e.preventDefault()}
+            style={{ outline: dragCol === col.status ? "2px dashed var(--accent)" : undefined }}
+            onDragOver={(e) => { e.preventDefault(); setDragCol(col.status); }}
+            onDragLeave={() => setDragCol(null)}
             onDrop={(e) => {
               e.preventDefault();
+              setDragCol(null);
               const draggedId = e.dataTransfer.getData("text/plain");
               if (draggedId) props.onMoveStatus(draggedId, col.status);
             }}
@@ -96,6 +108,7 @@ export function TaskKanban(props: {
               <KanbanCard
                 key={task.id}
                 task={task}
+                allTasks={props.tasks}
                 selected={task.id === props.selectedTaskId}
                 members={props.members}
                 todayDate={props.todayDate}

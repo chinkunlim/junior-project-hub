@@ -53,6 +53,7 @@ export interface CreateTaskInput {
   readonly due_date?: string | null;
   readonly phase_id?: string | null;
   readonly drive_links?: readonly string[];
+  readonly blocked_by_task_ids?: readonly string[];
 }
 
 export interface CreateEventInput {
@@ -118,6 +119,10 @@ export interface HubRepository {
   deleteAnnouncement: (announcementId: string) => Promise<void>;
   createResource: (input: CreateResourceInput) => Promise<ResourceItem>;
   deleteResource: (resourceId: string) => Promise<void>;
+  restoreArchivedItem: (entity: "tasks" | "announcements" | "resources", id: string) => Promise<void>;
+  acknowledgeItem: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
+  submitAdvisorReview: (entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string) => Promise<void>;
+  subscribeChanges?: (onChange: () => void) => () => void;
   addWhitelistEntry: (entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }) => Promise<void>;
   updateWhitelistEntry: (email: string, patch: Partial<AllowedEmail>) => Promise<void>;
   updateRoleTemplate: (role: RoleType, permissions: PermissionMap) => Promise<RoleTemplate>;

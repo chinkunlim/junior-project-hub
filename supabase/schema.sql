@@ -102,7 +102,9 @@ CREATE TABLE IF NOT EXISTS public.phases (
   blocked_reason TEXT NOT NULL DEFAULT '',
   started_early BOOLEAN NOT NULL DEFAULT false,
   started_by TEXT,
-  started_at DATE
+  started_at DATE,
+  advisor_review_status TEXT NOT NULL DEFAULT 'pending',
+  advisor_review_note TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS public.phase_checklists (
@@ -130,6 +132,7 @@ CREATE TABLE IF NOT EXISTS public.tasks (
   drive_links TEXT[] NOT NULL DEFAULT '{}',
   blocked BOOLEAN NOT NULL DEFAULT false,
   blocked_reason TEXT NOT NULL DEFAULT '',
+  blocked_by_task_ids TEXT[] NOT NULL DEFAULT '{}',
   created_by TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -170,6 +173,7 @@ CREATE TABLE IF NOT EXISTS public.announcements (
   body TEXT NOT NULL,
   category TEXT NOT NULL DEFAULT '團隊公告',
   is_pinned BOOLEAN NOT NULL DEFAULT false,
+  acknowledged_by TEXT[] NOT NULL DEFAULT '{}',
   author_email TEXT NOT NULL DEFAULT '',
   author_name TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -202,6 +206,9 @@ CREATE TABLE IF NOT EXISTS public.meeting_notes (
   advisor_feedback TEXT NOT NULL DEFAULT '',
   related_event_id TEXT REFERENCES public.schedule_events(id) ON DELETE SET NULL,
   action_items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  acknowledged_by TEXT[] NOT NULL DEFAULT '{}',
+  advisor_review_status TEXT NOT NULL DEFAULT 'pending',
+  advisor_review_note TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

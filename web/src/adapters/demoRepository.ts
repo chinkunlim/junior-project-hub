@@ -10,6 +10,7 @@ import type {
 } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
 import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteResource, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
+import { applyAcknowledgeItem, applyAdvisorReview, applyRestoreArchivedItem } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
 import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput, CreateTaskInput, HubRepository, LoginInput, StorageLike } from "./repository.ts";
@@ -129,18 +130,13 @@ export class DemoRepository implements HubRepository {
   }
 
   /** Sign out current Demo actor. */
-  async logout(): Promise<void> {
-    this.currentUserEmail = null;
-    this.storage.removeItem(SESSION_KEY);
-  }
+  async logout(): Promise<void> { this.currentUserEmail = null; this.storage.removeItem(SESSION_KEY); }
 
   /**
    * Return current dataset snapshot.
    * @returns HubDataset snapshot.
    */
-  async getDataset(): Promise<HubDataset> {
-    return this.dataset;
-  }
+  async getDataset(): Promise<HubDataset> { return this.dataset; }
 
   /**
    * Create a new task, queue assignment email, and append audit log.
@@ -169,9 +165,7 @@ export class DemoRepository implements HubRepository {
    * Delete a task when caller holds `tasks.delete` permission.
    * @param taskId Target task ID.
    */
-  async deleteTask(taskId: string): Promise<void> {
-    this.save(applyDeleteTask(this.dataset, requirePerm(this.actor(), "tasks.delete", "刪除任務"), taskId));
-  }
+  async deleteTask(taskId: string): Promise<void> { this.save(applyDeleteTask(this.dataset, requirePerm(this.actor(), "tasks.delete", "刪除任務"), taskId)); }
 
   /**
    * Add a comment with `@mention` extraction to a task card.
@@ -191,9 +185,7 @@ export class DemoRepository implements HubRepository {
    * @param phaseId Phase ID.
    * @param itemId Checklist item ID.
    */
-  async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> {
-    this.save(applyTogglePhaseItem(this.dataset, this.requireActor(), phaseId, itemId));
-  }
+  async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> { this.save(applyTogglePhaseItem(this.dataset, this.requireActor(), phaseId, itemId)); }
 
   /**
    * Mark or clear blocked state on a project phase.
@@ -201,18 +193,14 @@ export class DemoRepository implements HubRepository {
    * @param blocked New blocked flag.
    * @param reason Reason description when blocked.
    */
-  async togglePhaseBlocked(phaseId: string, blocked: boolean, reason: string): Promise<void> {
-    this.save(applyTogglePhaseBlocked(this.dataset, requirePerm(this.actor(), "schedule.manage", "管理行程與階段"), phaseId, blocked, reason));
-  }
+  async togglePhaseBlocked(phaseId: string, blocked: boolean, reason: string): Promise<void> { this.save(applyTogglePhaseBlocked(this.dataset, requirePerm(this.actor(), "schedule.manage", "管理行程與階段"), phaseId, blocked, reason)); }
 
   /**
    * Mark or revert early execution on a future phase for pre-work.
    * @param phaseId Target phase ID.
    * @param started True to start early, false to revert.
    */
-  async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> {
-    this.save(applyTogglePhaseEarlyStart(this.dataset, this.actor(), phaseId, started));
-  }
+  async togglePhaseEarlyStart(phaseId: string, started: boolean): Promise<void> { this.save(applyTogglePhaseEarlyStart(this.dataset, this.actor(), phaseId, started)); }
 
   /**
    * Create a milestone or advisor meeting on the schedule.
@@ -230,18 +218,14 @@ export class DemoRepository implements HubRepository {
    * @param eventId Target event ID.
    * @param itemId Checklist item ID.
    */
-  async toggleEventChecklistItem(eventId: string, itemId: string): Promise<void> {
-    this.save(applyUpdateScheduleEvent(this.dataset, this.requireActor(), eventId, { itemId }));
-  }
+  async toggleEventChecklistItem(eventId: string, itemId: string): Promise<void> { this.save(applyUpdateScheduleEvent(this.dataset, this.requireActor(), eventId, { itemId })); }
 
   /**
    * Save advisor feedback notes on a schedule event.
    * @param eventId Target event ID.
    * @param feedback Advisor feedback text.
    */
-  async updateEventFeedback(eventId: string, feedback: string): Promise<void> {
-    this.save(applyUpdateScheduleEvent(this.dataset, requirePerm(this.actor(), "schedule.manage", "更新 Meeting 回饋"), eventId, { feedback }));
-  }
+  async updateEventFeedback(eventId: string, feedback: string): Promise<void> { this.save(applyUpdateScheduleEvent(this.dataset, requirePerm(this.actor(), "schedule.manage", "更新 Meeting 回饋"), eventId, { feedback })); }
 
   /**
    * Create a Team or Advisor meeting note.
@@ -288,17 +272,13 @@ export class DemoRepository implements HubRepository {
    * @param discussionId Target discussion ID.
    * @param body Reply text.
    */
-  async addDiscussionReply(discussionId: string, body: string): Promise<void> {
-    this.save(applyUpdateDiscussion(this.dataset, this.requireActor(), discussionId, body));
-  }
+  async addDiscussionReply(discussionId: string, body: string): Promise<void> { this.save(applyUpdateDiscussion(this.dataset, this.requireActor(), discussionId, body)); }
 
   /**
    * Toggle discussion status between open and resolved.
    * @param discussionId Target discussion ID.
    */
-  async toggleDiscussionStatus(discussionId: string): Promise<void> {
-    this.save(applyUpdateDiscussion(this.dataset, this.requireActor(), discussionId, null));
-  }
+  async toggleDiscussionStatus(discussionId: string): Promise<void> { this.save(applyUpdateDiscussion(this.dataset, this.requireActor(), discussionId, null)); }
 
   /**
    * Convert a discussion item into a tracked task.
@@ -328,17 +308,13 @@ export class DemoRepository implements HubRepository {
    * Pin or unpin an existing announcement.
    * @param announcementId Announcement ID.
    */
-  async togglePinAnnouncement(announcementId: string): Promise<void> {
-    this.save(applyModifyAnnouncement(this.dataset, this.actor(), announcementId, "pin"));
-  }
+  async togglePinAnnouncement(announcementId: string): Promise<void> { this.save(applyModifyAnnouncement(this.dataset, this.actor(), announcementId, "pin")); }
 
   /**
    * Delete an announcement.
    * @param announcementId Announcement ID.
    */
-  async deleteAnnouncement(announcementId: string): Promise<void> {
-    this.save(applyModifyAnnouncement(this.dataset, this.actor(), announcementId, "delete"));
-  }
+  async deleteAnnouncement(announcementId: string): Promise<void> { this.save(applyModifyAnnouncement(this.dataset, this.actor(), announcementId, "delete")); }
 
   /**
    * Add a Drive/GitHub resource entry.
@@ -355,26 +331,59 @@ export class DemoRepository implements HubRepository {
    * Delete a resource link.
    * @param resourceId Resource ID.
    */
-  async deleteResource(resourceId: string): Promise<void> {
-    this.save(applyDeleteResource(this.dataset, requirePerm(this.actor(), "resources.manage", "刪除 Drive 資源"), resourceId));
+  async deleteResource(resourceId: string): Promise<void> { this.save(applyDeleteResource(this.dataset, requirePerm(this.actor(), "resources.manage", "刪除 Drive 資源"), resourceId)); }
+
+  /**
+   * Restore a soft-deleted task, announcement, or resource back into active views.
+   * @param entity Target entity collection.
+   * @param id Target record ID.
+   */
+  async restoreArchivedItem(entity: "tasks" | "announcements" | "resources", id: string): Promise<void> { this.save(applyRestoreArchivedItem(this.dataset, this.requireActor(), entity, id)); }
+
+  /**
+   * Record member read acknowledgement on an announcement or meeting note.
+   * @param entity Target collection.
+   * @param id Record ID.
+   */
+  async acknowledgeItem(entity: "announcements" | "meeting_notes", id: string): Promise<void> { this.save(applyAcknowledgeItem(this.dataset, this.requireActor(), entity, id)); }
+
+  /**
+   * Submit advisor/admin review decision on a phase or meeting note.
+   * @param entity Target collection.
+   * @param id Record ID.
+   * @param status Review verdict.
+   * @param note Review comment.
+   */
+  async submitAdvisorReview(entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string): Promise<void> { this.save(applyAdvisorReview(this.dataset, this.requireActor(), entity, id, status, note)); }
+
+  /**
+   * Subscribe to cross-tab storage updates in Demo Mode.
+   * @param onChange Callback invoked when local storage changes.
+   * @returns Cleanup unsubscribe callback.
+   */
+  subscribeChanges(onChange: () => void): () => void {
+    if (typeof window === "undefined") return () => {};
+    /**
+     * Reload local demo dataset when another browser tab writes to localStorage.
+     * @param e Browser storage change event.
+     */
+    const onStorage = (e: StorageEvent) => { if (e.key === DATA_KEY) { this.dataset = this.loadOrInitDataset(); onChange(); } };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }
 
   /**
    * Add a whitelisted email & profile.
    * @param entry Whitelist entry fields.
    */
-  async addWhitelistEntry(entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }): Promise<void> {
-    this.save(applyAddWhitelist(this.dataset, requirePerm(this.actor(), "team.manage_permissions", "管理白名單"), entry));
-  }
+  async addWhitelistEntry(entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }): Promise<void> { this.save(applyAddWhitelist(this.dataset, requirePerm(this.actor(), "team.manage_permissions", "管理白名單"), entry)); }
 
   /**
    * Update whitelisted email entry.
    * @param email Target email address.
    * @param patch Fields to update.
    */
-  async updateWhitelistEntry(email: string, patch: Partial<AllowedEmail>): Promise<void> {
-    this.save(applyUpdateWhitelist(this.dataset, requirePerm(this.actor(), "team.manage_permissions", "修改白名單"), email, patch));
-  }
+  async updateWhitelistEntry(email: string, patch: Partial<AllowedEmail>): Promise<void> { this.save(applyUpdateWhitelist(this.dataset, requirePerm(this.actor(), "team.manage_permissions", "修改白名單"), email, patch)); }
 
   /**
    * Update a role template's default 14-permission map.
@@ -417,18 +426,14 @@ export class DemoRepository implements HubRepository {
    * Persist project metadata and external links.
    * @param patch Partial project settings fields.
    */
-  async updateProjectSettings(patch: Partial<ProjectSettings>): Promise<void> {
-    this.save(applyProjectSettingsPatch(this.dataset, requirePerm(this.actor(), "settings.manage", "更新專案設定"), patch));
-  }
+  async updateProjectSettings(patch: Partial<ProjectSettings>): Promise<void> { this.save(applyProjectSettingsPatch(this.dataset, requirePerm(this.actor(), "settings.manage", "更新專案設定"), patch)); }
 
   /**
    * Persist greeting templates and daily quote pool.
    * @param greetings Greeting templates.
    * @param quotes Daily quotes configuration.
    */
-  async updateGreetingsAndQuotes(greetings: GreetingTemplates, quotes: DailyQuotesConfig): Promise<void> {
-    this.save(applyProjectSettingsPatch(this.dataset, requirePerm(this.actor(), "settings.manage", "更新問候語"), { greeting_templates: greetings, daily_quotes: quotes }));
-  }
+  async updateGreetingsAndQuotes(greetings: GreetingTemplates, quotes: DailyQuotesConfig): Promise<void> { this.save(applyProjectSettingsPatch(this.dataset, requirePerm(this.actor(), "settings.manage", "更新問候語"), { greeting_templates: greetings, daily_quotes: quotes })); }
 
   /**
    * Run due reminder scan and enqueue Outbox items.
@@ -469,9 +474,7 @@ export class DemoRepository implements HubRepository {
    * Export complete dataset as formatted JSON.
    * @returns JSON string.
    */
-  async exportDatasetJson(): Promise<string> {
-    return JSON.stringify(this.dataset, null, 2);
-  }
+  async exportDatasetJson(): Promise<string> { return JSON.stringify(this.dataset, null, 2); }
 
   /**
    * Import and migrate a JSON backup payload.
@@ -488,7 +491,5 @@ export class DemoRepository implements HubRepository {
    * Reset Demo storage back to seed baseline.
    * @returns Fresh HubDataset.
    */
-  async resetDemoDataset(): Promise<HubDataset> {
-    return this.save(this.defaults);
-  }
+  async resetDemoDataset(): Promise<HubDataset> { return this.save(this.defaults); }
 }
