@@ -2,8 +2,10 @@
  * @file Topbar navigation header and personalized warm greeting + daily micro-humor quote banner.
  */
 import { formatGreeting, pickDailyQuote } from "../../domain/greetings.ts";
+import type { PresenceMember } from "../../domain/presence.ts";
 import type { MemberProfile, ProjectSettings } from "../../domain/types.ts";
 import { Icon } from "./Icons.tsx";
+import { PresenceBar } from "./PresenceBar.tsx";
 
 /**
  * Render workspace topbar and personalized nickname greeting + daily quote card.
@@ -16,6 +18,7 @@ export function TopbarGreeting(props: {
   readonly mode: "demo" | "live";
   readonly activeMemberCount: number;
   readonly unreadNotificationCount: number;
+  readonly onlinePeers: readonly PresenceMember[];
   readonly onGoOverview: () => void;
   readonly onOpenSearch: () => void;
   readonly onOpenNotifications: () => void;
@@ -45,6 +48,7 @@ export function TopbarGreeting(props: {
             <i className="dot" />
             {props.mode === "live" ? "Supabase Live 模式" : "Demo 完整體驗模式"}
           </span>
+          <PresenceBar peers={props.onlinePeers} selfEmail={props.user.email} />
           <span className="num">{props.activeMemberCount} 位白名單成員</span>
           {props.mode === "demo" ? (
             <select

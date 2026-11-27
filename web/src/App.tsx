@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { collectArchivedItems, filterActiveDataset } from "./domain/archive.ts";
 import { buildUserNotifications, countUnreadNotifications } from "./domain/notifications.ts";
+import type { PresenceMember } from "./domain/presence.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import { hasPermission } from "./domain/permissions.ts";
 import { CommandPalette } from "./ui/components/CommandPalette.tsx";
@@ -14,6 +15,7 @@ import { NotificationCenter } from "./ui/components/NotificationCenter.tsx";
 import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
 import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
 import { useHubApp } from "./ui/hooks/useHubApp.ts";
+import { usePresence } from "./ui/hooks/usePresence.ts";
 import { AdminView } from "./ui/views/admin/AdminView.tsx";
 import { AuditView } from "./ui/views/audit/AuditView.tsx";
 import { CustomizeView } from "./ui/views/customize/CustomizeView.tsx";
@@ -44,6 +46,8 @@ function downloadMarkdownReport(markdown: string): void {
  */
 function ActiveWorkspaceView(ctx: {
   readonly app: ReturnType<typeof useHubApp>;
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly overdueFilter: boolean;
   readonly taskModalOpen: boolean;
   readonly setTaskModalOpen: (open: boolean) => void;
@@ -71,6 +75,8 @@ function ActiveWorkspaceView(ctx: {
       <TasksView
         dataset={ds}
         user={user}
+        onlinePeers={ctx.onlinePeers}
+        onFocusEditingTarget={ctx.onFocusEditingTarget}
         focusTaskId={app.focusTarget?.view === "tasks" ? app.focusTarget.targetId : undefined}
         initialOverdueOnly={ctx.overdueFilter}
         createModalOpen={ctx.taskModalOpen}
@@ -87,6 +93,8 @@ function ActiveWorkspaceView(ctx: {
       <ScheduleView
         dataset={ds}
         user={user}
+        onlinePeers={ctx.onlinePeers}
+        onFocusEditingTarget={ctx.onFocusEditingTarget}
         focusTargetId={app.focusTarget?.view === "schedule" ? app.focusTarget.targetId : undefined}
         onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
@@ -105,6 +113,8 @@ function ActiveWorkspaceView(ctx: {
       <MeetingsView
         dataset={ds}
         user={user}
+        onlinePeers={ctx.onlinePeers}
+        onFocusEditingTarget={ctx.onFocusEditingTarget}
         focusTargetId={app.focusTarget?.view === "meetings" ? app.focusTarget.targetId : undefined}
         focusSubTab={app.focusTarget?.view === "meetings" ? app.focusTarget.subTab : undefined}
         onCreateMeeting={(inp) => app.runAction(() => app.repo.createMeetingNote(inp), "已歸檔會議紀錄")}
@@ -238,6 +248,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
   const ds = app.dataset!;
   const session = app.session!;
+  const presence = usePresence(session.user, app.activeView);
   const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], new Date().toISOString().slice(0, 10));
   return (
     <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
@@ -251,14 +262,14 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
           <TopbarGreeting
             settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
-            unreadNotificationCount={countUnreadNotifications(notifications)} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)}
+            unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)}
             members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
             onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }}
             onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()}
           />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
-            <ActiveWorkspaceView app={app} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} />
+            <ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} />
           </div>
         </main>
       </div>

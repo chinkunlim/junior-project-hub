@@ -1,10 +1,12 @@
 /**
  * @file Task Inspector side panel: subtasks, assignees, Drive links, blocked status, and @mention comments.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { canEditTask, hasPermission } from "../../../domain/permissions.ts";
+import type { PresenceMember } from "../../../domain/presence.ts";
 import type { MemberProfile, Phase, Task, TaskComment, TaskPriority, TaskStatus } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { EditingConflictNotice } from "../../components/EditingConflictNotice.tsx";
 import { Icon } from "../../components/Icons.tsx";
 import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { EmptyState } from "../../components/UiStates.tsx";
@@ -143,6 +145,8 @@ function TaskCommentsBox(props: {
 export function TaskInspector(props: {
   readonly task: Task | null;
   readonly allTasks: readonly Task[];
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly comments: readonly TaskComment[];
   readonly user: MemberProfile;
   readonly members: readonly MemberProfile[];
@@ -152,15 +156,18 @@ export function TaskInspector(props: {
   readonly onAddComment: (taskId: string, body: string, attachmentUrl: string) => void;
 }) {
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const { task, onFocusEditingTarget } = props;
+  useEffect(() => {
+    onFocusEditingTarget(task?.id ?? null, task?.title ?? null);
+  }, [task?.id, task?.title, onFocusEditingTarget]);
 
-  if (!props.task) {
+  if (!task) {
     return (
       <div className="card">
         <EmptyState title="尚未選擇任務" description="點選左側看板卡片或列表列，即可檢視子任務、Drive 檔案與留言。" />
       </div>
     );
   }
-  const task = props.task;
   const editable = canEditTask(props.user, task);
   const canAssign = hasPermission(props.user, "tasks.assign");
   const canDelete = hasPermission(props.user, "tasks.delete");
@@ -209,6 +216,7 @@ export function TaskInspector(props: {
       </div>
 
       <div className="h2">{task.title}</div>
+      <EditingConflictNotice peers={props.onlinePeers} targetId={task.id} selfEmail={props.user.email} />
       <p className="small muted">{task.description || "尚無詳細說明"}</p>
 
       <div className="grid-2" style={{ gap: 10 }}>

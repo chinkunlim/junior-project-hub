@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { CreateEventInput } from "../../../adapters/repository.ts";
 import { generateIcsContent } from "../../../domain/calendar.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
+import type { PresenceMember } from "../../../domain/presence.ts";
 import type { HubDataset, MemberProfile } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
@@ -38,6 +39,8 @@ function downloadTextFile(filename: string, content: string): void {
 export function ScheduleView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly focusTargetId?: string;
   readonly onTogglePhaseChecklist: (phaseId: string, itemId: string) => void;
   readonly onTogglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
@@ -100,6 +103,9 @@ export function ScheduleView(props: {
                 discussions={props.dataset.discussions}
                 settings={props.dataset.project_settings}
                 todayDate={todayDate}
+                userEmail={props.user.email}
+                onlinePeers={props.onlinePeers}
+                onFocusEditingTarget={props.onFocusEditingTarget}
                 focusPhaseId={props.focusTargetId}
                 canStartEarly={canStartEarly}
                 canResolveDiscussion={canResolveDiscussion}

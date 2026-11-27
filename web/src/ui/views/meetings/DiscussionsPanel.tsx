@@ -3,8 +3,10 @@
  */
 import { useEffect, useState } from "react";
 import { hasPermission } from "../../../domain/permissions.ts";
+import type { PresenceMember } from "../../../domain/presence.ts";
 import type { Discussion, MemberProfile, Phase, Task } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { EditingConflictNotice } from "../../components/EditingConflictNotice.tsx";
 import { Icon } from "../../components/Icons.tsx";
 import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
@@ -21,6 +23,8 @@ export function DiscussionsPanel(props: {
   readonly tasks: readonly Task[];
   readonly members: readonly MemberProfile[];
   readonly user: MemberProfile;
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly focusId?: string;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddReply: (discussionId: string, body: string) => Promise<void>;
@@ -40,6 +44,7 @@ export function DiscussionsPanel(props: {
   const [newPhaseId, setNewPhaseId] = useState("");
   const [confirmReopen, setConfirmReopen] = useState(false);
   const selected = visibleDiscussions.find((d) => d.id === selectedId) ?? visibleDiscussions[0] ?? null;
+  useEffect(() => { props.onFocusEditingTarget(selected?.id ?? null, selected?.title ?? null); }, [selected?.id, selected?.title, props.onFocusEditingTarget]);
   const linkedTasks = selected ? props.tasks.filter((t) => selected.converted_task_ids.includes(t.id)) : [];
   const canResolve = hasPermission(props.user, "meetings.manage") || hasPermission(props.user, "tasks.edit_own");
 
@@ -146,6 +151,7 @@ export function DiscussionsPanel(props: {
                 ) : null}
               </div>
               <div className="h2">{selected.title}</div>
+              <EditingConflictNotice peers={props.onlinePeers} targetId={selected.id} selfEmail={props.user.email} />
               <div className="stack" style={{ gap: 8 }}>
                 {selected.items.map((item, idx) => (
                   <div key={idx} className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>

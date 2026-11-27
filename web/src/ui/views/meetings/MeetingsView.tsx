@@ -3,6 +3,7 @@
  */
 import { useEffect, useState } from "react";
 import type { CreateAnnouncementInput, CreateMeetingInput } from "../../../adapters/repository.ts";
+import type { PresenceMember } from "../../../domain/presence.ts";
 import type { HubDataset, MemberProfile } from "../../../domain/types.ts";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 import { AnnouncementsPanel } from "./AnnouncementsPanel.tsx";
@@ -19,6 +20,8 @@ type MeetingsTab = "notes" | "discussions" | "announcements";
 export function MeetingsView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly focusTargetId?: string;
   readonly focusSubTab?: string;
   readonly onCreateMeeting: (input: CreateMeetingInput) => Promise<void>;
@@ -72,6 +75,8 @@ export function MeetingsView(props: {
           tasks={props.dataset.tasks}
           members={props.dataset.member_profiles}
           user={props.user}
+          onlinePeers={props.onlinePeers}
+          onFocusEditingTarget={props.onFocusEditingTarget}
           focusId={props.focusTargetId}
           onCreateDiscussion={props.onCreateDiscussion}
           onAddReply={props.onAddReply}

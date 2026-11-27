@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import type { CreateTaskInput } from "../../../adapters/repository.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
+import type { PresenceMember } from "../../../domain/presence.ts";
 import type { HubDataset, MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
@@ -48,6 +49,8 @@ function filterTasks(params: {
 export function TasksView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly focusTaskId?: string;
   readonly initialOverdueOnly?: boolean;
   readonly createModalOpen: boolean;
@@ -164,6 +167,8 @@ export function TasksView(props: {
           <TaskInspector
             task={selectedTask}
             allTasks={props.dataset.tasks}
+            onlinePeers={props.onlinePeers}
+            onFocusEditingTarget={props.onFocusEditingTarget}
             comments={comments}
             user={props.user}
             members={props.dataset.member_profiles}

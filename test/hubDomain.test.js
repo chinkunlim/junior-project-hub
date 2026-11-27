@@ -16,6 +16,8 @@ import { summarizePhaseDiscussions } from "../web/src/domain/phaseDiscussions.ts
 import { buildUserNotifications, countUnreadNotifications } from "../web/src/domain/notifications.ts";
 import { collectArchivedItems, filterActiveDataset } from "../web/src/domain/archive.ts";
 import { searchHubDataset } from "../web/src/domain/globalSearch.ts";
+import { findPeersEditingTarget, pruneStalePresence } from "../web/src/domain/presence.ts";
+import { createLocalPresenceController } from "../web/src/adapters/presenceAdapter.ts";
 import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
 import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
 import { CURRENT_SCHEMA_VERSION, migrateHubDataset } from "../web/src/domain/migration.ts";
@@ -530,4 +532,40 @@ test("Collaboration Suite: Archive Restore, Global Search, Optimistic Lock, Read
   const phase2 = reviewedDs.phases.find((p) => p.id === "phase-2");
   assert.equal(phase2.advisor_review_status, "approved");
   assert.ok(phase2.advisor_review_note.includes("研究問題意識明確"));
+});
+
+test("Real-Time Presence: tracks online members, active views, editing targets, and collision warnings", () => {
+  const now = 1_700_000_000_000;
+  const active = pruneStalePresence([
+    { session_id: "s1", email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", view: "tasks", view_label: "任務看板", editing_target_id: "task-1", editing_target_title: "IRB 送審", last_seen_at: now - 5_000 },
+    { session_id: "s1-old", email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", view: "overview", view_label: "總覽與圖表", editing_target_id: null, editing_target_title: null, last_seen_at: now - 15_000 },
+    { session_id: "s2", email: "s002@example.edu", display_name: "陳小華", nickname: "小華", role: "member", view: "tasks", view_label: "任務看板", editing_target_id: "task-1", editing_target_title: "IRB 送審", last_seen_at: now - 2_000 },
+    { session_id: "s3-stale", email: "s004@example.edu", display_name: "黃詩婷", nickname: "詩婷", role: "member", view: "schedule", view_label: "甘特與日程", editing_target_id: null, editing_target_title: null, last_seen_at: now - 60_000 },
+  ], now, 30_000);
+
+  assert.equal(active.length, 2);
+  assert.equal(active.find((m) => m.email === "s001@example.edu").editing_target_id, "task-1");
+
+  const conflictsForHsu = findPeersEditingTarget(active, "task-1", "s002@example.edu");
+  assert.equal(conflictsForHsu.length, 1);
+  assert.equal(conflictsForHsu[0].nickname, "小明");
+
+  const storage = createMemoryStorage();
+  const c1 = createLocalPresenceController({ sessionId: "tab-1", storage });
+  const c2 = createLocalPresenceController({ sessionId: "tab-2", storage });
+  let latestPeers = [];
+  const unsub = c1.subscribe((peers) => { latestPeers = peers; });
+
+  c1.update({ session_id: "tab-1", email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", view: "tasks", view_label: "任務看板", editing_target_id: "task-2", editing_target_title: "量表授權" });
+  c2.update({ session_id: "tab-2", email: "s002@example.edu", display_name: "陳小華", nickname: "小華", role: "member", view: "tasks", view_label: "任務看板", editing_target_id: "task-2", editing_target_title: "量表授權" });
+  c1.update({ session_id: "tab-1", email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", view: "tasks", view_label: "任務看板", editing_target_id: "task-2", editing_target_title: "量表授權" });
+
+  assert.equal(latestPeers.length, 2);
+  assert.equal(findPeersEditingTarget(latestPeers, "task-2", "s001@example.edu").length, 1);
+
+  c2.leave();
+  c1.update({ session_id: "tab-1", email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", view: "overview", view_label: "總覽與圖表", editing_target_id: null, editing_target_title: null });
+  assert.equal(latestPeers.length, 1);
+  unsub();
+  c1.leave();
 });

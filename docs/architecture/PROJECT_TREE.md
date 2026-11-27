@@ -187,6 +187,7 @@ junior-project-hub/
 │   │   │   ├── demoRepository.ts
 │   │   │   ├── demoTaskActions.ts
 │   │   │   ├── driveBridge.ts
+│   │   │   ├── presenceAdapter.ts
 │   │   │   ├── repository.ts
 │   │   │   ├── seedBuilder.ts
 │   │   │   ├── supabaseCollabHelpers.ts
@@ -208,6 +209,7 @@ junior-project-hub/
 │   │   │   ├── permissions.ts
 │   │   │   ├── phaseDiscussions.ts
 │   │   │   ├── phaseState.ts
+│   │   │   ├── presence.ts
 │   │   │   ├── reports.ts
 │   │   │   └── types.ts
 │   │   ├── ui/
@@ -215,17 +217,20 @@ junior-project-hub/
 │   │   │   │   ├── CommandPalette.tsx
 │   │   │   │   ├── ConfirmDialog.tsx
 │   │   │   │   ├── DockNav.tsx
+│   │   │   │   ├── EditingConflictNotice.tsx
 │   │   │   │   ├── EnvironmentBanner.tsx
 │   │   │   │   ├── Icons.tsx
 │   │   │   │   ├── LoginGate.tsx
 │   │   │   │   ├── MentionTextarea.tsx
 │   │   │   │   ├── NotificationCenter.tsx
+│   │   │   │   ├── PresenceBar.tsx
 │   │   │   │   ├── ResizableSplit.tsx
 │   │   │   │   ├── SegmentedControl.tsx
 │   │   │   │   ├── TopbarGreeting.tsx
 │   │   │   │   └── UiStates.tsx
 │   │   │   ├── hooks/
-│   │   │   │   └── useHubApp.ts
+│   │   │   │   ├── useHubApp.ts
+│   │   │   │   └── usePresence.ts
 │   │   │   └── views/
 │   │   │       ├── admin/
 │   │   │       │   ├── AdminArchiveTab.tsx

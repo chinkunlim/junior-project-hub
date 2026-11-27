@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { computePhaseBar, computeProjectSpanMetrics } from "../../../domain/calendar.ts";
 import { summarizePhaseDiscussions, type PhaseDiscussionSummary } from "../../../domain/phaseDiscussions.ts";
 import { resolvePhaseExecutionState, type PhaseExecutionState } from "../../../domain/phaseState.ts";
+import type { PresenceMember } from "../../../domain/presence.ts";
 import type { Discussion, Phase, ProjectSettings, Task } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { EditingConflictNotice } from "../../components/EditingConflictNotice.tsx";
 import { PhaseDiscussionBox } from "./PhaseDiscussionBox.tsx";
 
 /**
@@ -54,6 +56,8 @@ function PhaseRowHeaderActions(props: {
  */
 function PhaseExpandedBody(props: {
   readonly phase: Phase;
+  readonly userEmail: string;
+  readonly onlinePeers: readonly PresenceMember[];
   readonly linkedTasks: readonly Task[];
   readonly discussions: readonly Discussion[];
   readonly state: PhaseExecutionState;
@@ -72,6 +76,7 @@ function PhaseExpandedBody(props: {
 
   return (
     <div className="stack" style={{ gap: 8, paddingTop: 6, borderTop: "1px solid var(--line)" }}>
+      <EditingConflictNotice peers={props.onlinePeers} targetId={props.phase.id} selfEmail={props.userEmail} />
       {props.linkedTasks.length > 0 ? (
         <div className="small muted">
           關聯任務同步進度：{linkedDone}/{props.linkedTasks.length} 已完成（{props.linkedTasks.map((t) => t.title).join("、")}）
@@ -142,6 +147,8 @@ function PhaseExpandedBody(props: {
  */
 function PhaseGanttRow(props: {
   readonly phase: Phase;
+  readonly userEmail: string;
+  readonly onlinePeers: readonly PresenceMember[];
   readonly linkedTasks: readonly Task[];
   readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
@@ -190,6 +197,8 @@ function PhaseGanttRow(props: {
       {props.expanded ? (
         <PhaseExpandedBody
           phase={props.phase}
+          userEmail={props.userEmail}
+          onlinePeers={props.onlinePeers}
           linkedTasks={props.linkedTasks}
           discussions={props.discussions}
           state={state}
@@ -218,6 +227,9 @@ export function ScheduleGanttPanel(props: {
   readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
+  readonly userEmail: string;
+  readonly onlinePeers: readonly PresenceMember[];
+  readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly focusPhaseId?: string;
   readonly canStartEarly: boolean;
   readonly canResolveDiscussion: boolean;
@@ -232,6 +244,10 @@ export function ScheduleGanttPanel(props: {
   useEffect(() => {
     if (props.focusPhaseId && props.phases.some((p) => p.id === props.focusPhaseId)) setExpandedId(props.focusPhaseId);
   }, [props.focusPhaseId, props.phases]);
+  useEffect(() => {
+    const active = props.phases.find((p) => p.id === expandedId);
+    props.onFocusEditingTarget(active?.id ?? null, active?.title ?? null);
+  }, [expandedId, props.phases, props.onFocusEditingTarget]);
   const span = computeProjectSpanMetrics(props.settings.project_start_date, props.settings.project_end_date, props.todayDate);
 
   return (
@@ -258,6 +274,8 @@ export function ScheduleGanttPanel(props: {
         <PhaseGanttRow
           key={phase.id}
           phase={phase}
+          userEmail={props.userEmail}
+          onlinePeers={props.onlinePeers}
           linkedTasks={props.tasks.filter((t) => t.phase_id === phase.id)}
           discussions={props.discussions.filter((d) => d.phase_id === phase.id)}
           settings={props.settings}
