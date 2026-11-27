@@ -1,0 +1,213 @@
+/**
+ * @file Fixed dark NotebookLM Studio side Dock with organic curved-notch active indicator.
+ */
+import { useEffect, useRef } from "react";
+import { hasPermission } from "../../domain/permissions.ts";
+import type { MemberProfile } from "../../domain/types.ts";
+import { Icon, type IconName } from "./Icons.tsx";
+
+export type ViewId =
+  | "overview"
+  | "tasks"
+  | "schedule"
+  | "meetings"
+  | "resources"
+  | "audit"
+  | "admin"
+  | "customize";
+
+interface NavItem {
+  readonly id: ViewId;
+  readonly label: string;
+  readonly icon: IconName;
+}
+
+const PRIMARY_NAV: readonly NavItem[] = [
+  { id: "overview", label: "專案總覽", icon: "overview" },
+  { id: "tasks", label: "任務與指派", icon: "tasks" },
+  { id: "schedule", label: "行程與甘特", icon: "schedule" },
+  { id: "meetings", label: "會議討論公告", icon: "meetings" },
+  { id: "resources", label: "Drive 資源庫", icon: "resources" },
+  { id: "audit", label: "操作稽核 Log", icon: "audit" },
+];
+
+const IND = { f: 16, band: 54, N: 10, M: 24 };
+
+/**
+ * Sample points along a circular arc for the curved notch indicator path.
+ * @param center Center coordinates [u, v].
+ * @param radius Arc radius.
+ * @param arc Tuple of [startDeg, endDeg, steps].
+ * @returns Array of 2D coordinate points.
+ */
+function arcPts(center: [number, number], radius: number, arc: [number, number, number]): [number, number][] {
+  const [cu, cv] = center;
+  const [a0, a1, n] = arc;
+  const out: [number, number][] = [];
+  for (let i = 0; i <= n; i += 1) {
+    const angle = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
+    out.push([cu + radius * Math.cos(angle), cv + radius * Math.sin(angle)]);
+  }
+  return out;
+}
+
+/**
+ * Compute continuous curved-notch polygon points extending to depth `len`.
+ * @param len Notch protrusion length.
+ * @returns Array of [u, v] path points.
+ */
+function bandShape(len: number): [number, number][] {
+  const r = IND.band / 2;
+  return [
+    ...arcPts([-(r + IND.f), -IND.f], IND.f, [90, 0, IND.N]),
+    [-r, -IND.f],
+    ...arcPts([0, -(len - r)], r, [180, 360, IND.M - 3]),
+    [r, -IND.f],
+    ...arcPts([r + IND.f, -IND.f], IND.f, [180, 90, IND.N]),
+  ];
+}
+
+/**
+ * Position the SVG curved-notch pill and floating circular dot on the active Dock button.
+ * @param dockEl Dock container element.
+ * @param indEl Indicator wrapper element.
+ */
+function positionDockIndicator(dockEl: HTMLElement | null, indEl: HTMLElement | null): void {
+  if (!dockEl || !indEl) return;
+  const active = dockEl.querySelector<HTMLElement>(".dock-btn.on");
+  if (!active || !active.offsetWidth || !dockEl.offsetWidth) {
+    indEl.style.opacity = "0";
+    return;
+  }
+  if (getComputedStyle(dockEl).flexDirection === "row") {
+    indEl.style.opacity = "0";
+    return;
+  }
+  indEl.style.opacity = "1";
+  let x = 0;
+  let y = 0;
+  let el: HTMLElement | null = active;
+  while (el && el !== dockEl) {
+    x += el.offsetLeft;
+    y += el.offsetTop;
+    el = el.offsetParent as HTMLElement | null;
+  }
+  const iconCx = x + 23;
+  const iconCy = y + active.offsetHeight / 2;
+  const w = dockEl.offsetWidth;
+  const pts = bandShape(w - iconCx + IND.band / 2);
+  pts.push([pts[pts.length - 1][0], 4], [pts[0][0], 4]);
+  const dStr = `M${pts.map(([u, v]) => `${(w + v).toFixed(1)} ${u.toFixed(1)}`).join(" L")} Z`;
+  const pathEl = indEl.querySelector<SVGPathElement>(".ind-path");
+  const dotEl = indEl.querySelector<HTMLElement>(".ind-dot");
+  if (pathEl) {
+    pathEl.style.d = `path("${dStr}")`;
+    pathEl.setAttribute("d", dStr);
+  }
+  if (dotEl) dotEl.style.transform = `translate(${iconCx - 23}px, -23px)`;
+  indEl.style.transform = `translateY(${iconCy}px)`;
+}
+
+/**
+ * Render the NotebookLM-style persistent side Dock (collapses to bottom bar on mobile).
+ * @param props Active view, user profile, dock expansion state, and navigation callbacks.
+ * @returns Aside navigation element.
+ */
+export function DockNav(props: {
+  readonly activeView: ViewId;
+  readonly user: MemberProfile;
+  readonly projectShortTitle: string;
+  readonly expanded: boolean;
+  readonly onNavigate: (view: ViewId) => void;
+  readonly onToggleExpand: () => void;
+}) {
+  const dockRef = useRef<HTMLElement | null>(null);
+  const indRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    /**
+     * Recompute active notch geometry whenever view, expansion, or window width changes.
+     */
+    const sync = () => positionDockIndicator(dockRef.current, indRef.current);
+    sync();
+    const timer = window.setTimeout(sync, 260);
+    window.addEventListener("resize", sync);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", sync);
+    };
+  }, [props.activeView, props.expanded]);
+
+  const canAudit = hasPermission(props.user, "audit.view_all");
+  const canAdmin = hasPermission(props.user, "settings.manage") || hasPermission(props.user, "team.manage_permissions");
+  const visiblePrimary = PRIMARY_NAV.filter((item) => item.id !== "audit" || canAudit);
+
+  return (
+    <aside className="dock" ref={dockRef} aria-label="主功能導覽">
+      <div className="dock-head">
+        <div className="avatar" title={props.user.display_name}>
+          {props.user.nickname.slice(0, 1)}
+        </div>
+        <span className="label">{props.projectShortTitle}</span>
+      </div>
+
+      <div className="dock-track">
+        <div className="dock-ind" ref={indRef}>
+          <svg className="ind-svg" aria-hidden="true">
+            <path className="ind-path" d="" />
+          </svg>
+          <div className="ind-dot" />
+        </div>
+
+        {visiblePrimary.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`dock-btn${props.activeView === item.id ? " on" : ""}`}
+            aria-label={item.label}
+            onClick={() => props.onNavigate(item.id)}
+          >
+            <Icon name={item.icon} large />
+            <span className="label">{item.label}</span>
+            <span className="tip">{item.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="dock-tools">
+        {canAdmin ? (
+          <button
+            type="button"
+            className={`dock-btn${props.activeView === "admin" ? " on" : ""}`}
+            aria-label="Admin 設定"
+            onClick={() => props.onNavigate("admin")}
+          >
+            <Icon name="admin" large />
+            <span className="label">Admin 設定</span>
+            <span className="tip">Admin 資料庫設定</span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={`dock-btn${props.activeView === "customize" ? " on" : ""}`}
+          aria-label="設計與自訂"
+          onClick={() => props.onNavigate("customize")}
+        >
+          <Icon name="customize" large />
+          <span className="label">設計與自訂</span>
+          <span className="tip">設計與自訂</span>
+        </button>
+        <button
+          type="button"
+          className="dock-btn"
+          aria-label={props.expanded ? "收合側欄" : "展開側欄"}
+          onClick={props.onToggleExpand}
+        >
+          <Icon name="sidebar" large />
+          <span className="label">{props.expanded ? "收合側欄" : "展開側欄"}</span>
+          <span className="tip">展開 / 收合側欄</span>
+        </button>
+      </div>
+    </aside>
+  );
+}

@@ -1,8 +1,6 @@
 # junior-project-hub
 
-Junior-year team project collaboration hub with Notion-style workspace, announcements, to-do assignment, and progress tracking, publishable to GitHub.
-
-> 請把上面兩行改寫成這個專案的說明（`agentctl finish` 會檢查）。以下是開發環境與日常操作。
+《腦中的小怪獸製造所》大三團隊專題協作中心：結合 NotebookLM Studio 視覺語言、雙模式架構（開箱即用 Demo Mode ↔ Supabase Live Mode）、多階段甘特圖、動態 14 項權限矩陣、防竄改 Audit Log 與自動日報/週報引擎，可一鍵部署至 GitHub Pages。
 
 ## 第一次在這台電腦使用
 
@@ -12,19 +10,26 @@ Junior-year team project collaboration hub with Notion-style workspace, announce
 git clone <repo-url> && cd junior-project-hub
 ```
 
-2. 檢查並修復環境：啟用 git hook、建立 `.env`、建立 DATA_DIR、檢查 Node / pnpm（只修這個專案，不安裝全域工具）
+2. 檢查並修復環境：啟用 git hook、建立 `.env`、建立 `DATA_DIR`、檢查 Node / pnpm（只修這個專案，不安裝全域工具）
 
 ```bash
 python3 scripts/agentctl.py doctor --fix
 ```
 
-3. 打開 `.env` 填入金鑰與設定（`.env` 不會被 commit）。
-
-4. 安裝依賴：pnpm install（各資料夾內的 `node_modules/`）
+3. 安裝依賴（pnpm 隔離安裝至 `node_modules/`）：
 
 ```bash
 python3 scripts/agentctl.py setup --install
 ```
+
+4. 啟動本機網頁或建置（只綁 `127.0.0.1`；不填 Supabase 金鑰即自動以完整 Demo Mode 運行）：
+
+```bash
+pnpm run dev      # http://127.0.0.1:5173
+pnpm run build    # 輸出靜態網站至 dist/
+```
+
+5. 若要切換為線上 Supabase + Resend + Google Drive Bridge，請參閱 [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md)。
 
 > 換電腦時：資料不在 git 裡，另外複製整個 `DATA_DIR`（路徑寫在 `.env`）。
 > 搬移或改名專案資料夾後：執行一次 `python3 scripts/agentctl.py doctor --fix`（重建記住舊位置的 `.venv`）。

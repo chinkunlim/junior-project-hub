@@ -1,0 +1,27 @@
+# =============================================================================
+# Daily Due Reminder & Weekly Report Cron (runs at 09:00 Asia/Taipei = 01:00 UTC)
+# =============================================================================
+name: Daily Reminders & Reports
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invoke Supabase check-due-reminders Edge Function
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Supabase secrets not configured yet; skipping remote reminder scan."
+            exit 0
+          fi
+          curl -fsS -X POST "${SUPABASE_URL}/functions/v1/check-due-reminders" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}'

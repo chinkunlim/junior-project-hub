@@ -1,0 +1,236 @@
+/**
+ * @file Google Drive & GitHub Resources view with GAS Bridge sync/upload and live /preview iframe.
+ */
+import { useState } from "react";
+import { listDriveFolderFiles, uploadDriveFile } from "../../../adapters/driveBridge.ts";
+import type { CreateResourceInput } from "../../../adapters/repository.ts";
+import { toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
+import { hasPermission } from "../../../domain/permissions.ts";
+import type { HubDataset, MemberProfile, ResourceCategory } from "../../../domain/types.ts";
+import { Icon } from "../../components/Icons.tsx";
+import { ResizableSplit } from "../../components/ResizableSplit.tsx";
+import { SegmentedControl } from "../../components/SegmentedControl.tsx";
+import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
+
+type CatFilter = "all" | ResourceCategory;
+
+/**
+ * Render Drive Preview drawer showing /preview iframe and external open button.
+ * @param props Selected resource item or null.
+ * @returns Preview panel JSX.
+ */
+function DrivePreviewPanel(props: { readonly resource: HubDataset["resources"][number] | null }) {
+  if (!props.resource) {
+    return (
+      <div className="card">
+        <EmptyState title="尚未選擇資源" description="點選左側任何 Google Drive 或 GitHub 資源以預覽。" />
+      </div>
+    );
+  }
+  const embedUrl = toDriveEmbedUrl(props.resource.url);
+  const isEmbeddable = embedUrl.includes("docs.google.com/") || embedUrl.includes("drive.google.com/file/");
+
+  return (
+    <div className="card stack">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="eyebrow">Google Drive 內嵌預覽</span>
+        <a className="btn btn-ghost btn-sm" href={props.resource.url} target="_blank" rel="noreferrer">
+          <Icon name="external" />
+          另開編輯
+        </a>
+      </div>
+      <div className="h2">{props.resource.title}</div>
+      <div className="small muted">{props.resource.description || props.resource.url}</div>
+      {isEmbeddable ? (
+        <iframe
+          title={props.resource.title}
+          src={embedUrl}
+          style={{ width: "100%", height: 420, border: "1px solid var(--line)", borderRadius: "var(--radius-m)" }}
+        />
+      ) : (
+        <div className="subcard stack" style={{ minHeight: 200, justifyContent: "center", textAlign: "center" }}>
+          <div style={{ fontWeight: 600 }}>{props.resource.title}</div>
+          <div className="small muted">此類型連結（例如 GitHub Repo）請點擊右上角「另開編輯」檢視完整內容。</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Render the Google Drive & GitHub Resources Hub with GAS Bridge integration.
+ * @param props Dataset, active user, resource CRUD callbacks, and toast notifier.
+ * @returns Resources section JSX.
+ */
+export function ResourcesView(props: {
+  readonly dataset: HubDataset;
+  readonly user: MemberProfile;
+  readonly onCreateResource: (input: CreateResourceInput) => Promise<void>;
+  readonly onDeleteResource: (id: string) => Promise<void>;
+  readonly onToast: (msg: string) => void;
+}) {
+  const [cat, setCat] = useState<CatFilter>("all");
+  const [selectedId, setSelectedId] = useState(props.dataset.resources[0]?.id ?? "");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const [desc, setDesc] = useState("");
+  const canManage = hasPermission(props.user, "resources.manage");
+
+  const filtered = props.dataset.resources.filter((r) => (cat === "all" ? true : r.category === cat));
+  const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? null;
+
+  /**
+   * Pull file list from GAS Drive Bridge URL into resources directory.
+   */
+  const syncGasFolder = async () => {
+    try {
+      const files = await listDriveFolderFiles(props.dataset.project_settings);
+      for (const file of files) {
+        if (!props.dataset.resources.some((r) => r.url === file.url)) {
+          await props.onCreateResource(file);
+        }
+      }
+      props.onToast(`已從 Google Drive 同步 ${files.length} 筆檔案`);
+    } catch (err) {
+      props.onToast(err instanceof Error ? err.message : "GAS 同步失敗");
+    }
+  };
+
+  /**
+   * Read browser file as base64 and upload via GAS Drive Bridge.
+   * @param e File input change event.
+   */
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const rawResult = String(reader.result || "");
+      const base64 = rawResult.includes(",") ? rawResult.split(",")[1] : rawResult;
+      try {
+        const created = await uploadDriveFile(props.dataset.project_settings, {
+          name: file.name,
+          mimeType: file.type || "application/octet-stream",
+          base64,
+        });
+        await props.onCreateResource(created);
+        props.onToast(`已上傳 ${file.name} 至團隊 Google Drive`);
+      } catch (err) {
+        props.onToast(err instanceof Error ? err.message : "上傳失敗");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  /**
+   * Submit manual resource URL form.
+   * @param e Form event.
+   */
+  const submitLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !url.trim()) return;
+    await props.onCreateResource({ title: title.trim(), url: url.trim(), description: desc.trim() });
+    setTitle("");
+    setUrl("");
+    setDesc("");
+    setModalOpen(false);
+  };
+
+  return (
+    <section className="view-enter">
+      <div className="card continue" style={{ marginBottom: "var(--gap)" }}>
+        <div className="meeting-badge-disc"><Icon name="resources" large /></div>
+        <div>
+          <div className="eyebrow">Google Drive 共用資料夾 ＋ GAS Bridge ＋ GitHub</div>
+          <div style={{ fontWeight: 700 }}>
+            簡報、計畫書與研究量表維持於 Google Drive 原生共編，網頁提供分類入口與即時內嵌預覽
+          </div>
+        </div>
+        <div className="row">
+          <a className="btn btn-soft btn-sm" href={props.dataset.project_settings.drive_root_url || "#"} target="_blank" rel="noreferrer">
+            <Icon name="external" />
+            開啟 Drive 資料夾
+          </a>
+          {canManage ? (
+            <>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={syncGasFolder}>
+                <Icon name="refresh" />
+                同步 Drive 清單
+              </button>
+              <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer" }}>
+                <Icon name="upload" />
+                上傳至 Drive
+                <input type="file" hidden onChange={handleFileUpload} />
+              </label>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
+                <Icon name="plus" />
+                新增資源連結
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="row" style={{ marginBottom: "var(--s4)" }}>
+        <SegmentedControl
+          value={cat}
+          onChange={setCat}
+          options={[
+            { id: "all", label: "全部資源" },
+            { id: "docs", label: "Docs" },
+            { id: "slides", label: "Slides" },
+            { id: "sheets", label: "Sheets" },
+            { id: "pdf", label: "PDF" },
+            { id: "github", label: "GitHub" },
+          ]}
+        />
+      </div>
+
+      <ResizableSplit
+        restoreLabel="展開 Drive 內嵌預覽"
+        main={
+          <div className="card stack">
+            {filtered.map((res) => (
+              <div
+                key={res.id}
+                className="subcard row"
+                style={{
+                  justifyContent: "space-between",
+                  outline: selected?.id === res.id ? "2px solid var(--accent)" : undefined,
+                }}
+              >
+                <div style={{ flex: 1, cursor: "pointer" }} onClick={() => setSelectedId(res.id)}>
+                  <div className="row" style={{ gap: 6 }}>
+                    <span className="pill-tag good">{res.category}</span>
+                    <span className="pill-tag">{res.source}</span>
+                  </div>
+                  <div style={{ fontWeight: 700, marginTop: 4 }}>{res.title}</div>
+                  <div className="small muted">{res.description}</div>
+                </div>
+                <div className="row">
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => setSelectedId(res.id)}>預覽</button>
+                  {canManage ? (
+                    <button type="button" className="btn btn-danger btn-sm" aria-label="移除資源" onClick={() => props.onDeleteResource(res.id)}>
+                      <Icon name="trash" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        }
+        side={<DrivePreviewPanel resource={selected} />}
+      />
+
+      <ModalShell open={modalOpen} title="新增 Google Drive / GitHub 資源連結" onClose={() => setModalOpen(false)}>
+        <form className="stack" onSubmit={submitLink}>
+          <label className="small">資源名稱<input className="input" required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label className="small">連結 URL<input className="input mono" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/..." /></label>
+          <label className="small">說明備註<textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+          <button type="submit" className="btn btn-primary">加入資源庫</button>
+        </form>
+      </ModalShell>
+    </section>
+  );
+}

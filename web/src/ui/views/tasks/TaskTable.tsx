@@ -1,0 +1,89 @@
+/**
+ * @file Notion-style sortable Table view for Tasks with quick status selector.
+ */
+import { useState } from "react";
+import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+
+type SortKey = "title" | "status" | "priority" | "due_date";
+
+/**
+ * Render sortable Notion-database style Task table.
+ * @param props Tasks, selected ID, member list, and selection/status callbacks.
+ * @returns Table wrapper JSX.
+ */
+export function TaskTable(props: {
+  readonly tasks: readonly Task[];
+  readonly selectedTaskId: string;
+  readonly members: readonly MemberProfile[];
+  readonly onSelect: (taskId: string) => void;
+  readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
+}) {
+  const [sortBy, setSortBy] = useState<SortKey>("due_date");
+  const [asc, setAsc] = useState(true);
+
+  /**
+   * Toggle sort column or reverse sort direction.
+   * @param key Column sort key.
+   */
+  const toggleSort = (key: SortKey) => {
+    if (sortBy === key) {
+      setAsc(!asc);
+      return;
+    }
+    setSortBy(key);
+    setAsc(true);
+  };
+
+  const sorted = [...props.tasks].sort((a, b) => {
+    const va = String(a[sortBy] ?? "9999-99-99");
+    const vb = String(b[sortBy] ?? "9999-99-99");
+    return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+
+  return (
+    <div className="table-wrap">
+      <table className="clean-table">
+        <thead>
+          <tr>
+            <th><button type="button" onClick={() => toggleSort("title")}>任務名稱</button></th>
+            <th>負責人</th>
+            <th><button type="button" onClick={() => toggleSort("status")}>狀態</button></th>
+            <th><button type="button" onClick={() => toggleSort("priority")}>優先級</button></th>
+            <th><button type="button" onClick={() => toggleSort("due_date")}>截止日</button></th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((t) => {
+            const owners = t.assignees.map((e) => props.members.find((m) => m.email === e)?.nickname || e).join(", ") || "未指派";
+            return (
+              <tr
+                key={t.id}
+                style={{ cursor: "pointer", background: t.id === props.selectedTaskId ? "var(--accent-soft)" : undefined }}
+                onClick={() => props.onSelect(t.id)}
+              >
+                <td><strong>{t.title}</strong></td>
+                <td className="small muted">{owners}</td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <select
+                    className="select"
+                    style={{ width: "auto", padding: "3px 8px", fontSize: 12 }}
+                    aria-label={`變更 ${t.title} 狀態`}
+                    value={t.status}
+                    onChange={(e) => props.onMoveStatus(t.id, e.target.value as TaskStatus)}
+                  >
+                    <option value="todo">待辦</option>
+                    <option value="in_progress">進行中</option>
+                    <option value="review">待審核</option>
+                    <option value="done">已完成</option>
+                  </select>
+                </td>
+                <td><span className={`pill-tag ${t.priority === "high" ? "warn" : ""}`}>{t.priority}</span></td>
+                <td className="mono">{t.due_date || "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

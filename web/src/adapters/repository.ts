@@ -1,0 +1,134 @@
+/**
+ * @file Repository abstraction and input DTOs shared by Demo Mode and Supabase Live Mode.
+ */
+import type {
+  AllowedEmail,
+  Announcement,
+  AuthSession,
+  DailyQuotesConfig,
+  Discussion,
+  EmailAutomationSettings,
+  EventChecklistItem,
+  EventType,
+  GreetingTemplates,
+  HubDataset,
+  MeetingActionItem,
+  MeetingNote,
+  MeetingType,
+  PermissionMap,
+  ProjectSettings,
+  ReportAutomationSettings,
+  ResourceCategory,
+  ResourceItem,
+  RoleTemplate,
+  RoleType,
+  ScheduleEvent,
+  Task,
+  TaskComment,
+  TaskPriority,
+  TaskStatus,
+  UserPreferences,
+  WeeklyReportArchive,
+} from "../domain/types.ts";
+
+export interface StorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+}
+
+export interface LoginInput {
+  readonly email: string;
+  readonly password?: string;
+  readonly method?: "demo_switch" | "password" | "magic_link";
+}
+
+export interface CreateTaskInput {
+  readonly title: string;
+  readonly description?: string;
+  readonly status?: TaskStatus;
+  readonly priority?: TaskPriority;
+  readonly assignees?: readonly string[];
+  readonly tags?: readonly string[];
+  readonly due_date?: string | null;
+  readonly phase_id?: string | null;
+  readonly drive_links?: readonly string[];
+}
+
+export interface CreateEventInput {
+  readonly event_type: EventType;
+  readonly title: string;
+  readonly start_at: string;
+  readonly end_at: string;
+  readonly location_or_meet: string;
+  readonly agenda?: string;
+  readonly checklist?: readonly EventChecklistItem[];
+}
+
+export interface CreateMeetingInput {
+  readonly meeting_type: MeetingType;
+  readonly title: string;
+  readonly meeting_date: string;
+  readonly attendees: readonly string[];
+  readonly summary: string;
+  readonly advisor_feedback?: string;
+  readonly related_event_id?: string | null;
+  readonly action_items?: readonly Omit<MeetingActionItem, "converted_task_id">[];
+}
+
+export interface CreateAnnouncementInput {
+  readonly title: string;
+  readonly body: string;
+  readonly category: string;
+  readonly is_pinned?: boolean;
+}
+
+export interface CreateResourceInput {
+  readonly title: string;
+  readonly category?: ResourceCategory;
+  readonly url: string;
+  readonly description?: string;
+  readonly source?: "manual" | "gas_drive" | "github";
+}
+
+export interface HubRepository {
+  readonly mode: "demo" | "live";
+  getSession: () => Promise<AuthSession | null>;
+  login: (input: LoginInput) => Promise<AuthSession>;
+  logout: () => Promise<void>;
+  getDataset: () => Promise<HubDataset>;
+  createTask: (input: CreateTaskInput) => Promise<Task>;
+  updateTask: (taskId: string, patch: Partial<Task>) => Promise<Task>;
+  deleteTask: (taskId: string) => Promise<void>;
+  addTaskComment: (taskId: string, body: string, attachmentUrl?: string) => Promise<TaskComment>;
+  togglePhaseChecklistItem: (phaseId: string, itemId: string) => Promise<void>;
+  togglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => Promise<void>;
+  createScheduleEvent: (input: CreateEventInput) => Promise<ScheduleEvent>;
+  toggleEventChecklistItem: (eventId: string, itemId: string) => Promise<void>;
+  updateEventFeedback: (eventId: string, feedback: string) => Promise<void>;
+  createMeetingNote: (input: CreateMeetingInput) => Promise<MeetingNote>;
+  convertActionItemToTask: (meetingId: string, actionItemId: string) => Promise<Task>;
+  createDiscussion: (title: string, items: readonly string[]) => Promise<Discussion>;
+  addDiscussionReply: (discussionId: string, body: string) => Promise<void>;
+  toggleDiscussionStatus: (discussionId: string) => Promise<void>;
+  convertDiscussionToTask: (discussionId: string, itemText: string) => Promise<Task>;
+  createAnnouncement: (input: CreateAnnouncementInput) => Promise<Announcement>;
+  togglePinAnnouncement: (announcementId: string) => Promise<void>;
+  deleteAnnouncement: (announcementId: string) => Promise<void>;
+  createResource: (input: CreateResourceInput) => Promise<ResourceItem>;
+  deleteResource: (resourceId: string) => Promise<void>;
+  addWhitelistEntry: (entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }) => Promise<void>;
+  updateWhitelistEntry: (email: string, patch: Partial<AllowedEmail>) => Promise<void>;
+  updateRoleTemplate: (role: RoleType, permissions: PermissionMap) => Promise<RoleTemplate>;
+  updateMemberPermissions: (email: string, patch: Partial<PermissionMap>) => Promise<void>;
+  updateEmailAutomation: (patch: Partial<EmailAutomationSettings>) => Promise<void>;
+  updateReportAutomation: (patch: Partial<ReportAutomationSettings>) => Promise<void>;
+  updateProjectSettings: (patch: Partial<ProjectSettings>) => Promise<void>;
+  updateGreetingsAndQuotes: (greetings: GreetingTemplates, quotes: DailyQuotesConfig) => Promise<void>;
+  runDueReminderScan: (todayDate?: string) => Promise<number>;
+  generateAndArchiveReport: (reportType: "daily" | "weekly", todayDate?: string) => Promise<WeeklyReportArchive>;
+  updateUserPreferences: (patch: Partial<UserPreferences>) => Promise<UserPreferences>;
+  exportDatasetJson: () => Promise<string>;
+  importDatasetJson: (jsonText: string) => Promise<HubDataset>;
+  resetDemoDataset: () => Promise<HubDataset>;
+}

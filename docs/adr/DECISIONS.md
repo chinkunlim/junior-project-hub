@@ -12,3 +12,4 @@
 
 | ADR | 標題 | 狀態 | 日期 | 相關程式 |
 |---|---|---|---|---|
+| [ADR-001](001-dual-mode-ghpages-supabase.md) | Dual-Mode Repository Architecture (GitHub Pages + Supabase + Demo Mode) | Accepted | 2026-11-27 | TODO |

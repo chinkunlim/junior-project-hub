@@ -1,15 +1,20 @@
-# Web 前端
+# Web 前端（Vite + React + TypeScript）
 
-純 HTML + CSS + JavaScript，不需要建置工具。檔案開頭都要有用途說明註解（`agentctl check` 會檢查）。
+採用 NotebookLM Studio 視覺系統與雙模式 Repository 架構（Demo Mode ↔ Supabase Live Mode），透過 Vite 建置並可部署至 GitHub Pages。
 
-- `api_client.js`：提供 `apiFetch`（GET 斷線重試 1 次、寫入絕不重試、離線橫幅）、`createEventBus` 與 `createStateStore`。
-- `styles.css`：內建 `--dur-hover` / `--dur-slide` / `--ease` Motion Tokens 與 `@media (pointer: coarse)` 觸控熱區。
-- 離線第三方資源：用 `pnpm` 鎖版安裝後透過腳本複製到 `web/vendor/`（預設已由 `code-review-guard` 與 `.graphifyignore` 排除）。
-
-本機預覽（只綁 `127.0.0.1`，區網看不到；不需要安裝任何東西）：
+## 本機開發與預覽（一律綁定 `127.0.0.1`）
 
 ```bash
-uv run python -m http.server 8000 --bind 127.0.0.1 -d web
+pnpm install
+pnpm run dev        # 啟動本機開發伺服器 http://127.0.0.1:5173
+pnpm run typecheck  # TypeScript 型別檢查
+pnpm run build      # 建置靜態產物至 dist/
+pnpm run preview    # 預覽建置成果 http://127.0.0.1:4173
 ```
 
-然後打開 http://127.0.0.1:8000 （不要用 localhost）。
+## 架構分層
+
+- `web/src/config/`：僅此層讀取 `import.meta.env`（`env.ts`）與建立 browser logger（`logger.ts`）。
+- `web/src/domain/`：純 TypeScript 業務規則（14 項動態權限、問候語與每日語錄、行事曆與甘特計算、日/週報組裝、Audit Diff 与匯出、非破壞性 Schema 遷移、Drive URL 轉換）。
+- `web/src/adapters/`：`HubRepository`、`DemoRepository`（由 `seed/project-seed.json` 初始化 + `localStorage` 版本化隔離）、`SupabaseRepository` 與 `driveBridge.ts`。
+- `web/src/ui/`：NotebookLM Studio 側邊 Dock、滑動膠囊、可拖曳雙欄與 8 大功能頁面。

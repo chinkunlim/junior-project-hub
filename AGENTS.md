@@ -119,8 +119,10 @@ junior-project-hub/
 │   ├── architecture/                       # [系統架構與資料模型]
 │   ├── design/
 │   ├── known-issues/                       # [已知問題庫] 一問題一檔案
+│   ├── meetings/
 │   ├── specs/                              # [功能規格書] PRD / API Contract
 │   └── standards/                          # [工程規範] 依任務載入 (Progressive Disclosure)
+├── gas/
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
 ├── seed/
 ├── src/                                    # 【核心原始碼層】分層與依賴方向定義於 .agents/project.toml
@@ -128,7 +130,11 @@ junior-project-hub/
 │   ├── domain/                             # [領域層] 資料型別與領域錯誤，沒有 I/O
 │   ├── entrypoints/                        # [入口層] CLI、HTTP 路由、排程：驗證輸入、組裝依賴
 │   └── services/                           # [業務層] 業務流程與規則，不直接做 I/O
+├── supabase/
+│   ├── functions/
+│   └── migrations/
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
 └── web/
+    └── src/
 ```
 <!-- TREE_END -->

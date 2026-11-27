@@ -1,0 +1,183 @@
+/**
+ * @file Tasks workspace view combining SegmentedControl (Kanban / List / Mine), multi-filters, and ResizableSplit.
+ */
+import { useState } from "react";
+import type { CreateTaskInput } from "../../../adapters/repository.ts";
+import { hasPermission } from "../../../domain/permissions.ts";
+import type { HubDataset, MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { Icon } from "../../components/Icons.tsx";
+import { ResizableSplit } from "../../components/ResizableSplit.tsx";
+import { SegmentedControl } from "../../components/SegmentedControl.tsx";
+import { EmptyState } from "../../components/UiStates.tsx";
+import { TaskCreateModal } from "./TaskCreateModal.tsx";
+import { TaskInspector } from "./TaskInspector.tsx";
+import { TaskKanban } from "./TaskKanban.tsx";
+import { TaskTable } from "./TaskTable.tsx";
+
+type TaskMode = "kanban" | "list" | "mine";
+
+/**
+ * Filter task list by active tab, assignee, priority, overdue flag, and search query.
+ * @param params Filter criteria and dataset context.
+ * @returns Matching Task array.
+ */
+function filterTasks(params: {
+  readonly tasks: readonly Task[];
+  readonly mode: TaskMode;
+  readonly userEmail: string;
+  readonly assigneeFilter: string;
+  readonly overdueOnly: boolean;
+  readonly query: string;
+  readonly todayDate: string;
+}): Task[] {
+  const q = params.query.trim().toLowerCase();
+  return params.tasks.filter((t) => {
+    if (params.mode === "mine" && !t.assignees.includes(params.userEmail)) return false;
+    if (params.assigneeFilter && !t.assignees.includes(params.assigneeFilter)) return false;
+    if (params.overdueOnly && (t.status === "done" || !t.due_date || t.due_date >= params.todayDate)) return false;
+    if (!q) return true;
+    return `${t.title} ${t.description} ${t.tags.join(" ")}`.toLowerCase().includes(q);
+  });
+}
+
+/**
+ * Render the complete Tasks module (Kanban + List + Inspector + Create Modal).
+ * @param props Dataset, current user, initial overdue filter flag, and CRUD callbacks.
+ * @returns Tasks section JSX.
+ */
+export function TasksView(props: {
+  readonly dataset: HubDataset;
+  readonly user: MemberProfile;
+  readonly initialOverdueOnly?: boolean;
+  readonly createModalOpen: boolean;
+  readonly onSetCreateModalOpen: (open: boolean) => void;
+  readonly onCreateTask: (input: CreateTaskInput) => Promise<void>;
+  readonly onUpdateTask: (taskId: string, patch: Partial<Task>) => void;
+  readonly onDeleteTask: (taskId: string) => void;
+  readonly onAddComment: (taskId: string, body: string, attachmentUrl: string) => void;
+}) {
+  const [mode, setMode] = useState<TaskMode>("kanban");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(Boolean(props.initialOverdueOnly));
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(props.dataset.tasks[0]?.id ?? "");
+  const todayDate = new Date().toISOString().slice(0, 10);
+
+  const filtered = filterTasks({
+    tasks: props.dataset.tasks,
+    mode,
+    userEmail: props.user.email,
+    assigneeFilter,
+    overdueOnly,
+    query,
+    todayDate,
+  });
+  const selectedTask = filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
+  const comments = selectedTask
+    ? props.dataset.task_comments.filter((c) => c.task_id === selectedTask.id)
+    : [];
+
+  return (
+    <section className="view-enter">
+      <div className="row" style={{ marginBottom: "var(--s4)", justifyContent: "space-between" }}>
+        <SegmentedControl
+          value={mode}
+          onChange={setMode}
+          options={[
+            { id: "kanban", label: "看板檢視" },
+            { id: "list", label: "列表檢視" },
+            { id: "mine", label: "指派給我" },
+          ]}
+        />
+        {hasPermission(props.user, "tasks.create") ? (
+          <button type="button" className="btn btn-primary" onClick={() => props.onSetCreateModalOpen(true)}>
+            <Icon name="plus" />
+            建立新任務
+          </button>
+        ) : null}
+      </div>
+
+      <ResizableSplit
+        restoreLabel="展開任務檢查器"
+        main={
+          <div className="card stack">
+            <div className="row" style={{ gap: 10 }}>
+              <input
+                className="input"
+                style={{ maxWidth: 220 }}
+                placeholder="搜尋任務標題或標籤..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <select
+                className="select"
+                style={{ maxWidth: 160 }}
+                aria-label="依負責人篩選"
+                value={assigneeFilter}
+                onChange={(e) => setAssigneeFilter(e.target.value)}
+              >
+                <option value="">全部負責人</option>
+                {props.dataset.member_profiles.filter((m) => m.role !== "advisor").map((m) => (
+                  <option key={m.email} value={m.email}>{m.display_name}</option>
+                ))}
+              </select>
+              <label className="row small">
+                <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
+                只看逾期
+              </label>
+            </div>
+
+            {!filtered.length ? (
+              <EmptyState
+                title="沒有符合篩選條件的任務"
+                description="試著清除搜尋條件，或建立一項新的任務。"
+                actionLabel="清除篩選"
+                onAction={() => {
+                  setQuery("");
+                  setAssigneeFilter("");
+                  setOverdueOnly(false);
+                }}
+              />
+            ) : mode === "list" ? (
+              <TaskTable
+                tasks={filtered}
+                selectedTaskId={selectedTask?.id ?? ""}
+                members={props.dataset.member_profiles}
+                onSelect={setSelectedId}
+                onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
+              />
+            ) : (
+              <TaskKanban
+                tasks={filtered}
+                selectedTaskId={selectedTask?.id ?? ""}
+                members={props.dataset.member_profiles}
+                todayDate={todayDate}
+                onSelect={setSelectedId}
+                onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
+              />
+            )}
+          </div>
+        }
+        side={
+          <TaskInspector
+            task={selectedTask}
+            comments={comments}
+            user={props.user}
+            members={props.dataset.member_profiles}
+            onUpdate={props.onUpdateTask}
+            onDelete={props.onDeleteTask}
+            onAddComment={props.onAddComment}
+          />
+        }
+      />
+
+      <TaskCreateModal
+        open={props.createModalOpen}
+        members={props.dataset.member_profiles}
+        phases={props.dataset.phases}
+        onClose={() => props.onSetCreateModalOpen(false)}
+        onCreate={props.onCreateTask}
+      />
+    </section>
+  );
+}

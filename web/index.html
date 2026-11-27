@@ -1,23 +1,18 @@
 <!DOCTYPE html>
 <!--
-  junior-project-hub — web front end entry page.
-  Loads styles.css and app.js; the #app section shows loading / empty / error / data states.
+  Junior Project Hub — NotebookLM Studio style web workspace entry page.
+  Mounts the React application into #root and loads NotebookLM design tokens and layout styles.
 -->
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-palette="forest" data-mode="light" data-style="flow" data-glass="off">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>junior-project-hub</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>腦中的小怪獸製造所 · 大三專題協作中心</title>
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="site-header">
-    <h1>junior-project-hub</h1>
-  </header>
-  <main>
-    <section id="app" aria-live="polite"></section>
-    <button type="button" id="refresh">重新載入</button>
-  </main>
-  <script type="module" src="app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

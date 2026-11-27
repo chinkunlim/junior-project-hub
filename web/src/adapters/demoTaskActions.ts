@@ -1,0 +1,122 @@
+/**
+ * @file Pure dataset mutation helpers for DemoRepository tasks and task comments.
+ */
+import { canEditTask, hasPermission } from "../domain/permissions.ts";
+import type { HubDataset, MemberProfile, Task, TaskComment } from "../domain/types.ts";
+import { appendAudit, enqueueOutbox, extractMentions, maybeEnqueueTaskAssignEmail, nextId } from "./demoMutations.ts";
+import type { CreateTaskInput } from "./repository.ts";
+
+/**
+ * Create a new task, enqueue assignment email if enabled, and append audit log.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param input Task creation fields.
+ * @returns Tuple of updated dataset and created Task.
+ */
+export function applyCreateTask(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  input: CreateTaskInput,
+): { readonly next: HubDataset; readonly task: Task } {
+  const now = new Date().toISOString();
+  const task: Task = {
+    id: nextId("task"), title: input.title.trim(), description: input.description ?? "",
+    status: input.status ?? "todo", priority: input.priority ?? "medium",
+    assignees: input.assignees ?? [], tags: input.tags ?? [], due_date: input.due_date ?? null,
+    phase_id: input.phase_id ?? null, subtasks: [], drive_links: input.drive_links ?? [],
+    blocked: false, blocked_reason: "", created_by: actor.email, created_at: now, updated_at: now,
+  };
+  let next = maybeEnqueueTaskAssignEmail({ ...dataset, tasks: [task, ...dataset.tasks] }, task);
+  next = appendAudit(next, actor, {
+    module: "tasks", action: "create", target_id: task.id, target_title: task.title,
+    before_data: null, after_data: { status: task.status, assignees: task.assignees },
+    summary: `建立任務「${task.title}」`,
+  });
+  return { next, task };
+}
+
+/**
+ * Update a task with ownership/permission checks and Before->After audit diff.
+ * @param dataset Current dataset.
+ * @param actor Active member profile or null.
+ * @param taskId Target task ID.
+ * @param patch Partial task fields.
+ * @returns Tuple of updated dataset and updated Task.
+ */
+export function applyUpdateTask(
+  dataset: HubDataset,
+  actor: MemberProfile | null,
+  taskId: string,
+  patch: Partial<Task>,
+): { readonly next: HubDataset; readonly task: Task } {
+  const existing = dataset.tasks.find((t) => t.id === taskId);
+  if (!existing) throw new Error("找不到指定任務。");
+  if (!canEditTask(actor, existing)) throw new Error("權限不足：無法編輯此任務。");
+  if (patch.assignees && !hasPermission(actor, "tasks.assign")) {
+    throw new Error("權限不足：未開啟指派負責人 (tasks.assign) 權限。");
+  }
+  const updated: Task = { ...existing, ...patch, updated_at: new Date().toISOString() };
+  const action = patch.status && patch.status !== existing.status ? "status_change" : patch.assignees ? "assign" : "update";
+  let next: HubDataset = { ...dataset, tasks: dataset.tasks.map((t) => (t.id === taskId ? updated : t)) };
+  if (patch.assignees && patch.assignees.join(",") !== existing.assignees.join(",")) {
+    next = maybeEnqueueTaskAssignEmail(next, updated);
+  }
+  next = appendAudit(next, actor!, {
+    module: "tasks", action, target_id: updated.id, target_title: updated.title,
+    before_data: { status: existing.status, assignees: existing.assignees },
+    after_data: { status: updated.status, assignees: updated.assignees },
+    summary: `更新任務「${updated.title}」(${action})`,
+  });
+  return { next, task: updated };
+}
+
+/**
+ * Delete a task and write audit log.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param taskId Target task ID.
+ * @returns Updated HubDataset.
+ */
+export function applyDeleteTask(dataset: HubDataset, actor: MemberProfile, taskId: string): HubDataset {
+  const existing = dataset.tasks.find((t) => t.id === taskId);
+  if (!existing) return dataset;
+  return appendAudit({ ...dataset, tasks: dataset.tasks.filter((t) => t.id !== taskId) }, actor, {
+    module: "tasks", action: "delete", target_id: existing.id, target_title: existing.title,
+    before_data: { status: existing.status }, after_data: null, summary: `刪除任務「${existing.title}」`,
+  });
+}
+
+/**
+ * Add a comment with `@mention` extraction to a task card.
+ * @param dataset Current dataset.
+ * @param actor Active member.
+ * @param input Comment payload (`taskId`, `body`, `attachmentUrl`).
+ * @returns Tuple of updated dataset and created TaskComment.
+ */
+export function applyAddTaskComment(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  input: { readonly taskId: string; readonly body: string; readonly attachmentUrl: string },
+): { readonly next: HubDataset; readonly comment: TaskComment } {
+  const task = dataset.tasks.find((t) => t.id === input.taskId);
+  if (!task) throw new Error("找不到任務。");
+  const mentions = extractMentions(input.body, dataset.member_profiles);
+  const comment: TaskComment = {
+    id: nextId("cmt"), task_id: input.taskId, author_email: actor.email, author_name: actor.display_name,
+    body: input.body.trim(), mentions, attachment_url: input.attachmentUrl.trim(), created_at: new Date().toISOString(),
+  };
+  let next: HubDataset = { ...dataset, task_comments: [...dataset.task_comments, comment] };
+  if (mentions.length && dataset.email_automation_settings.enabled) {
+    next = enqueueOutbox(next, {
+      trigger_type: "task_mention", recipients: mentions,
+      subject: `${dataset.email_automation_settings.subject_prefix} [留言提及] ${task.title}`,
+      body: `${actor.display_name} 提及您：${comment.body}`, status: "queued_demo",
+    });
+  }
+  next = appendAudit(next, actor, {
+    module: "tasks", action: "comment", target_id: task.id, target_title: task.title,
+    before_data: null, after_data: { body: comment.body, mentions },
+    summary: `${actor.display_name} 於任務「${task.title}」留言`,
+  });
+  return { next, comment };
+}

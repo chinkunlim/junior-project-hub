@@ -30,3 +30,16 @@ export function loadConfig(env = process.env) {
   logger.debug(`config loaded env=${config.appEnv} dataDir=${config.dataDir}`);
   return config;
 }
+
+/**
+ * Read optional Supabase credentials for server-side CLI scripts (e.g. publish_meeting.mjs).
+ * @param {Record<string, string|undefined>} [env=process.env] Environment variables map.
+ * @returns {{supabaseUrl: string, serviceRoleKey: string}} Frozen Supabase script config.
+ */
+export function loadSupabaseScriptConfig(env = process.env) {
+  loadConfig(env);
+  return Object.freeze({
+    supabaseUrl: (env.VITE_SUPABASE_URL || env.SUPABASE_URL || "").trim(),
+    serviceRoleKey: (env.SUPABASE_SERVICE_ROLE_KEY || "").trim(),
+  });
+}

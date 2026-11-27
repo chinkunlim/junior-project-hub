@@ -42,7 +42,7 @@ logger_exempt_layers = []      # e.g. ["domain"] for pure functions that never l
 test = "node --test"
 lint = ""
 # Static type check (mypy strict for Python); leave empty to disable
-typecheck = ""
+typecheck = "pnpm run typecheck"
 # Database migrations up to date and matching the ORM models (Alembic)
 dbcheck = ""
 # Output-quality evaluation (`agentctl check --evals`)

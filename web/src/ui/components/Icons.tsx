@@ -1,0 +1,98 @@
+/**
+ * @file Zero-emoji Lucide-style stroke SVG icon component used across the entire workspace.
+ */
+
+export type IconName =
+  | "overview"
+  | "tasks"
+  | "schedule"
+  | "meetings"
+  | "resources"
+  | "audit"
+  | "admin"
+  | "customize"
+  | "sidebar"
+  | "plus"
+  | "download"
+  | "upload"
+  | "external"
+  | "chevronRight"
+  | "check"
+  | "alert"
+  | "pin"
+  | "trash"
+  | "logout"
+  | "sparkles"
+  | "refresh";
+
+const ICON_PATHS: Record<IconName, readonly string[]> = {
+  overview: [
+    "M3 3h7v9H3z",
+    "M14 3h7v5h-7z",
+    "M14 12h7v9h-7z",
+    "M3 16h7v5H3z",
+  ],
+  tasks: [
+    "M9 11l3 3L22 4",
+    "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  ],
+  schedule: [
+    "M3 4h18v18H3z",
+    "M16 2v4",
+    "M8 2v4",
+    "M3 10h18",
+  ],
+  meetings: [
+    "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z",
+    "M14 2v6h6",
+    "M8 13h8",
+    "M8 17h5",
+  ],
+  resources: [
+    "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
+  ],
+  audit: [
+    "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+    "M9 12l2 2 4-4",
+  ],
+  admin: [
+    "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+    "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
+  ],
+  customize: [
+    "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13a1.65 1.65 0 0 1 1.23-2.79h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.46 2 12 2z",
+    "M7.5 10.5h.01",
+    "M10.5 7.5h.01",
+    "M14.5 7.5h.01",
+    "M16.5 11.5h.01",
+  ],
+  sidebar: ["M3 3h18v18H3z", "M9 3v18"],
+  plus: ["M12 5v14", "M5 12h14"],
+  download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  upload: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"],
+  external: ["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14L21 3"],
+  chevronRight: ["M9 18l6-6-6-6"],
+  check: ["M20 6L9 17l-5-5"],
+  alert: ["M12 9v4", "M12 17h.01", "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"],
+  pin: ["M12 17v5", "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"],
+  trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
+  logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+  sparkles: ["M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z", "M5 18l.9 2.1L8 21l-2.1.9L5 24l-.9-2.1L2 21l2.1-.9z"],
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"],
+};
+
+/**
+ * Render a clean stroke-only SVG icon matching Lucide geometry.
+ * @param props Icon name and optional size modifier.
+ * @returns SVG element.
+ */
+export function Icon(props: { readonly name: IconName; readonly large?: boolean }) {
+  const paths = ICON_PATHS[props.name] ?? ICON_PATHS.overview;
+  return (
+    <svg className={props.large ? "ico ico-lg" : "ico"} viewBox="0 0 24 24" aria-hidden="true">
+      {paths.map((d, idx) => (
+        <path key={idx} d={d} />
+      ))}
+    </svg>
+  );
+}

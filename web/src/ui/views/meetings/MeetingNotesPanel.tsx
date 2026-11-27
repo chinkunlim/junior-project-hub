@@ -1,0 +1,263 @@
+/**
+ * @file Meeting Notes split panel with Action-Item-to-Task conversion and Antigravity JSON/Markdown import modal.
+ */
+import { useState } from "react";
+import type { CreateMeetingInput } from "../../../adapters/repository.ts";
+import { hasPermission } from "../../../domain/permissions.ts";
+import type { MeetingNote, MeetingType, MemberProfile } from "../../../domain/types.ts";
+import { Icon } from "../../components/Icons.tsx";
+import { ResizableSplit } from "../../components/ResizableSplit.tsx";
+import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
+
+/**
+ * Parse pasted JSON or Markdown Antigravity meeting notes in the browser modal.
+ * @param raw Raw JSON or Markdown string.
+ * @returns CreateMeetingInput payload.
+ */
+function parseAntigravityPaste(raw: string): CreateMeetingInput {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("{")) {
+    const obj = JSON.parse(trimmed) as Record<string, unknown>;
+    return {
+      title: String(obj.title || "Antigravity 會議紀錄"),
+      meeting_type: obj.meeting_type === "advisor" ? "advisor" : "team",
+      meeting_date: String(obj.meeting_date || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      attendees: Array.isArray(obj.attendees) ? obj.attendees.map(String) : [],
+      summary: String(obj.summary || ""),
+      advisor_feedback: String(obj.advisor_feedback || ""),
+      related_event_id: obj.related_event_id ? String(obj.related_event_id) : null,
+      action_items: Array.isArray(obj.action_items)
+        ? obj.action_items.map((a: Record<string, unknown>, idx: number) => ({
+          id: `mai-${Date.now()}-${idx}`,
+          title: String(a.title || ""),
+          assignee_email: String(a.assignee_email || ""),
+          due_date: a.due_date ? String(a.due_date) : null,
+        }))
+        : [],
+    };
+  }
+  const lines = trimmed.split(/\r?\n/);
+  const title = lines.find((l) => l.startsWith("# "))?.slice(2).trim() || "Antigravity 會議紀錄";
+  const actions = lines
+    .filter((l) => /^- \[[ xX]?\]/.test(l.trim()))
+    .map((l, idx) => {
+      const [t = "", email = "", due = ""] = l.replace(/^- \[[ xX]?\]\s*/, "").split("|").map((s) => s.trim());
+      return { id: `mai-${Date.now()}-${idx}`, title: t, assignee_email: email, due_date: due || null };
+    });
+  return {
+    title,
+    meeting_type: trimmed.includes("advisor") || trimmed.includes("指導老師") ? "advisor" : "team",
+    meeting_date: new Date().toISOString().slice(0, 10),
+    attendees: [],
+    summary: lines.filter((l) => l.trim() && !l.startsWith("#") && !l.startsWith("- [")).join("\n"),
+    action_items: actions,
+  };
+}
+
+/**
+ * Render the modal for creating or importing Antigravity meeting notes.
+ * @param props Open state, close callback, and createMeeting callback.
+ * @returns ModalShell JSX.
+ */
+function MeetingCreateModal(props: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onCreate: (input: CreateMeetingInput) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"form" | "import">("form");
+  const [title, setTitle] = useState("");
+  const [meetingType, setMeetingType] = useState<MeetingType>("team");
+  const [meetingDate, setMeetingDate] = useState(new Date().toISOString().slice(0, 10));
+  const [summary, setSummary] = useState("");
+  const [actionLine, setActionLine] = useState("");
+  const [pasteText, setPasteText] = useState("");
+
+  /**
+   * Submit manual meeting form or pasted Antigravity JSON/Markdown payload.
+   * @param e Form event.
+   */
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === "import") {
+      await props.onCreate(parseAntigravityPaste(pasteText));
+      setPasteText("");
+      props.onClose();
+      return;
+    }
+    if (!title.trim()) return;
+    const actionItems = actionLine
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l, idx) => ({ id: `mai-${Date.now()}-${idx}`, title: l, assignee_email: "", due_date: null }));
+    await props.onCreate({
+      title: title.trim(),
+      meeting_type: meetingType,
+      meeting_date: meetingDate,
+      attendees: [],
+      summary: summary.trim(),
+      action_items: actionItems,
+    });
+    setTitle("");
+    setSummary("");
+    setActionLine("");
+    props.onClose();
+  };
+
+  return (
+    <ModalShell open={props.open} title="新增 / 匯入 Antigravity 會議紀錄" onClose={props.onClose}>
+      <div className="row">
+        <button type="button" className={`btn btn-sm ${mode === "form" ? "btn-primary" : "btn-ghost"}`} onClick={() => setMode("form")}>
+          表單建立
+        </button>
+        <button type="button" className={`btn btn-sm ${mode === "import" ? "btn-primary" : "btn-ghost"}`} onClick={() => setMode("import")}>
+          匯入 Antigravity JSON / Markdown
+        </button>
+      </div>
+      <form className="stack" onSubmit={submit}>
+        {mode === "import" ? (
+          <label className="small">
+            貼上 Antigravity 產出的會議紀錄 JSON 或 Markdown
+            <textarea
+              className="textarea mono"
+              style={{ minHeight: 160 }}
+              required
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              placeholder={'{"title":"老師 Meeting","meeting_type":"advisor","summary":"...","action_items":[{"title":"完成修訂"}]}'}
+            />
+          </label>
+        ) : (
+          <>
+            <label className="small">
+              會議標題
+              <input className="input" required value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <div className="grid-2" style={{ gap: 10 }}>
+              <label className="small">
+                會議類型
+                <select className="select" value={meetingType} onChange={(e) => setMeetingType(e.target.value as MeetingType)}>
+                  <option value="team">組內討論 (team)</option>
+                  <option value="advisor">指導老師 Meeting (advisor)</option>
+                </select>
+              </label>
+              <label className="small">
+                會議日期
+                <input className="input" type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} />
+              </label>
+            </div>
+            <label className="small">
+              討論重點摘要
+              <textarea className="textarea" value={summary} onChange={(e) => setSummary(e.target.value)} />
+            </label>
+            <label className="small">
+              待辦 Action Items（每行一項，可於右側一鍵轉 To-do）
+              <textarea className="textarea" value={actionLine} onChange={(e) => setActionLine(e.target.value)} />
+            </label>
+          </>
+        )}
+        <button type="submit" className="btn btn-primary">儲存會議紀錄</button>
+      </form>
+    </ModalShell>
+  );
+}
+
+/**
+ * Render Meeting Notes list and detail inspector with Action Item -> To-do conversion.
+ * @param props Meeting notes, active user, and creation/conversion callbacks.
+ * @returns ResizableSplit meeting notes panel JSX.
+ */
+export function MeetingNotesPanel(props: {
+  readonly notes: readonly MeetingNote[];
+  readonly user: MemberProfile;
+  readonly onCreateNote: (input: CreateMeetingInput) => Promise<void>;
+  readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
+}) {
+  const [selectedId, setSelectedId] = useState(props.notes[0]?.id ?? "");
+  const [modalOpen, setModalOpen] = useState(false);
+  const selected = props.notes.find((n) => n.id === selectedId) ?? props.notes[0] ?? null;
+
+  return (
+    <>
+      <ResizableSplit
+        restoreLabel="展開會議紀錄詳情"
+        main={
+          <div className="card stack">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div>
+                <div className="eyebrow">組內討論 & 指導老師 Meeting</div>
+                <div className="h2">會議紀錄清單</div>
+              </div>
+              {hasPermission(props.user, "meetings.manage") ? (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
+                  <Icon name="plus" />
+                  新增 / 匯入紀錄
+                </button>
+              ) : null}
+            </div>
+            {props.notes.map((note) => (
+              <button
+                key={note.id}
+                type="button"
+                className="subcard stack"
+                style={{
+                  textAlign: "left",
+                  borderLeft: note.meeting_type === "advisor" ? "3px solid var(--primary)" : "3px solid var(--h-meeting)",
+                  outline: selected?.id === note.id ? "2px solid var(--accent)" : undefined,
+                }}
+                onClick={() => setSelectedId(note.id)}
+              >
+                <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>
+                  <span className={`pill-tag ${note.meeting_type === "advisor" ? "good" : ""}`}>
+                    {note.meeting_type === "advisor" ? "指導老師 Meeting" : "組內討論"}
+                  </span>
+                  <span className="mono small muted">{note.meeting_date}</span>
+                </div>
+                <div style={{ fontWeight: 700 }}>{note.title}</div>
+                <div className="small muted">{note.attendees.join("、") || "全員"}</div>
+              </button>
+            ))}
+          </div>
+        }
+        side={
+          selected ? (
+            <div className="card stack">
+              <div className="eyebrow">會議決議與待辦轉換</div>
+              <div className="h2">{selected.title}</div>
+              <div className="small muted">{selected.summary}</div>
+              {selected.advisor_feedback ? (
+                <div className="subcard stack" style={{ gap: 4 }}>
+                  <div className="eyebrow">指導老師回饋</div>
+                  <div className="small">{selected.advisor_feedback}</div>
+                </div>
+              ) : null}
+              <div className="eyebrow" style={{ marginTop: 6 }}>Action Items（可一鍵轉為 To-do）</div>
+              {selected.action_items.map((item) => (
+                <div key={item.id} className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{item.title}</div>
+                    <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>
+                  </div>
+                  {item.converted_task_id ? (
+                    <span className="pill-tag good">已轉入任務</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      onClick={() => props.onConvertAction(selected.id, item.id)}
+                    >
+                      轉為 To-do
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="card"><EmptyState title="尚無會議紀錄" description="點選左上方新增或匯入 Antigravity 會議紀錄。" /></div>
+          )
+        }
+      />
+      <MeetingCreateModal open={modalOpen} onClose={() => setModalOpen(false)} onCreate={props.onCreateNote} />
+    </>
+  );
+}

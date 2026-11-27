@@ -1,0 +1,497 @@
+/**
+ * @file Supabase Live Mode repository implementing HubRepository via @supabase/supabase-js.
+ */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createLogger } from "../config/logger.ts";
+import { detectResourceCategory } from "../domain/driveUrl.ts";
+import { validateImportPayload } from "../domain/migration.ts";
+import { buildProgressReportMarkdown } from "../domain/reports.ts";
+import type {
+  AllowedEmail,
+  Announcement,
+  AuthSession,
+  DailyQuotesConfig,
+  Discussion,
+  EmailAutomationSettings,
+  GreetingTemplates,
+  HubDataset,
+  MeetingNote,
+  MemberProfile,
+  PermissionMap,
+  ProjectSettings,
+  ReportAutomationSettings,
+  ResourceItem,
+  RoleTemplate,
+  RoleType,
+  ScheduleEvent,
+  Task,
+  TaskComment,
+  UserPreferences,
+  WeeklyReportArchive,
+} from "../domain/types.ts";
+import type {
+  CreateAnnouncementInput,
+  CreateEventInput,
+  CreateMeetingInput,
+  CreateResourceInput,
+  CreateTaskInput,
+  HubRepository,
+  LoginInput,
+} from "./repository.ts";
+import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
+import {
+  fetchAllSupabaseTables,
+  supabaseAddWhitelist,
+  supabaseUpdateMemberPerms,
+  supabaseUpsertPrefs,
+  unwrapSupabase,
+} from "./supabaseLoader.ts";
+
+const logger = createLogger("adapters/supabaseRepository");
+
+/**
+ * Supabase-backed Live Mode repository reading and writing all 15+ PostgreSQL tables with RLS.
+ */
+export class SupabaseRepository implements HubRepository {
+  readonly mode = "live" as const;
+  private readonly client: SupabaseClient;
+  private readonly fallbackDefaults: HubDataset;
+
+  /**
+   * Create a SupabaseRepository instance from validated env credentials.
+   * @param options Supabase URL, anon key, and seed fallback baseline.
+   */
+  constructor(options: { readonly url: string; readonly anonKey: string; readonly seed: Record<string, unknown> }) {
+    this.client = createClient(options.url, options.anonKey);
+    this.fallbackDefaults = buildInitialDemoDataset(options.seed);
+    logger.info("SupabaseRepository initialized");
+  }
+
+  /**
+   * Resolve currently authenticated Supabase Auth user against `allowed_emails` & `member_profiles`.
+   * @returns Active AuthSession or null.
+   */
+  async getSession(): Promise<AuthSession | null> {
+    const { data, error } = await this.client.auth.getSession();
+    if (error || !data.session?.user?.email) return null;
+    const email = data.session.user.email.toLowerCase();
+    const { data: profile } = await this.client.from("member_profiles").select("*").eq("email", email).maybeSingle();
+    if (!profile || !profile.is_active) return null;
+    return { user: profile as MemberProfile, mode: "live", auth_method: "password" };
+  }
+
+  /**
+   * Sign in via password or Magic Link OTP after checking whitelist membership.
+   * @param input Login email, optional password, and auth method.
+   * @returns Active AuthSession.
+   */
+  async login(input: LoginInput): Promise<AuthSession> {
+    const email = input.email.trim().toLowerCase();
+    if (input.method === "magic_link") {
+      const { error } = await this.client.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
+      if (error) throw new Error(`Magic Link 寄送失敗：${error.message}`);
+      throw new Error(`已寄送免密碼登入連結至 ${email}，請查收信箱並點擊連結進入工作區。`);
+    }
+    const { error } = await this.client.auth.signInWithPassword({ email, password: input.password || "" });
+    if (error) throw new Error(`登入失敗：${error.message}`);
+    const session = await this.getSession();
+    if (!session) {
+      await this.logout();
+      throw new Error(`存取遭拒：${email} 不在啟用中的 Email 白名單內。`);
+    }
+    return session;
+  }
+
+  /**
+   * Sign out current Supabase Auth session.
+   */
+  async logout(): Promise<void> {
+    await this.client.auth.signOut();
+  }
+
+  /**
+   * Load all 15+ Supabase tables into a normalized HubDataset snapshot.
+   * @returns Current HubDataset from Supabase PostgreSQL.
+   */
+  async getDataset(): Promise<HubDataset> {
+    return fetchAllSupabaseTables(this.client, this.fallbackDefaults);
+  }
+
+  /**
+   * Create a new task in Supabase and trigger notification Edge Function.
+   * @param input Task payload.
+   * @returns Created Task.
+   */
+  async createTask(input: CreateTaskInput): Promise<Task> {
+    const session = await this.getSession();
+    const row = {
+      title: input.title.trim(), description: input.description ?? "",
+      status: input.status ?? "todo", priority: input.priority ?? "medium",
+      assignees: input.assignees ?? [], tags: input.tags ?? [],
+      due_date: input.due_date ?? null, phase_id: input.phase_id ?? null,
+      drive_links: input.drive_links ?? [], created_by: session?.user.email ?? "",
+    };
+    const created = unwrapSupabase<Task>("tasks.insert", await this.client.from("tasks").insert(row).select("*").single());
+    await this.client.functions.invoke("send-notification", { body: { trigger_type: "task_assigned", task: created } });
+    return created;
+  }
+
+  /**
+   * Update a task in Supabase.
+   * @param taskId Task UUID.
+   * @param patch Partial task fields.
+   * @returns Updated Task.
+   */
+  async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
+    const res = await this.client.from("tasks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", taskId).select("*").single();
+    return unwrapSupabase("tasks.update", res) as Task;
+  }
+
+  /**
+   * Delete a task in Supabase (enforced by RLS `tasks.delete`).
+   * @param taskId Task UUID.
+   */
+  async deleteTask(taskId: string): Promise<void> {
+    unwrapSupabase("tasks.delete", await this.client.from("tasks").delete().eq("id", taskId));
+  }
+
+  /**
+   * Insert a comment into `task_comments`.
+   * @param taskId Task UUID.
+   * @param body Comment text.
+   * @param attachmentUrl Optional link.
+   * @returns Created TaskComment.
+   */
+  async addTaskComment(taskId: string, body: string, attachmentUrl = ""): Promise<TaskComment> {
+    const session = await this.getSession();
+    const res = await this.client.from("task_comments").insert({
+      task_id: taskId, author_email: session?.user.email ?? "",
+      author_name: session?.user.display_name ?? "", body: body.trim(),
+      mentions: [], attachment_url: attachmentUrl,
+    }).select("*").single();
+    return unwrapSupabase("task_comments.insert", res) as TaskComment;
+  }
+
+  /**
+   * Toggle phase checklist completion and stamp actor + timestamp.
+   * @param _phaseId Phase ID.
+   * @param itemId Checklist item ID.
+   */
+  async togglePhaseChecklistItem(_phaseId: string, itemId: string): Promise<void> {
+    const session = await this.getSession();
+    const cur = unwrapSupabase("phase_checklists.get", await this.client.from("phase_checklists").select("*").eq("id", itemId).single()) as { completed: boolean };
+    const nextDone = !cur.completed;
+    unwrapSupabase("phase_checklists.update", await this.client.from("phase_checklists").update({
+      completed: nextDone, completed_by: nextDone ? session?.user.display_name ?? null : null,
+      completed_at: nextDone ? new Date().toISOString().slice(0, 10) : null,
+    }).eq("id", itemId));
+  }
+
+  /**
+   * Update blocked state on a project phase.
+   * @param phaseId Phase ID.
+   * @param blocked Blocked flag.
+   * @param reason Blocked reason.
+   */
+  async togglePhaseBlocked(phaseId: string, blocked: boolean, reason: string): Promise<void> {
+    unwrapSupabase("phases.update", await this.client.from("phases").update({ blocked, blocked_reason: reason }).eq("id", phaseId));
+  }
+
+  /**
+   * Insert a schedule event in Supabase.
+   * @param input Event payload.
+   * @returns Created ScheduleEvent.
+   */
+  async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> {
+    const res = await this.client.from("schedule_events").insert({ ...input, status: "upcoming", feedback: "" }).select("*").single();
+    return unwrapSupabase("schedule_events.insert", res) as ScheduleEvent;
+  }
+
+  /**
+   * Toggle a schedule event's checklist item inside JSONB array.
+   * @param eventId Event ID.
+   * @param itemId Checklist item ID.
+   */
+  async toggleEventChecklistItem(eventId: string, itemId: string): Promise<void> {
+    const evt = unwrapSupabase("schedule_events.get", await this.client.from("schedule_events").select("*").eq("id", eventId).single()) as ScheduleEvent;
+    const checklist = evt.checklist.map((c) => (c.id === itemId ? { ...c, done: !c.done } : c));
+    unwrapSupabase("schedule_events.update", await this.client.from("schedule_events").update({ checklist }).eq("id", eventId));
+  }
+
+  /**
+   * Update advisor feedback text on a schedule event.
+   * @param eventId Event ID.
+   * @param feedback Feedback text.
+   */
+  async updateEventFeedback(eventId: string, feedback: string): Promise<void> {
+    unwrapSupabase("schedule_events.feedback", await this.client.from("schedule_events").update({ feedback }).eq("id", eventId));
+  }
+
+  /**
+   * Create a meeting note in `meeting_notes`.
+   * @param input Meeting note fields.
+   * @returns Created MeetingNote.
+   */
+  async createMeetingNote(input: CreateMeetingInput): Promise<MeetingNote> {
+    const session = await this.getSession();
+    const res = await this.client.from("meeting_notes").insert({
+      ...input, action_items: (input.action_items ?? []).map((a) => ({ ...a, converted_task_id: null })),
+      created_by: session?.user.email ?? "",
+    }).select("*").single();
+    return unwrapSupabase("meeting_notes.insert", res) as MeetingNote;
+  }
+
+  /**
+   * Convert a meeting action item into a task and link its ID.
+   * @param meetingId Meeting note ID.
+   * @param actionItemId Action item ID.
+   * @returns Created Task.
+   */
+  async convertActionItemToTask(meetingId: string, actionItemId: string): Promise<Task> {
+    const note = unwrapSupabase("meeting_notes.get", await this.client.from("meeting_notes").select("*").eq("id", meetingId).single()) as MeetingNote;
+    const item = note.action_items.find((a) => a.id === actionItemId);
+    if (!item) throw new Error("找不到會議待辦項目。");
+    const task = await this.createTask({ title: item.title, assignees: item.assignee_email ? [item.assignee_email] : [], due_date: item.due_date });
+    const nextItems = note.action_items.map((a) => (a.id === actionItemId ? { ...a, converted_task_id: task.id } : a));
+    unwrapSupabase("meeting_notes.link", await this.client.from("meeting_notes").update({ action_items: nextItems }).eq("id", meetingId));
+    return task;
+  }
+
+  /**
+   * Create a discussion thread.
+   * @param title Topic title.
+   * @param items Decision points.
+   * @returns Created Discussion.
+   */
+  async createDiscussion(title: string, items: readonly string[]): Promise<Discussion> {
+    const session = await this.getSession();
+    const res = await this.client.from("discussions").insert({
+      title, author_email: session?.user.email ?? "", status: "open", items, replies: [], converted_task_ids: [],
+    }).select("*").single();
+    return unwrapSupabase("discussions.insert", res) as Discussion;
+  }
+
+  /**
+   * Append a reply to a discussion thread.
+   * @param discussionId Discussion ID.
+   * @param body Reply text.
+   */
+  async addDiscussionReply(discussionId: string, body: string): Promise<void> {
+    const session = await this.getSession();
+    const disc = unwrapSupabase("discussions.get", await this.client.from("discussions").select("*").eq("id", discussionId).single()) as Discussion;
+    const replies = [...disc.replies, {
+      id: crypto.randomUUID(), author_email: session?.user.email ?? "",
+      author_name: session?.user.display_name ?? "", body, created_at: new Date().toISOString(),
+    }];
+    unwrapSupabase("discussions.reply", await this.client.from("discussions").update({ replies }).eq("id", discussionId));
+  }
+
+  /**
+   * Toggle open/resolved status on a discussion.
+   * @param discussionId Discussion ID.
+   */
+  async toggleDiscussionStatus(discussionId: string): Promise<void> {
+    const disc = unwrapSupabase("discussions.get", await this.client.from("discussions").select("*").eq("id", discussionId).single()) as Discussion;
+    unwrapSupabase("discussions.status", await this.client.from("discussions").update({ status: disc.status === "open" ? "resolved" : "open" }).eq("id", discussionId));
+  }
+
+  /**
+   * Convert a discussion item into a tracked task.
+   * @param discussionId Discussion ID.
+   * @param itemText Decision text.
+   * @returns Created Task.
+   */
+  async convertDiscussionToTask(discussionId: string, itemText: string): Promise<Task> {
+    const task = await this.createTask({ title: itemText, tags: ["討論轉任務"] });
+    const disc = unwrapSupabase("discussions.get", await this.client.from("discussions").select("*").eq("id", discussionId).single()) as Discussion;
+    unwrapSupabase("discussions.link", await this.client.from("discussions").update({ converted_task_ids: [...disc.converted_task_ids, task.id] }).eq("id", discussionId));
+    return task;
+  }
+
+  /**
+   * Publish an announcement in Supabase.
+   * @param input Announcement fields.
+   * @returns Created Announcement.
+   */
+  async createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement> {
+    const session = await this.getSession();
+    const res = await this.client.from("announcements").insert({
+      ...input, author_email: session?.user.email ?? "", author_name: session?.user.display_name ?? "",
+    }).select("*").single();
+    return unwrapSupabase("announcements.insert", res) as Announcement;
+  }
+
+  /**
+   * Toggle pin state on an announcement.
+   * @param announcementId Announcement ID.
+   */
+  async togglePinAnnouncement(announcementId: string): Promise<void> {
+    const cur = unwrapSupabase("announcements.get", await this.client.from("announcements").select("is_pinned").eq("id", announcementId).single()) as { is_pinned: boolean };
+    unwrapSupabase("announcements.pin", await this.client.from("announcements").update({ is_pinned: !cur.is_pinned }).eq("id", announcementId));
+  }
+
+  /**
+   * Delete an announcement.
+   * @param announcementId Announcement ID.
+   */
+  async deleteAnnouncement(announcementId: string): Promise<void> {
+    unwrapSupabase("announcements.delete", await this.client.from("announcements").delete().eq("id", announcementId));
+  }
+
+  /**
+   * Create a resource entry in `resources`.
+   * @param input Resource metadata.
+   * @returns Created ResourceItem.
+   */
+  async createResource(input: CreateResourceInput): Promise<ResourceItem> {
+    const session = await this.getSession();
+    const res = await this.client.from("resources").insert({
+      title: input.title, category: input.category ?? detectResourceCategory(input.url),
+      url: input.url, description: input.description ?? "", source: input.source ?? "manual",
+      added_by: session?.user.email ?? "",
+    }).select("*").single();
+    return unwrapSupabase("resources.insert", res) as ResourceItem;
+  }
+
+  /**
+   * Delete a resource link.
+   * @param resourceId Resource ID.
+   */
+  async deleteResource(resourceId: string): Promise<void> {
+    unwrapSupabase("resources.delete", await this.client.from("resources").delete().eq("id", resourceId));
+  }
+
+  /**
+   * Add a whitelisted email & profile in Supabase.
+   * @param entry Whitelist entry fields.
+   */
+  async addWhitelistEntry(entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }): Promise<void> {
+    await supabaseAddWhitelist(this.client, entry);
+  }
+
+  /**
+   * Update whitelist entry fields in Supabase.
+   * @param email Member email.
+   * @param patch Partial whitelist fields.
+   */
+  async updateWhitelistEntry(email: string, patch: Partial<AllowedEmail>): Promise<void> {
+    unwrapSupabase("allowed_emails.update", await this.client.from("allowed_emails").update(patch).eq("email", email));
+    if (patch.is_active !== undefined) await this.client.from("member_profiles").update({ is_active: patch.is_active }).eq("email", email);
+  }
+
+  /**
+   * Update a role template in `role_templates`.
+   * @param role Target role.
+   * @param permissions Full permission map.
+   * @returns Updated RoleTemplate.
+   */
+  async updateRoleTemplate(role: RoleType, permissions: PermissionMap): Promise<RoleTemplate> {
+    const res = await this.client.from("role_templates").update({ permissions }).eq("role", role).select("*").single();
+    return unwrapSupabase("role_templates.update", res) as RoleTemplate;
+  }
+
+  /**
+   * Update a member's dynamic 14-permission JSONB column.
+   * @param email Member email.
+   * @param patch Partial permission toggles.
+   */
+  async updateMemberPermissions(email: string, patch: Partial<PermissionMap>): Promise<void> {
+    await supabaseUpdateMemberPerms(this.client, email, patch);
+  }
+
+  /**
+   * Update `email_automation_settings` singleton row.
+   * @param patch Partial settings.
+   */
+  async updateEmailAutomation(patch: Partial<EmailAutomationSettings>): Promise<void> {
+    unwrapSupabase("email_automation_settings.update", await this.client.from("email_automation_settings").update(patch).eq("id", "singleton"));
+  }
+
+  /**
+   * Update `report_automation_settings` singleton row.
+   * @param patch Partial report settings.
+   */
+  async updateReportAutomation(patch: Partial<ReportAutomationSettings>): Promise<void> {
+    unwrapSupabase("report_automation_settings.update", await this.client.from("report_automation_settings").update(patch).eq("id", "singleton"));
+  }
+
+  /**
+   * Update `project_settings` singleton row.
+   * @param patch Partial project settings.
+   */
+  async updateProjectSettings(patch: Partial<ProjectSettings>): Promise<void> {
+    unwrapSupabase("project_settings.update", await this.client.from("project_settings").update(patch).eq("id", "singleton"));
+  }
+
+  /**
+   * Update greeting templates and daily quotes in `project_settings`.
+   * @param greetings Greeting templates.
+   * @param quotes Daily quotes config.
+   */
+  async updateGreetingsAndQuotes(greetings: GreetingTemplates, quotes: DailyQuotesConfig): Promise<void> {
+    unwrapSupabase("project_settings.greetings", await this.client.from("project_settings").update({ greeting_templates: greetings, daily_quotes: quotes }).eq("id", "singleton"));
+  }
+
+  /**
+   * Trigger Supabase Edge Function `check-due-reminders` on demand.
+   * @param todayDate Optional reference date.
+   * @returns Count of queued reminders.
+   */
+  async runDueReminderScan(todayDate?: string): Promise<number> {
+    const { data, error } = await this.client.functions.invoke("check-due-reminders", { body: { todayDate } });
+    if (error) throw new Error(`Edge Function 掃描失敗：${error.message}`);
+    return Number((data as { count?: number } | null)?.count ?? 0);
+  }
+
+  /**
+   * Generate and archive a Daily or Weekly progress report into `weekly_reports`.
+   * @param reportType Report type.
+   * @param todayDate Optional reference date.
+   * @returns Created WeeklyReportArchive.
+   */
+  async generateAndArchiveReport(reportType: "daily" | "weekly", todayDate = new Date().toISOString().slice(0, 10)): Promise<WeeklyReportArchive> {
+    const markdown = buildProgressReportMarkdown(await this.getDataset(), reportType, todayDate);
+    const res = await this.client.from("weekly_reports").insert({
+      report_type: reportType, period_label: `${todayDate} ${reportType === "daily" ? "日報" : "週報"}`, markdown,
+    }).select("*").single();
+    return unwrapSupabase("weekly_reports.insert", res) as WeeklyReportArchive;
+  }
+
+  /**
+   * Persist user theme preferences to `user_preferences`.
+   * @param patch Partial preference fields.
+   * @returns Updated UserPreferences.
+   */
+  async updateUserPreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
+    const session = await this.getSession();
+    if (!session?.user.email) return { ...DEFAULT_USER_PREFS, ...patch };
+    return supabaseUpsertPrefs(this.client, session.user.email, DEFAULT_USER_PREFS, patch);
+  }
+
+  /**
+   * Export full Live dataset snapshot as JSON backup.
+   * @returns Formatted JSON string.
+   */
+  async exportDatasetJson(): Promise<string> {
+    return JSON.stringify(await this.getDataset(), null, 2);
+  }
+
+  /**
+   * Validate JSON backup payload in Live Mode.
+   * @param jsonText Uploaded JSON string.
+   * @returns Current dataset after validation.
+   */
+  async importDatasetJson(jsonText: string): Promise<HubDataset> {
+    validateImportPayload(jsonText);
+    logger.warn("Live Mode import validated; please apply bulk imports via Supabase SQL to preserve audit integrity");
+    return this.getDataset();
+  }
+
+  /**
+   * Live Mode never wipes production database tables.
+   * @returns Never returns normally.
+   */
+  async resetDemoDataset(): Promise<HubDataset> {
+    throw new Error("Live Mode 保護機制：線上資料庫禁止一鍵重置。");
+  }
+}

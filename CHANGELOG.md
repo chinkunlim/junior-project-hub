@@ -5,6 +5,9 @@ All notable changes to **junior-project-hub** are documented here
 
 ## [Unreleased]
 
+### Added
+- feat(hub): implement Junior Project Hub web app, Supabase SQL/Edge Functions, GAS bridge, and meeting publisher (by `@Antigravity`)
+
 ### Documentation
 - docs(docs): update docs documentation (by `@Antigravity`)
 

@@ -1,0 +1,322 @@
+/**
+ * @file Pure dataset mutation helpers for DemoRepository phases, schedule, meetings, discussions, announcements, and resources.
+ */
+import { detectResourceCategory } from "../domain/driveUrl.ts";
+import { canModifyAnnouncement } from "../domain/permissions.ts";
+import type {
+  Announcement,
+  Discussion,
+  HubDataset,
+  MeetingNote,
+  MemberProfile,
+  ResourceItem,
+  ScheduleEvent,
+} from "../domain/types.ts";
+import { appendAudit, enqueueOutbox, nextId } from "./demoMutations.ts";
+import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput } from "./repository.ts";
+
+/**
+ * Toggle a phase checklist item and stamp `completed_by` and `completed_at`.
+ * @param dataset Current dataset.
+ * @param actor Active member.
+ * @param phaseId Phase ID.
+ * @param itemId Checklist item ID.
+ * @returns Updated HubDataset.
+ */
+export function applyTogglePhaseItem(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  phaseId: string,
+  itemId: string,
+): HubDataset {
+  let itemTitle = itemId;
+  let beforeDone = false;
+  let afterDone = false;
+  const phases = dataset.phases.map((p) => (p.id !== phaseId ? p : {
+    ...p,
+    checklist: p.checklist.map((c) => {
+      if (c.id !== itemId) return c;
+      itemTitle = c.title;
+      beforeDone = c.completed;
+      afterDone = !c.completed;
+      return { ...c, completed: afterDone, completed_by: afterDone ? actor.display_name : null, completed_at: afterDone ? new Date().toISOString().slice(0, 10) : null };
+    }),
+  }));
+  return appendAudit({ ...dataset, phases }, actor, {
+    module: "phases", action: "check_item", target_id: itemId, target_title: itemTitle,
+    before_data: { completed: beforeDone }, after_data: { completed: afterDone, completed_by: afterDone ? actor.display_name : null },
+    summary: `${actor.display_name} ${afterDone ? "完成" : "取消完成"}階段細項「${itemTitle}」`,
+  });
+}
+
+/**
+ * Create a milestone or advisor meeting event with audit entry.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param input Event creation input.
+ * @returns Tuple of updated dataset and created ScheduleEvent.
+ */
+export function applyCreateEvent(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  input: CreateEventInput,
+): { readonly next: HubDataset; readonly event: ScheduleEvent } {
+  const evt: ScheduleEvent = {
+    id: nextId("evt"), event_type: input.event_type, title: input.title.trim(),
+    start_at: input.start_at, end_at: input.end_at || input.start_at,
+    location_or_meet: input.location_or_meet, agenda: input.agenda ?? "",
+    feedback: "", checklist: input.checklist ?? [], status: "upcoming",
+  };
+  const next = appendAudit({ ...dataset, schedule_events: [...dataset.schedule_events, evt] }, actor, {
+    module: "schedule", action: "create", target_id: evt.id, target_title: evt.title,
+    before_data: null, after_data: { event_type: evt.event_type, start_at: evt.start_at },
+    summary: `新增行程「${evt.title}」`,
+  });
+  return { next, event: evt };
+}
+
+/**
+ * Create a meeting note and sync advisor feedback if linked to a schedule event.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param input Meeting note fields.
+ * @returns Tuple of updated dataset and created MeetingNote.
+ */
+export function applyCreateMeeting(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  input: CreateMeetingInput,
+): { readonly next: HubDataset; readonly note: MeetingNote } {
+  const note: MeetingNote = {
+    id: nextId("meet"), meeting_type: input.meeting_type, title: input.title.trim(),
+    meeting_date: input.meeting_date, attendees: input.attendees, summary: input.summary,
+    advisor_feedback: input.advisor_feedback ?? "", related_event_id: input.related_event_id ?? null,
+    action_items: (input.action_items ?? []).map((a) => ({ ...a, converted_task_id: null })),
+    created_by: actor.email, created_at: new Date().toISOString(),
+  };
+  const schedule_events = note.related_event_id && note.advisor_feedback
+    ? dataset.schedule_events.map((e) => (e.id === note.related_event_id ? { ...e, feedback: note.advisor_feedback } : e))
+    : dataset.schedule_events;
+  const next = appendAudit({ ...dataset, meeting_notes: [note, ...dataset.meeting_notes], schedule_events }, actor, {
+    module: "meetings", action: "create", target_id: note.id, target_title: note.title,
+    before_data: null, after_data: { meeting_type: note.meeting_type, meeting_date: note.meeting_date },
+    summary: `新增會議紀錄「${note.title}」`,
+  });
+  return { next, note };
+}
+
+/**
+ * Create a discussion thread or append a reply with audit logging.
+ * @param dataset Current dataset.
+ * @param actor Active member.
+ * @param title Topic title.
+ * @param items Decision points.
+ * @returns Tuple of updated dataset and created Discussion.
+ */
+export function applyCreateDiscussion(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  title: string,
+  items: readonly string[],
+): { readonly next: HubDataset; readonly disc: Discussion } {
+  const disc: Discussion = {
+    id: nextId("disc"), title: title.trim(), author_email: actor.email, status: "open",
+    items: [...items], replies: [], converted_task_ids: [], created_at: new Date().toISOString(),
+  };
+  const next = appendAudit({ ...dataset, discussions: [disc, ...dataset.discussions] }, actor, {
+    module: "discussions", action: "create", target_id: disc.id, target_title: disc.title,
+    before_data: null, after_data: { items: disc.items }, summary: `發起討論「${disc.title}」`,
+  });
+  return { next, disc };
+}
+
+/**
+ * Create an announcement and enqueue pinned email notifications if enabled.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param input Announcement payload.
+ * @returns Tuple of updated dataset and created Announcement.
+ */
+export function applyCreateAnnouncement(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  input: CreateAnnouncementInput,
+): { readonly next: HubDataset; readonly ann: Announcement } {
+  const ann: Announcement = {
+    id: nextId("ann"), title: input.title.trim(), body: input.body.trim(),
+    category: input.category || "團隊公告", is_pinned: Boolean(input.is_pinned),
+    author_email: actor.email, author_name: actor.display_name, created_at: new Date().toISOString(),
+  };
+  let next: HubDataset = { ...dataset, announcements: [ann, ...dataset.announcements] };
+  const cfg = dataset.email_automation_settings;
+  if (ann.is_pinned && cfg.enabled && cfg.notify_on_pinned_announcement) {
+    const recipients = dataset.allowed_emails.filter((a) => a.is_active).map((a) => a.email);
+    next = enqueueOutbox(next, { trigger_type: "pinned_announcement", recipients, subject: `${cfg.subject_prefix} [置頂公告] ${ann.title}`, body: ann.body, status: "queued_demo" });
+  }
+  next = appendAudit(next, actor, {
+    module: "announcements", action: "create", target_id: ann.id, target_title: ann.title,
+    before_data: null, after_data: { is_pinned: ann.is_pinned, category: ann.category }, summary: `發佈公告「${ann.title}」`,
+  });
+  return { next, ann };
+}
+
+/**
+ * Toggle pin state or delete an announcement with permission enforcement.
+ * @param dataset Current dataset.
+ * @param actor Active member.
+ * @param announcementId Target announcement ID.
+ * @param mode Action type (`pin` or `delete`).
+ * @returns Updated HubDataset.
+ */
+export function applyModifyAnnouncement(
+  dataset: HubDataset,
+  actor: MemberProfile | null,
+  announcementId: string,
+  mode: "pin" | "delete",
+): HubDataset {
+  const target = dataset.announcements.find((a) => a.id === announcementId);
+  if (!target) return dataset;
+  if (!canModifyAnnouncement(actor, target)) throw new Error("權限不足：無法修改或刪除公告。");
+  if (mode === "delete") {
+    return appendAudit({ ...dataset, announcements: dataset.announcements.filter((a) => a.id !== announcementId) }, actor!, {
+      module: "announcements", action: "delete", target_id: target.id, target_title: target.title,
+      before_data: { title: target.title }, after_data: null, summary: `刪除公告「${target.title}」`,
+    });
+  }
+  const nextPinned = !target.is_pinned;
+  const announcements = dataset.announcements.map((a) => (a.id === announcementId ? { ...a, is_pinned: nextPinned } : a));
+  return appendAudit({ ...dataset, announcements }, actor!, {
+    module: "announcements", action: "update", target_id: target.id, target_title: target.title,
+    before_data: { is_pinned: target.is_pinned }, after_data: { is_pinned: nextPinned }, summary: `${nextPinned ? "置頂" : "取消置頂"}公告「${target.title}」`,
+  });
+}
+
+/**
+ * Create a Drive/GitHub resource entry with audit logging.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param input Resource metadata.
+ * @returns Tuple of updated dataset and created ResourceItem.
+ */
+export function applyCreateResource(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  input: CreateResourceInput,
+): { readonly next: HubDataset; readonly item: ResourceItem } {
+  const item: ResourceItem = {
+    id: nextId("res"), title: input.title.trim(), category: input.category ?? detectResourceCategory(input.url),
+    url: input.url.trim(), description: input.description ?? "", source: input.source ?? "manual",
+    added_by: actor.email, updated_at: new Date().toISOString(),
+  };
+  const next = appendAudit({ ...dataset, resources: [item, ...dataset.resources] }, actor, {
+    module: "resources", action: "create", target_id: item.id, target_title: item.title,
+    before_data: null, after_data: { url: item.url, category: item.category }, summary: `新增資源「${item.title}」`,
+  });
+  return { next, item };
+}
+
+/**
+ * Mark or clear blocked state on a project phase.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param phaseId Phase ID.
+ * @param blocked Blocked flag.
+ * @param reason Blocked reason.
+ * @returns Updated HubDataset.
+ */
+export function applyTogglePhaseBlocked(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  phaseId: string,
+  blocked: boolean,
+  reason: string,
+): HubDataset {
+  const target = dataset.phases.find((p) => p.id === phaseId);
+  if (!target) return dataset;
+  const phases = dataset.phases.map((p) => (p.id === phaseId ? { ...p, blocked, blocked_reason: reason } : p));
+  return appendAudit({ ...dataset, phases }, actor, {
+    module: "phases", action: "update", target_id: phaseId, target_title: target.title,
+    before_data: { blocked: target.blocked }, after_data: { blocked, reason }, summary: `更新階段「${target.title}」卡關狀態`,
+  });
+}
+
+/**
+ * Append a reply or toggle resolved status on a discussion thread.
+ * @param dataset Current dataset.
+ * @param actor Active member.
+ * @param discussionId Discussion ID.
+ * @param replyBody Optional reply text (when omitted, toggles status).
+ * @returns Updated HubDataset.
+ */
+export function applyUpdateDiscussion(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  discussionId: string,
+  replyBody: string | null,
+): HubDataset {
+  const target = dataset.discussions.find((d) => d.id === discussionId);
+  if (!target) return dataset;
+  if (replyBody !== null) {
+    const reply = { id: nextId("rep"), author_email: actor.email, author_name: actor.display_name, body: replyBody.trim(), created_at: new Date().toISOString() };
+    const discussions = dataset.discussions.map((d) => (d.id === discussionId ? { ...d, replies: [...d.replies, reply] } : d));
+    return appendAudit({ ...dataset, discussions }, actor, {
+      module: "discussions", action: "update", target_id: target.id, target_title: target.title,
+      before_data: null, after_data: { reply: reply.body }, summary: `回覆討論「${target.title}」`,
+    });
+  }
+  const nextStatus = target.status === "open" ? "resolved" : "open";
+  const discussions = dataset.discussions.map((d) => (d.id === discussionId ? { ...d, status: nextStatus as Discussion["status"] } : d));
+  return appendAudit({ ...dataset, discussions }, actor, {
+    module: "discussions", action: "status_change", target_id: target.id, target_title: target.title,
+    before_data: { status: target.status }, after_data: { status: nextStatus }, summary: `將討論「${target.title}」標記為 ${nextStatus}`,
+  });
+}
+
+/**
+ * Delete a resource entry with audit logging.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param resourceId Resource ID.
+ * @returns Updated HubDataset.
+ */
+export function applyDeleteResource(dataset: HubDataset, actor: MemberProfile, resourceId: string): HubDataset {
+  const target = dataset.resources.find((r) => r.id === resourceId);
+  if (!target) return dataset;
+  return appendAudit({ ...dataset, resources: dataset.resources.filter((r) => r.id !== resourceId) }, actor, {
+    module: "resources", action: "delete", target_id: target.id, target_title: target.title,
+    before_data: { url: target.url }, after_data: null, summary: `移除資源「${target.title}」`,
+  });
+}
+
+/**
+ * Toggle a schedule event checklist item or update advisor feedback.
+ * @param dataset Current dataset.
+ * @param actor Active member.
+ * @param eventId Target event ID.
+ * @param change Object with either `itemId` or `feedback`.
+ * @returns Updated HubDataset.
+ */
+export function applyUpdateScheduleEvent(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  eventId: string,
+  change: { readonly itemId?: string; readonly feedback?: string },
+): HubDataset {
+  const target = dataset.schedule_events.find((e) => e.id === eventId);
+  if (!target) return dataset;
+  if (change.itemId) {
+    const schedule_events = dataset.schedule_events.map((e) => (e.id !== eventId ? e : {
+      ...e, checklist: e.checklist.map((c) => (c.id === change.itemId ? { ...c, done: !c.done } : c)),
+    }));
+    return appendAudit({ ...dataset, schedule_events }, actor, {
+      module: "schedule", action: "check_item", target_id: eventId, target_title: target.title,
+      before_data: null, after_data: { itemId: change.itemId }, summary: `更新「${target.title}」會前準備清單`,
+    });
+  }
+  const feedback = change.feedback ?? "";
+  const schedule_events = dataset.schedule_events.map((e) => (e.id === eventId ? { ...e, feedback } : e));
+  return appendAudit({ ...dataset, schedule_events }, actor, {
+    module: "schedule", action: "update", target_id: eventId, target_title: target.title,
+    before_data: { feedback: target.feedback }, after_data: { feedback }, summary: `更新「${target.title}」指導老師回饋`,
+  });
+}

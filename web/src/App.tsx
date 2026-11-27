@@ -1,0 +1,222 @@
+/**
+ * @file Root React application shell connecting NotebookLM Studio Dock, Topbar, LoginGate, and all 8 views.
+ */
+import { useState } from "react";
+import { buildProgressReportMarkdown } from "./domain/reports.ts";
+import { hasPermission } from "./domain/permissions.ts";
+import { DockNav } from "./ui/components/DockNav.tsx";
+import { LoginGate } from "./ui/components/LoginGate.tsx";
+import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
+import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
+import { useHubApp } from "./ui/hooks/useHubApp.ts";
+import { AdminView } from "./ui/views/admin/AdminView.tsx";
+import { AuditView } from "./ui/views/audit/AuditView.tsx";
+import { CustomizeView } from "./ui/views/customize/CustomizeView.tsx";
+import { MeetingsView } from "./ui/views/meetings/MeetingsView.tsx";
+import { OverviewView } from "./ui/views/overview/OverviewView.tsx";
+import { ResourcesView } from "./ui/views/resources/ResourcesView.tsx";
+import { ScheduleView } from "./ui/views/schedule/ScheduleView.tsx";
+import { TasksView } from "./ui/views/tasks/TasksView.tsx";
+
+/**
+ * Download generated Markdown weekly progress report in browser.
+ * @param markdown Markdown report body.
+ */
+function downloadMarkdownReport(markdown: string): void {
+  const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `weekly-report-${new Date().toISOString().slice(0, 10)}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Render the active workspace view selected in the NotebookLM Dock.
+ * @param ctx App hook state and UI modal/filter callbacks.
+ * @returns Active view JSX.
+ */
+function ActiveWorkspaceView(ctx: {
+  readonly app: ReturnType<typeof useHubApp>;
+  readonly overdueFilter: boolean;
+  readonly taskModalOpen: boolean;
+  readonly setTaskModalOpen: (open: boolean) => void;
+  readonly onFilterOverdueTasks: () => void;
+  readonly onExportWeekly: () => void;
+}) {
+  const { app } = ctx;
+  const ds = app.dataset!;
+  const user = app.session!.user;
+
+  if (app.activeView === "overview") {
+    return (
+      <OverviewView
+        dataset={ds}
+        onNavigate={app.setActiveView}
+        onFilterOverdueTasks={ctx.onFilterOverdueTasks}
+        onExportWeekly={ctx.onExportWeekly}
+      />
+    );
+  }
+  if (app.activeView === "tasks") {
+    return (
+      <TasksView
+        dataset={ds}
+        user={user}
+        initialOverdueOnly={ctx.overdueFilter}
+        createModalOpen={ctx.taskModalOpen}
+        onSetCreateModalOpen={ctx.setTaskModalOpen}
+        onCreateTask={(inp) => app.runAction(() => app.repo.createTask(inp), "已建立任務並記錄至 Audit Log")}
+        onUpdateTask={(id, patch) => void app.runAction(() => app.repo.updateTask(id, patch), "已更新任務狀態")}
+        onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已刪除任務")}
+        onAddComment={(id, body, att) => void app.runAction(() => app.repo.addTaskComment(id, body, att), "已送出任務留言")}
+      />
+    );
+  }
+  if (app.activeView === "schedule") {
+    return (
+      <ScheduleView
+        dataset={ds}
+        user={user}
+        onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
+        onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
+        onCreateEvent={(inp) => app.runAction(() => app.repo.createScheduleEvent(inp), "已新增行程並寫入 Audit Log")}
+        onToggleEventChecklist={(eId, iId) => void app.runAction(() => app.repo.toggleEventChecklistItem(eId, iId))}
+        onSaveFeedback={(eId, fb) => void app.runAction(() => app.repo.updateEventFeedback(eId, fb), "已儲存指導老師回饋")}
+      />
+    );
+  }
+  if (app.activeView === "meetings") {
+    return (
+      <MeetingsView
+        dataset={ds}
+        user={user}
+        onCreateMeeting={(inp) => app.runAction(() => app.repo.createMeetingNote(inp), "已歸檔會議紀錄")}
+        onConvertAction={(mId, aId) => app.runAction(() => app.repo.convertActionItemToTask(mId, aId), "已將 Action Item 轉為任務")}
+        onCreateDiscussion={(t, items) => app.runAction(() => app.repo.createDiscussion(t, items), "已發起討論議題")}
+        onAddReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出討論回覆")}
+        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已更新討論狀態")}
+        onConvertDiscussionToTask={(dId, txt) => app.runAction(() => app.repo.convertDiscussionToTask(dId, txt), "已將討論項目轉為任務")}
+        onCreateAnnouncement={(inp) => app.runAction(() => app.repo.createAnnouncement(inp), "已發佈公告")}
+        onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態")}
+        onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已刪除公告")}
+      />
+    );
+  }
+  if (app.activeView === "resources") {
+    return (
+      <ResourcesView
+        dataset={ds}
+        user={user}
+        onCreateResource={(inp) => app.runAction(() => app.repo.createResource(inp), "已加入資源庫")}
+        onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已移除資源連結")}
+        onToast={app.notify}
+      />
+    );
+  }
+  if (app.activeView === "audit" && hasPermission(user, "audit.view_all")) {
+    return <AuditView dataset={ds} user={user} />;
+  }
+  if (app.activeView === "admin" && (hasPermission(user, "settings.manage") || hasPermission(user, "team.manage_permissions"))) {
+    return (
+      <AdminView
+        dataset={ds}
+        mode={app.repo.mode}
+        onAddWhitelist={(entry) => app.runAction(() => app.repo.addWhitelistEntry(entry), "已新增白名單帳號")}
+        onUpdateWhitelist={(email, patch) => app.runAction(() => app.repo.updateWhitelistEntry(email, patch), "已更新白名單狀態")}
+        onUpdateRoleTemplate={(role, perms) => app.runAction(() => app.repo.updateRoleTemplate(role, perms), "已更新角色權限模板")}
+        onUpdateMemberPerm={(email, patch) => app.runAction(() => app.repo.updateMemberPermissions(email, patch), "已即時套用動態權限矩陣")}
+        onSaveEmail={(patch) => app.runAction(() => app.repo.updateEmailAutomation(patch), "已更新自動 Email 規則")}
+        onSaveReport={(patch) => app.runAction(() => app.repo.updateReportAutomation(patch), "已更新日報/週報設定")}
+        onSaveProject={(patch) => app.runAction(() => app.repo.updateProjectSettings(patch), "已更新專案與整合連結設定")}
+        onSaveGreetings={(g, q) => app.runAction(() => app.repo.updateGreetingsAndQuotes(g, q), "已更新問候語與每日幹話")}
+        onRunDueScan={() => app.runAction(() => app.repo.runDueReminderScan(), "已完成到期提醒掃描並寫入 Outbox")}
+        onGenerateReport={(type) => app.runAction(() => app.repo.generateAndArchiveReport(type), "已產生並歸檔進度報告")}
+        onExportJson={() => app.repo.exportDatasetJson()}
+        onImportJson={(txt) => app.runAction(() => app.repo.importDatasetJson(txt), "已匯入並遷移 JSON 專案資料")}
+        onResetDemo={() => app.runAction(() => app.repo.resetDemoDataset(), "已重置為 seed 初始資料")}
+      />
+    );
+  }
+  return <CustomizeView prefs={app.activePrefs} onUpdatePrefs={(patch) => app.runAction(() => app.repo.updateUserPreferences(patch), "已儲存個人視覺偏好")} />;
+}
+
+/**
+ * Export and archive a Markdown weekly progress report for the current dataset.
+ * @param app App hook instance containing dataset and repository.
+ */
+function exportWeeklyReport(app: ReturnType<typeof useHubApp>): void {
+  const ds = app.dataset!;
+  downloadMarkdownReport(buildProgressReportMarkdown(ds, "weekly", new Date().toISOString().slice(0, 10)));
+  void app.runAction(() => app.repo.generateAndArchiveReport("weekly"), "已匯出並歸檔本週 Markdown 進度報告");
+}
+
+/**
+ * Render authenticated NotebookLM Studio shell with Dock, Topbar, and active view.
+ * @param props App hook instance.
+ * @returns Authenticated workspace JSX.
+ */
+function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> }) {
+  const { app } = props;
+  const [overdueFilter, setOverdueFilter] = useState(false);
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const ds = app.dataset!;
+  const session = app.session!;
+  return (
+    <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
+      <div className="shell">
+        <DockNav
+          activeView={app.activeView} user={session.user} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded}
+          onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }}
+          onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))}
+        />
+        <main className="main">
+          <TopbarGreeting
+            settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
+            members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
+            onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }}
+            onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()}
+          />
+          <div className="views">
+            <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
+            <ActiveWorkspaceView
+              app={app} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen}
+              onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)}
+            />
+          </div>
+        </main>
+      </div>
+      <ToastBar message={app.toastMsg} />
+    </div>
+  );
+}
+
+/**
+ * Root Application component managing loading and whitelist authentication gate.
+ * @returns Root JSX.
+ */
+export function App() {
+  const app = useHubApp();
+  if (app.loading || !app.dataset) {
+    return (
+      <div className="app">
+        <div className="views" style={{ paddingTop: 40 }}><LoadingCard /></div>
+      </div>
+    );
+  }
+  if (!app.session) {
+    return (
+      <div className="app">
+        <LoginGate
+          settings={app.dataset.project_settings}
+          mode={app.repo.mode}
+          whitelist={app.dataset.allowed_emails}
+          onLogin={app.login}
+        />
+        <ToastBar message={app.toastMsg} />
+      </div>
+    );
+  }
+  return <AuthenticatedShell app={app} />;
+}

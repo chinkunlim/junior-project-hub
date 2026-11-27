@@ -64,6 +64,7 @@ junior-project-hub/
 │   │   │   └── SKILL.md
 │   │   └── catalog.json                    # [Skills 目錄] 各 skill 的分層 (core/stack/optional)、觸發時機與指令
 │   ├── tasks/                              # [任務卡] 建立、接手、交接、完成 (agentctl task)
+│   │   └── TASK-001-implement-junior-project-hub-per.json
 │   ├── framework.lock                      # [框架鎖定檔] 框架版本與檔案雜湊，供 update_framework 判斷是否被修改
 │   └── project.toml                        # [專案設定・各專案自訂] 語言、分層、品質門檻、指令、業務規則
 ├── .cursor/                                # [Agent 轉接] Cursor 規則 (自動產生)
@@ -71,7 +72,9 @@ junior-project-hub/
 │       └── 00-project-constitution.mdc
 ├── .github/                                # 【自動化護欄層】CI、PR 範本與 Copilot 入口
 │   ├── workflows/                          # CI/CD 自動化檢查工作流程
-│   │   └── ci.yml                          # 金鑰掃描、目錄樹檢查、程式審查與離線測試
+│   │   ├── ci.yml                          # 金鑰掃描、目錄樹檢查、程式審查與離線測試
+│   │   ├── daily-reminders.yml
+│   │   └── deploy.yml
 │   └── copilot-instructions.md             # [Agent 轉接檔] GitHub Copilot 入口 (自動產生)
 ├── .vscode/
 │   ├── extensions.json
@@ -81,6 +84,7 @@ junior-project-hub/
 │       └── 00-project-constitution.md
 ├── docs/                                   # 【工程知識庫】架構、規格、決策、已知問題、維運、規範
 │   ├── adr/                                # [架構決策庫] 一決定一檔案
+│   │   ├── 001-dual-mode-ghpages-supabase.md
 │   │   ├── _TEMPLATE.md                    # ADR 範本 (tracker_cli 會套用)
 │   │   └── DECISIONS.md                    # 架構決策總表
 │   ├── architecture/                       # [系統架構與資料模型]
@@ -92,6 +96,8 @@ junior-project-hub/
 │   ├── known-issues/                       # [已知問題庫] 一問題一檔案
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
+│   ├── meetings/
+│   │   └── MEETINGS.md
 │   ├── specs/                              # [功能規格書] PRD / API Contract
 │   │   ├── 001-junior-project-hub-design.md
 │   │   ├── _TEMPLATE.md                    # 規格範本
@@ -126,9 +132,13 @@ junior-project-hub/
 │   │   ├── PROJECT_RULES.md
 │   │   ├── STANDARDS.md
 │   │   └── TESTING_AND_QUALITY.md          # 測試金字塔與 DoD 驗收清單
+│   ├── SUPABASE_SETUP.md
 │   └── TEMPLATE_FEEDBACK.md
+├── gas/
+│   └── DriveBridge.gs
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
-│   └── agentctl.py                         # [單一入口] 轉呼叫 .agents/bin/agentctl.py
+│   ├── agentctl.py                         # [單一入口] 轉呼叫 .agents/bin/agentctl.py
+│   └── publish_meeting.mjs
 ├── seed/
 │   └── project-seed.json
 ├── src/                                    # 【核心原始碼層】分層與依賴方向定義於 .agents/project.toml
@@ -141,14 +151,101 @@ junior-project-hub/
 │   │   └── cli.js
 │   └── services/                           # [業務層] 業務流程與規則，不直接做 I/O
 │       └── greetingService.js
+├── supabase/
+│   ├── functions/
+│   │   ├── check-due-reminders/
+│   │   │   └── index.ts
+│   │   └── send-notification/
+│   │       └── index.ts
+│   ├── migrations/
+│   │   └── 001_init.sql
+│   ├── rls.sql
+│   ├── schema.sql
+│   ├── seed.sql
+│   └── triggers.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
-│   └── greeting.test.js
+│   ├── greeting.test.js
+│   ├── hubDomain.test.js
+│   └── publishMeeting.test.js
 ├── web/
-│   ├── api_client.js
-│   ├── app.js
+│   ├── src/
+│   │   ├── adapters/
+│   │   │   ├── createRepository.ts
+│   │   │   ├── demoAdminActions.ts
+│   │   │   ├── demoCollabActions.ts
+│   │   │   ├── demoFixtures.ts
+│   │   │   ├── demoMutations.ts
+│   │   │   ├── demoRepository.ts
+│   │   │   ├── demoTaskActions.ts
+│   │   │   ├── driveBridge.ts
+│   │   │   ├── repository.ts
+│   │   │   ├── seedBuilder.ts
+│   │   │   ├── supabaseLoader.ts
+│   │   │   └── supabaseRepository.ts
+│   │   ├── config/
+│   │   │   ├── env.ts
+│   │   │   └── logger.ts
+│   │   ├── domain/
+│   │   │   ├── audit.ts
+│   │   │   ├── calendar.ts
+│   │   │   ├── driveUrl.ts
+│   │   │   ├── greetings.ts
+│   │   │   ├── migration.ts
+│   │   │   ├── permissions.ts
+│   │   │   ├── reports.ts
+│   │   │   └── types.ts
+│   │   ├── ui/
+│   │   │   ├── components/
+│   │   │   │   ├── DockNav.tsx
+│   │   │   │   ├── Icons.tsx
+│   │   │   │   ├── LoginGate.tsx
+│   │   │   │   ├── ResizableSplit.tsx
+│   │   │   │   ├── SegmentedControl.tsx
+│   │   │   │   ├── TopbarGreeting.tsx
+│   │   │   │   └── UiStates.tsx
+│   │   │   ├── hooks/
+│   │   │   │   └── useHubApp.ts
+│   │   │   └── views/
+│   │   │       ├── admin/
+│   │   │       │   ├── AdminEmailReportsTab.tsx
+│   │   │       │   ├── AdminGreetingsTab.tsx
+│   │   │       │   ├── AdminPermissionsTab.tsx
+│   │   │       │   ├── AdminProjectTab.tsx
+│   │   │       │   ├── AdminView.tsx
+│   │   │       │   └── AdminWhitelistTab.tsx
+│   │   │       ├── audit/
+│   │   │       │   └── AuditView.tsx
+│   │   │       ├── customize/
+│   │   │       │   └── CustomizeView.tsx
+│   │   │       ├── meetings/
+│   │   │       │   ├── AnnouncementsPanel.tsx
+│   │   │       │   ├── DiscussionsPanel.tsx
+│   │   │       │   ├── MeetingNotesPanel.tsx
+│   │   │       │   └── MeetingsView.tsx
+│   │   │       ├── overview/
+│   │   │       │   ├── OverviewCharts.tsx
+│   │   │       │   ├── OverviewHeatmap.tsx
+│   │   │       │   ├── OverviewRoadmap.tsx
+│   │   │       │   └── OverviewView.tsx
+│   │   │       ├── resources/
+│   │   │       │   └── ResourcesView.tsx
+│   │   │       ├── schedule/
+│   │   │       │   ├── AdvisorMeetingPanel.tsx
+│   │   │       │   ├── ScheduleCalendarPanels.tsx
+│   │   │       │   ├── ScheduleGantt.tsx
+│   │   │       │   └── ScheduleView.tsx
+│   │   │       └── tasks/
+│   │   │           ├── TaskCreateModal.tsx
+│   │   │           ├── TaskInspector.tsx
+│   │   │           ├── TaskKanban.tsx
+│   │   │           ├── TasksView.tsx
+│   │   │           └── TaskTable.tsx
+│   │   ├── App.tsx
+│   │   └── main.tsx
 │   ├── index.html
 │   ├── logger.js
 │   ├── styles.css
+│   ├── tokens.css
 │   └── WEB.md
 ├── .editorconfig
 ├── .env.example                            # [設定範本] 環境變數清單與預設值說明
@@ -161,5 +258,7 @@ junior-project-hub/
 ├── CLAUDE.md                               # [Agent 轉接檔] Claude Code 入口，匯入 AGENTS.md (自動產生)
 ├── GEMINI.md                               # [Agent 轉接檔] Gemini CLI 入口，指向 AGENTS.md (自動產生)
 ├── package.json                            # [Node 設定] 版本、scripts、packageManager (pnpm 版本)
-└── README.md                               # [唯一 README] 專案入口、快速開始與文件索引
+├── README.md                               # [唯一 README] 專案入口、快速開始與文件索引
+├── tsconfig.json
+└── vite.config.ts
 ```

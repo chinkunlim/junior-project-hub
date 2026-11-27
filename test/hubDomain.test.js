@@ -1,0 +1,243 @@
+/**
+ * @file Unit & BDD acceptance tests for Junior Project Hub domain and DemoRepository (SPEC-001).
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { DemoRepository } from "../web/src/adapters/demoRepository.ts";
+import { buildInitialDemoDataset } from "../web/src/adapters/seedBuilder.ts";
+import { formatGreeting, pickDailyQuote, resolveTimePeriod } from "../web/src/domain/greetings.ts";
+import { buildGoogleCalendarUrl, computePhaseBar, computeProjectSpanMetrics, generateIcsContent } from "../web/src/domain/calendar.ts";
+import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
+import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
+import { CURRENT_SCHEMA_VERSION, migrateHubDataset } from "../web/src/domain/migration.ts";
+import { detectResourceCategory, toDriveEmbedUrl } from "../web/src/domain/driveUrl.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SEED = JSON.parse(fs.readFileSync(path.join(ROOT, "seed/project-seed.json"), "utf-8"));
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+test("BDD Scenario 1: Email Whitelist Gate accepts active members/advisor and rejects outsiders", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+
+  await assert.rejects(() => repo.login({ email: "stranger@gmail.com" }), /白名單/);
+
+  const session = await repo.login({ email: "s001@example.edu" });
+  assert.equal(session.user.nickname, "小明");
+  assert.equal(session.user.role, "admin");
+
+  await repo.updateWhitelistEntry("s002@example.edu", { is_active: false });
+  await assert.rejects(() => repo.login({ email: "s002@example.edu" }), /停用|白名單/);
+
+  // Advisor Magic Link login works when advisor is added to whitelist
+  await repo.addWhitelistEntry({
+    email: "advisor@gms.ndhu.edu.tw",
+    display_name: "黃老師",
+    nickname: "王老師",
+    default_role: "advisor",
+    responsibility: "指導老師",
+    is_active: true,
+  });
+  const adv = await repo.login({ email: "advisor@gms.ndhu.edu.tw", method: "magic_link" });
+  assert.equal(adv.user.role, "advisor");
+});
+
+test("BDD Scenario 2: Dynamic 14-permission matrix enforces rules immediately and logs audit", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  await repo.updateMemberPermissions("s002@example.edu", {
+    "tasks.delete": false,
+    "announcements.pin_or_delete_any": false,
+    "schedule.manage": true,
+  });
+
+  const dsAfterPerm = await repo.getDataset();
+  assert.ok(dsAfterPerm.audit_logs.some((a) => a.module === "team" && a.action === "permission_change"));
+
+  await repo.login({ email: "s002@example.edu" });
+  const firstTask = dsAfterPerm.tasks[0];
+  await assert.rejects(() => repo.deleteTask(firstTask.id), /權限/);
+
+  const firstAnn = dsAfterPerm.announcements[0];
+  await assert.rejects(() => repo.togglePinAnnouncement(firstAnn.id), /權限/);
+
+  const createdEvt = await repo.createScheduleEvent({
+    event_type: "advisor_meeting",
+    title: "臨時進度確認 Meeting",
+    start_at: "2026-12-10T14:00:00+08:00",
+    end_at: "2026-12-10T15:00:00+08:00",
+    location_or_meet: "https://meet.google.com/abc-defg-hij",
+    agenda: "確認量表進度",
+    checklist: [{ id: "chk-1", title: "帶量表印本", done: false }],
+  });
+  assert.equal(createdEvt.event_type, "advisor_meeting");
+});
+
+test("BDD Scenario 3: Immutable Audit Log captures Before->After diff and exports cleanly", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  const ds = await repo.getDataset();
+  const target = ds.tasks.find((t) => t.status === "todo") || ds.tasks[0];
+  await repo.updateTask(target.id, {
+    status: "in_progress",
+    assignees: ["s002@example.edu"],
+  });
+
+  const updated = await repo.getDataset();
+  const filtered = filterAuditLogs(updated.audit_logs, {
+    actorEmail: "s001@example.edu",
+    module: "tasks",
+  });
+  assert.ok(filtered.length >= 1);
+  const latest = filtered[0];
+  const diffs = computeDiffPairs(latest.before_data, latest.after_data);
+  assert.ok(diffs.some((d) => d.field === "status"));
+  assert.equal("deleteAuditLog" in repo, false);
+  assert.equal("updateAuditLog" in repo, false);
+
+  const csv = exportAuditCsv(filtered);
+  const json = exportAuditJson(filtered);
+  const md = exportAuditMarkdown(filtered);
+  assert.ok(csv.includes("actor_email"));
+  assert.ok(JSON.parse(json).length === filtered.length);
+  assert.ok(md.includes("| 時間 |"));
+});
+
+test("BDD Scenario 4: Task assign & due reminder scan generate Email Outbox records", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  const created = await repo.createTask({
+    title: "確認 UES 量表授權信件",
+    description: "寄信給原作者確認繁體中文授權",
+    status: "todo",
+    priority: "high",
+    assignees: ["s002@example.edu"],
+    tags: ["文獻", "授權"],
+    due_date: "2026-11-29",
+    phase_id: "phase-2",
+  });
+  assert.ok(created.id);
+
+  const dsBeforeScan = await repo.getDataset();
+  assert.ok(dsBeforeScan.email_outbox.some((m) => m.subject.includes("確認 UES 量表授權信件")));
+
+  const reminders = scanDueReminders(dsBeforeScan, "2026-11-27");
+  assert.ok(reminders.length >= 1);
+  await repo.runDueReminderScan("2026-11-27");
+  const dsAfterScan = await repo.getDataset();
+  assert.ok(dsAfterScan.email_outbox.some((m) => m.trigger_type === "due_reminder"));
+});
+
+test("BDD Scenario 5: Advisor Meeting checklist, Google Calendar URL & .ics export", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  const evt = await repo.createScheduleEvent({
+    event_type: "advisor_meeting",
+    title: "系統提示詞審查 Meeting",
+    start_at: "2026-12-05T14:00:00+08:00",
+    end_at: "2026-12-05T15:00:00+08:00",
+    location_or_meet: "https://meet.google.com/xyz-123",
+    agenda: "討論安全規則",
+    checklist: [
+      { id: "c1", title: "清單1", done: false },
+      { id: "c2", title: "清單2", done: false },
+      { id: "c3", title: "清單3", done: false },
+    ],
+  });
+
+  await repo.toggleEventChecklistItem(evt.id, "c1");
+  await repo.toggleEventChecklistItem(evt.id, "c2");
+  const ds = await repo.getDataset();
+  const saved = ds.schedule_events.find((e) => e.id === evt.id);
+  assert.equal(saved.checklist.filter((c) => c.done).length, 2);
+
+  const gcalUrl = buildGoogleCalendarUrl(saved);
+  assert.ok(gcalUrl.startsWith("https://calendar.google.com/calendar/render?"));
+  assert.equal(new URL(gcalUrl).searchParams.get("text"), saved.title);
+
+  const ics = generateIcsContent([saved], ds.project_settings.title);
+  assert.ok(ics.includes("BEGIN:VCALENDAR"));
+  assert.ok(ics.includes("BEGIN:VEVENT"));
+  assert.ok(ics.includes(saved.title));
+});
+
+test("Greetings & Daily Quotes use nickname, period, special dates, and pool", () => {
+  assert.equal(resolveTimePeriod(9), "morning");
+  assert.equal(resolveTimePeriod(14), "afternoon");
+  assert.equal(resolveTimePeriod(21), "evening");
+
+  const ds = buildInitialDemoDataset(SEED);
+  const greeting = formatGreeting(ds.project_settings.greeting_templates, "小明", 9);
+  assert.equal(greeting, "早安，小明。今天想先推進哪一個階段的進度？");
+
+  const special = pickDailyQuote(ds.project_settings.daily_quotes, "2026-11-30");
+  assert.equal(special.isSpecial, true);
+  assert.ok(special.text.includes("計劃書繳交日"));
+
+  const normal1 = pickDailyQuote(ds.project_settings.daily_quotes, "2026-11-27");
+  const normal2 = pickDailyQuote(ds.project_settings.daily_quotes, "2026-11-27");
+  assert.equal(normal1.isSpecial, false);
+  assert.equal(normal1.text, normal2.text);
+  assert.ok(normal1.text.length > 5);
+});
+
+test("Gantt phase checklist stamps completed_by & completed_at and updates progress", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  await repo.togglePhaseChecklistItem("phase-2", "p2-1");
+  const ds = await repo.getDataset();
+  const phase2 = ds.phases.find((p) => p.id === "phase-2");
+  const item = phase2.checklist.find((c) => c.id === "p2-1");
+  assert.equal(item.completed, true);
+  assert.equal(item.completed_by, "王小明");
+  assert.ok(item.completed_at);
+
+  const span = computeProjectSpanMetrics(ds.project_settings.project_start_date, ds.project_settings.project_end_date, "2026-11-27");
+  assert.ok(span.totalWeeks >= 30);
+  assert.ok(span.progressPct > 0 && span.progressPct < 100);
+
+  const bar = computePhaseBar(phase2, ds.project_settings.project_start_date, ds.project_settings.project_end_date);
+  assert.ok(bar.leftPct >= 0 && bar.widthPct > 0);
+});
+
+test("Report Builder, Drive URL Preview & Non-destructive Schema Migration", () => {
+  const ds = buildInitialDemoDataset(SEED);
+  const md = buildProgressReportMarkdown(ds, "weekly", "2026-11-27");
+  assert.ok(md.includes("本週待辦事項"));
+  assert.ok(md.includes("《腦中的小怪獸製造所》") || md.includes("腦中的小怪獸製造所"));
+
+  assert.equal(
+    toDriveEmbedUrl("https://docs.google.com/presentation/d/1AbCdEf/edit?usp=sharing"),
+    "https://docs.google.com/presentation/d/1AbCdEf/preview",
+  );
+  assert.equal(
+    detectResourceCategory("https://github.com/example/monster-factory"),
+    "github",
+  );
+
+  const oldPayload = {
+    schema_version: 0,
+    tasks: [{ id: "t-custom", title: "使用者自訂任務", status: "todo", priority: "high", assignees: [], tags: [], due_date: null, subtasks: [], drive_links: [], blocked: false, blocked_reason: "", phase_id: null, created_at: "2026-11-20T00:00:00Z", updated_at: "2026-11-20T00:00:00Z" }],
+  };
+  const migrated = migrateHubDataset(oldPayload, ds);
+  assert.equal(migrated.schema_version, CURRENT_SCHEMA_VERSION);
+  assert.equal(migrated.tasks[0].title, "使用者自訂任務");
+  assert.ok(migrated.phases.length === 6);
+  assert.ok(migrated.report_automation_settings.weekly_report.sections.includes("weekly_todos"));
+});
