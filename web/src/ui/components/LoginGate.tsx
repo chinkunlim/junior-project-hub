@@ -63,7 +63,7 @@ export function LoginGate(props: {
   };
 
   return (
-    <div className="views" style={{ paddingTop: "32px" }}>
+    <div className="views" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px" }}>
       <div className="card login-gate">
         <div className="grid-2" style={{ gap: 0 }}>
           <div className="login-brand">
