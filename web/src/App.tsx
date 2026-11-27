@@ -55,6 +55,7 @@ function ActiveWorkspaceView(ctx: {
   readonly taskModalOpen: boolean;
   readonly setTaskModalOpen: (open: boolean) => void;
   readonly onOpenNotif: () => void;
+  readonly onOpenSearch: () => void;
   readonly onOpenBundle: () => void;
   readonly onFilterOverdueTasks: () => void;
   readonly onExportWeekly: () => void;
@@ -69,9 +70,13 @@ function ActiveWorkspaceView(ctx: {
         dataset={ds}
         user={user}
         readNotificationIds={app.activePrefs.read_notification_ids ?? []}
+        onboardingDismissed={app.activePrefs.onboarding_dismissed}
         onNavigate={app.setActiveView}
         onOpenTask={(id) => app.navigateTo("tasks", id)}
         onOpenNotifications={ctx.onOpenNotif}
+        onOpenSearch={ctx.onOpenSearch}
+        onOpenBundle={ctx.onOpenBundle}
+        onDismissOnboarding={() => void app.runAction(() => app.repo.updateUserPreferences({ onboarding_dismissed: true }), "已隱藏新手導覽")}
         onFilterOverdueTasks={ctx.onFilterOverdueTasks}
         onExportWeekly={ctx.onExportWeekly}
         onSubmitAdvisorReview={(ent, id, st, note) => app.runAction(() => app.repo.submitAdvisorReview(ent, id, st, note), "已儲存指導老師審閱回饋")}
@@ -89,10 +94,10 @@ function ActiveWorkspaceView(ctx: {
         initialOverdueOnly={ctx.overdueFilter}
         createModalOpen={ctx.taskModalOpen}
         onSetCreateModalOpen={ctx.setTaskModalOpen}
-        onCreateTask={(inp) => app.runAction(() => app.repo.createTask(inp), "已建立任務並記錄至 Audit Log")}
-        onUpdateTask={(id, patch) => void app.runAction(() => app.repo.updateTask(id, patch), "已更新任務狀態")}
-        onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已歸檔封存任務（資料庫保留、介面隱藏）")}
-        onAddComment={(id, body, att) => void app.runAction(() => app.repo.addTaskComment(id, body, att), "已送出任務留言")}
+        onCreateTask={(inp) => app.runAction(() => app.repo.createTask(inp), "已建立任務並記錄至 Audit Log", "tasks")}
+        onUpdateTask={(id, patch) => void app.runAction(() => app.repo.updateTask(id, patch), "已更新任務狀態", "tasks")}
+        onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已歸檔封存任務（資料庫保留、介面隱藏）", "tasks")}
+        onAddComment={(id, body, att) => void app.runAction(() => app.repo.addTaskComment(id, body, att), "已送出任務留言", "task_comments")}
         onNotify={app.notify}
       />
     );
@@ -105,14 +110,14 @@ function ActiveWorkspaceView(ctx: {
         onlinePeers={ctx.onlinePeers}
         onFocusEditingTarget={ctx.onFocusEditingTarget}
         focusTargetId={app.focusTarget?.view === "schedule" ? app.focusTarget.targetId : undefined}
-        onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
-        onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
-        onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段")}
-        onUpdatePhaseDates={(pId, s, e) => void app.runAction(() => app.repo.updatePhaseDates(pId, s, e), "已更新專題階段時程")}
+        onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態", "phases")}
+        onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態", "phases")}
+        onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段", "phases")}
+        onUpdatePhaseDates={(pId, s, e) => void app.runAction(() => app.repo.updatePhaseDates(pId, s, e), "已更新專題階段時程", "phases")}
         onOpenTask={(taskId) => app.navigateTo("tasks", taskId)}
-        onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已開啟階段討論串")}
-        onAddDiscussionReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出階段討論回覆")}
-        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已同步更新討論解決狀態")}
+        onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已開啟階段討論串", "discussions")}
+        onAddDiscussionReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出階段討論回覆", "discussions")}
+        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已同步更新討論解決狀態", "discussions")}
         onCreateEvent={(inp) => app.runAction(() => app.repo.createScheduleEvent(inp), "已新增行程並寫入 Audit Log")}
         onToggleEventChecklist={(eId, iId) => void app.runAction(() => app.repo.toggleEventChecklistItem(eId, iId))}
         onSaveFeedback={(eId, fb) => void app.runAction(() => app.repo.updateEventFeedback(eId, fb), "已儲存指導老師回饋")}
@@ -130,13 +135,13 @@ function ActiveWorkspaceView(ctx: {
         focusSubTab={app.focusTarget?.view === "meetings" ? app.focusTarget.subTab : undefined}
         onCreateMeeting={(inp) => app.runAction(() => app.repo.createMeetingNote(inp), "已歸檔會議紀錄")}
         onConvertAction={(mId, aId) => app.runAction(() => app.repo.convertActionItemToTask(mId, aId), "已將 Action Item 轉為任務")}
-        onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已發起討論議題")}
-        onAddReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出討論回覆")}
-        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已更新討論解決狀態")}
+        onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已發起討論議題", "discussions")}
+        onAddReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出討論回覆", "discussions")}
+        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已更新討論解決狀態", "discussions")}
         onConvertDiscussionToTask={(dId, txt) => app.runAction(() => app.repo.convertDiscussionToTask(dId, txt), "已將討論項目轉為任務")}
-        onCreateAnnouncement={(inp) => app.runAction(() => app.repo.createAnnouncement(inp), "已發佈公告")}
-        onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態")}
-        onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已歸檔封存公告（資料庫保留、介面隱藏）")}
+        onCreateAnnouncement={(inp) => app.runAction(() => app.repo.createAnnouncement(inp), "已發佈公告", "announcements")}
+        onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態", "announcements")}
+        onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已歸檔封存公告（資料庫保留、介面隱藏）", "announcements")}
         onAcknowledge={(ent, id) => app.runAction(() => app.repo.acknowledgeItem(ent, id), "已記錄您的詳閱確認")}
         onOpenAiBundle={ctx.onOpenBundle}
       />
@@ -285,7 +290,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
-            <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}><ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onOpenNotif={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} /></Suspense>
+            <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}><ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onOpenNotif={() => setNotifOpen(true)} onOpenSearch={() => setSearchOpen(true)} onOpenBundle={() => setBundleOpen(true)} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} /></Suspense>
           </div>
         </main>
       </div>

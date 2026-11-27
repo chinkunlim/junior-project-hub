@@ -14,6 +14,8 @@ export function LoadingCard(props: { readonly message?: string }) {
     <div className="card stack" role="status" aria-live="polite">
       <div className="eyebrow">載入工作區資料中</div>
       <div className="h2">{props.message || "正在同步專題進度..."}</div>
+      <div className="skeleton-line" style={{ width: "68%" }} />
+      <div className="skeleton-line" style={{ width: "44%" }} />
     </div>
   );
 }

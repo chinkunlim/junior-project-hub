@@ -8,6 +8,7 @@ import { Icon } from "../../components/Icons.tsx";
 import type { ViewId } from "../../components/DockNav.tsx";
 import { AdvisorReviewCard } from "./AdvisorReviewCard.tsx";
 import { MyFocusCard } from "./MyFocusCard.tsx";
+import { OnboardingCard } from "./OnboardingCard.tsx";
 import { OverviewCharts } from "./OverviewCharts.tsx";
 import { OverviewHeatmapCard, OverviewMasteryCard } from "./OverviewHeatmap.tsx";
 import { OverviewRoadmap } from "./OverviewRoadmap.tsx";
@@ -21,9 +22,13 @@ export function OverviewView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
   readonly readNotificationIds: readonly string[];
+  readonly onboardingDismissed?: boolean;
   readonly onNavigate: (view: ViewId) => void;
   readonly onOpenTask: (taskId: string) => void;
   readonly onOpenNotifications: () => void;
+  readonly onOpenSearch: () => void;
+  readonly onOpenBundle: () => void;
+  readonly onDismissOnboarding: () => void;
   readonly onFilterOverdueTasks: () => void;
   readonly onExportWeekly: () => void;
   readonly onSubmitAdvisorReview: (entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string) => Promise<void>;
@@ -38,6 +43,9 @@ export function OverviewView(props: {
 
   return (
     <section className="view-enter">
+      {!props.onboardingDismissed ? (
+        <OnboardingCard onNavigate={props.onNavigate} onOpenSearch={props.onOpenSearch} onOpenBundle={props.onOpenBundle} onDismiss={props.onDismissOnboarding} />
+      ) : null}
       <MyFocusCard
         dataset={props.dataset} user={props.user} readNotificationIds={props.readNotificationIds} todayDate={todayDate}
         onOpenTask={props.onOpenTask} onOpenTasks={() => props.onNavigate("tasks")} onOpenNotifications={props.onOpenNotifications}

@@ -323,6 +323,7 @@ export interface UserPreferences {
   readonly dock_expanded: boolean;
   readonly side_pct: number;
   readonly read_notification_ids?: readonly string[];
+  readonly onboarding_dismissed?: boolean;
 }
 
 export interface HubDataset {

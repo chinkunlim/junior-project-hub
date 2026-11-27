@@ -209,6 +209,7 @@ junior-project-hub/
 │   │   ├── domain/
 │   │   │   ├── archive.ts
 │   │   │   ├── audit.ts
+│   │   │   ├── bundleTemplates.ts
 │   │   │   ├── calendar.ts
 │   │   │   ├── driveUrl.ts
 │   │   │   ├── environmentGuard.ts
@@ -264,6 +265,7 @@ junior-project-hub/
 │   │   │       ├── overview/
 │   │   │       │   ├── AdvisorReviewCard.tsx
 │   │   │       │   ├── MyFocusCard.tsx
+│   │   │       │   ├── OnboardingCard.tsx
 │   │   │       │   ├── OverviewCharts.tsx
 │   │   │       │   ├── OverviewHeatmap.tsx
 │   │   │       │   ├── OverviewRoadmap.tsx

@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import { publishBundleFile } from "../scripts/publish_bundle.mjs";
 import { DemoRepository } from "../web/src/adapters/demoRepository.ts";
+import { AI_BUNDLE_SYSTEM_PROMPT, BUNDLE_TEMPLATES, buildBundleFromWizard } from "../web/src/domain/bundleTemplates.ts";
 import { parsePublishBundle } from "../web/src/domain/publishBundle.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,4 +87,25 @@ test("scripts/publish_bundle.mjs dry-run archives meeting notes cleanly without 
   assert.equal(out.archivedFiles.length, 1);
   assert.equal(fs.existsSync(out.archivedFiles[0]), true);
   assert.equal(out.syncResult.synced, false);
+});
+
+test("BUNDLE_TEMPLATES and buildBundleFromWizard produce valid parseable PublishBundle payloads", () => {
+  assert.equal(BUNDLE_TEMPLATES.length, 4);
+  assert.match(AI_BUNDLE_SYSTEM_PROMPT, /bundle_title/);
+  for (const tpl of BUNDLE_TEMPLATES) {
+    const parsed = parsePublishBundle(tpl.jsonText);
+    assert.ok(parsed.bundle_title);
+  }
+  const wizardJson = buildBundleFromWizard({
+    bundleTitle: "第 13 週表單整理包",
+    announcementTitle: "海報版型確認",
+    announcementBody: "請大家檢查文字錯別字",
+    taskLines: "檢查 Drive 附件連結\n更新 Demo 測試帳號說明",
+    resourceTitle: "海報草稿",
+    resourceUrl: "https://drive.google.com/file/d/poster/view",
+  });
+  const parsedWizard = parsePublishBundle(wizardJson);
+  assert.equal(parsedWizard.tasks.length, 2);
+  assert.equal(parsedWizard.announcements.length, 1);
+  assert.equal(parsedWizard.resources.length, 1);
 });

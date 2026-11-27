@@ -111,3 +111,13 @@ test("Supabase migration 005_collaboration_enhancements.sql adds dependencies, a
   assert.match(m005, /ADD COLUMN IF NOT EXISTS advisor_review_status/i);
   assert.match(m005, /ADD COLUMN IF NOT EXISTS advisor_review_note/i);
 });
+
+test("Supabase migration 006_rls_rpc_and_locks.sql secures acknowledge_item and submit_advisor_review RPCs", () => {
+  const m006 = readSql("supabase/migrations/006_rls_rpc_and_locks.sql");
+  assert.match(m006, /CREATE OR REPLACE FUNCTION public\.acknowledge_item/i);
+  assert.match(m006, /CREATE OR REPLACE FUNCTION public\.submit_advisor_review/i);
+  assert.match(m006, /SECURITY DEFINER/i);
+  assert.match(m006, /SET search_path = public/i);
+  assert.match(m006, /REVOKE ALL ON FUNCTION public\.acknowledge_item\(TEXT, TEXT\) FROM PUBLIC/i);
+  assert.match(m006, /GRANT EXECUTE ON FUNCTION public\.submit_advisor_review\(TEXT, TEXT, TEXT, TEXT\) TO authenticated/i);
+});

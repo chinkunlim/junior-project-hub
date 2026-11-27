@@ -36,14 +36,23 @@ function doGet(e) {
   }
 }
 
+var MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+
+function sanitizeFileName(rawName) {
+  var cleaned = String(rawName || "untitled").replace(/[\\/:*?"<>|]+/g, "_").trim();
+  return cleaned.slice(0, 120) || "untitled";
+}
+
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     assertToken(data.token || "");
     var folderId = PropertiesService.getScriptProperties().getProperty("FOLDER_ID");
     var folder = DriveApp.getFolderById(folderId);
-    var bytes = Utilities.base64Decode(data.base64);
-    var blob = Utilities.newBlob(bytes, data.mimeType || "application/octet-stream", data.name);
+    var bytes = Utilities.base64Decode(data.base64 || "");
+    if (bytes.length > MAX_UPLOAD_BYTES) throw new Error("File exceeds 15 MB upload limit");
+    var safeName = sanitizeFileName(data.name);
+    var blob = Utilities.newBlob(bytes, data.mimeType || "application/octet-stream", safeName);
     var file = folder.createFile(blob);
     return jsonResponse({
       file: {

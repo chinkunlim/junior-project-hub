@@ -183,11 +183,11 @@ export function useHubApp() {
   }, [repo, refresh]);
   useEffect(() => { void refresh(); }, [refresh]);
   useLiveSync(repo, refresh, patchDataset);
-  const runAction = useCallback(async (action: () => Promise<unknown>, successToast?: string) => {
+  const runAction = useCallback(async (action: () => Promise<unknown>, successToast?: string, refreshTable?: string) => {
     setErrorMsg(null);
-    try { await action(); await refresh(); if (successToast) notify(successToast); }
+    try { await action(); if (refreshTable && repo.refreshTable) patchDataset(refreshTable); else await refresh(); if (successToast) notify(successToast); }
     catch (err) { const m = err instanceof Error ? err.message : "操作失敗"; logger.warn("action failed", m); setErrorMsg(m); }
-  }, [notify, refresh, setErrorMsg]);
+  }, [notify, patchDataset, refresh, repo.refreshTable, setErrorMsg]);
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
   const activePrefs = dataset ? dataset.user_preferences[session?.user.email ?? "s001@example.edu"] ?? DEFAULT_USER_PREFS : DEFAULT_USER_PREFS;
   return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, login, logout };

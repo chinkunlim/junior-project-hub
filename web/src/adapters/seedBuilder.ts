@@ -36,6 +36,7 @@ export const DEFAULT_USER_PREFS: UserPreferences = Object.freeze({
   dock_expanded: false,
   side_pct: 36,
   read_notification_ids: [],
+  onboarding_dismissed: false,
 });
 
 /**
