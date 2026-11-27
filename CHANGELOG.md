@@ -12,6 +12,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(security): add `assertSafeHttpUrl` XSS URL guard, atomic bundle RPC `007_atomic_bundle_rpc.sql`, GAS 15 MB/filename sanitization, CI production build gate, and seeded chaos/security test suite (`test/comprehensiveChaosSecurity.test.mjs`) (by `@antigravity`)
 - feat(ui): add Editorial Studio Workspace (`lab` style, warm paper palette, 4-layer ambient background, SVG cutout dock mask, minimal footer), custom `CustomSelect`, `MentionTextarea` floating keyboard autocomplete, shared schedule event types, status-colored hover glow, circular close buttons, inline task inspector toggle, and 2026–2027 seasonal/academic holiday effects (`christmas`, `finals`, `new_year`, `lunar_new_year`, `lantern`, `spring_break`, `finale`) with preview toggle in `CustomizeView` (by `@Antigravity`)
 - feat(gas): recursively scan subfolders in DriveBridge.gs (by `@Antigravity`)
+- feat(resources): add folder filter, folder badge, and move sync description under file title (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

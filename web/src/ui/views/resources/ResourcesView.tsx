@@ -9,11 +9,23 @@ import { hasPermission } from "../../../domain/permissions.ts";
 import type { HubDataset, MemberProfile, ResourceCategory } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { CustomSelect } from "../../components/CustomSelect.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
 
 type CatFilter = "all" | ResourceCategory;
+
+/**
+ * Split a Drive resource title like `02 專題計劃書 / 檔名.docx` into folder and file name.
+ * @param title Raw resource title string.
+ * @returns Folder label (empty when at root) and clean file name.
+ */
+function splitResourceFolder(title: string): { readonly folder: string; readonly fileName: string } {
+  const idx = title.lastIndexOf(" / ");
+  if (idx <= 0) return { folder: "", fileName: title };
+  return { folder: title.slice(0, idx).trim(), fileName: title.slice(idx + 3).trim() };
+}
 
 /**
  * Render Drive Preview drawer showing /preview iframe and external open button.
@@ -71,6 +83,7 @@ export function ResourcesView(props: {
   readonly onToast: (msg: string) => void;
 }) {
   const [cat, setCat] = useState<CatFilter>("all");
+  const [folderFilter, setFolderFilter] = useState<string>("all");
   const [selectedId, setSelectedId] = useState(props.dataset.resources[0]?.id ?? "");
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -80,7 +93,14 @@ export function ResourcesView(props: {
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const canManage = hasPermission(props.user, "resources.manage");
 
-  const filtered = props.dataset.resources.filter((r) => (cat === "all" ? true : r.category === cat));
+  const folderNames = Array.from(
+    new Set(props.dataset.resources.map((r) => splitResourceFolder(r.title).folder).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const filtered = props.dataset.resources.filter((r) => {
+    if (cat !== "all" && r.category !== cat) return false;
+    if (folderFilter !== "all" && splitResourceFolder(r.title).folder !== folderFilter) return false;
+    return true;
+  });
   const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? null;
 
   /**
@@ -176,18 +196,32 @@ export function ResourcesView(props: {
       </div>
 
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: "var(--s4)" }}>
-        <SegmentedControl
-          value={cat}
-          onChange={setCat}
-          options={[
-            { id: "all", label: "全部資源" },
-            { id: "docs", label: "Docs" },
-            { id: "slides", label: "Slides" },
-            { id: "sheets", label: "Sheets" },
-            { id: "pdf", label: "PDF" },
-            { id: "github", label: "GitHub" },
-          ]}
-        />
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <SegmentedControl
+            value={cat}
+            onChange={setCat}
+            options={[
+              { id: "all", label: "全部資源" },
+              { id: "docs", label: "Docs" },
+              { id: "slides", label: "Slides" },
+              { id: "sheets", label: "Sheets" },
+              { id: "pdf", label: "PDF" },
+              { id: "github", label: "GitHub" },
+            ]}
+          />
+          {folderNames.length > 0 ? (
+            <CustomSelect
+              ariaLabel="依資料夾篩選"
+              style={{ minWidth: 160 }}
+              value={folderFilter}
+              options={[
+                { value: "all", label: "全部資料夾" },
+                ...folderNames.map((f) => ({ value: f, label: f })),
+              ]}
+              onChange={setFolderFilter}
+            />
+          ) : null}
+        </div>
         <button
           type="button"
           className="btn btn-ghost btn-sm"
@@ -220,35 +254,41 @@ export function ResourcesView(props: {
                 目前尚無資源連結。請於共用 Google Drive 資料夾放入檔案後點擊「同步 Drive 清單」，或直接「+ 新增資源連結」。
               </div>
             ) : null}
-            {filtered.map((res, idx) => (
-              <div
-                key={res.id}
-                className={`typo-index-row${selected?.id === res.id ? " is-selected" : ""}`}
-                onClick={() => setSelectedId(res.id)}
-              >
-                <span className="mono small" style={{ color: "var(--primary)", fontWeight: 600 }}>
-                  {String(idx + 1).padStart(2, "0")} / {res.category.toUpperCase()}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700 }}>{res.title}</div>
-                  <div className="meta-text">{res.source}</div>
+            {filtered.map((res, idx) => {
+              const { folder, fileName } = splitResourceFolder(res.title);
+              return (
+                <div
+                  key={res.id}
+                  className={`typo-index-row${selected?.id === res.id ? " is-selected" : ""}`}
+                  style={{ gridTemplateColumns: "96px minmax(0, 1fr) auto" }}
+                  onClick={() => setSelectedId(res.id)}
+                >
+                  <span className="mono small" style={{ color: "var(--primary)", fontWeight: 600 }}>
+                    {String(idx + 1).padStart(2, "0")} / {res.category.toUpperCase()}
+                  </span>
+                  <div className="stack" style={{ minWidth: 0, gap: 4 }}>
+                    <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                      {folder ? <span className="pill-tag">{folder}</span> : null}
+                      <span style={{ fontWeight: 700, wordBreak: "break-word" }}>{fileName}</span>
+                    </div>
+                    <div className="small muted">{res.description || res.source}</div>
+                  </div>
+                  <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                    <span className="typo-index-arrow" aria-hidden="true">→</span>
+                    {canManage ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        aria-label="封存移除資源"
+                        onClick={(e) => { e.stopPropagation(); setArchiveTargetId(res.id); }}
+                      >
+                        <Icon name="trash" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="small muted" style={{ minWidth: 0 }}>{res.description}</div>
-                <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                  <span className="typo-index-arrow" aria-hidden="true">→</span>
-                  {canManage ? (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      aria-label="封存移除資源"
-                      onClick={(e) => { e.stopPropagation(); setArchiveTargetId(res.id); }}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         }
         side={<DrivePreviewPanel resource={selected} />}
