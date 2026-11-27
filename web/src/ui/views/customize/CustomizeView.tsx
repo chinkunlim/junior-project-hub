@@ -32,6 +32,7 @@ export function CustomizeView(props: {
   readonly prefs: UserPreferences;
   readonly onUpdatePrefs: (patch: Partial<UserPreferences>) => Promise<void>;
 }) {
+  const [builderOpen, setBuilderOpen] = useState(false);
   const [newName, setNewName] = useState("暖沙森林");
   const [colors, setColors] = useState<[string, string, string, string]>([...DEFAULT_CUSTOM_COLORS]);
   const [hexError, setHexError] = useState<string | null>(null);
@@ -71,6 +72,7 @@ export function CustomizeView(props: {
       custom_palettes: [...customPalettes, created],
       active_custom_palette_id: created.id,
     });
+    setBuilderOpen(false);
   };
 
   /**
@@ -109,6 +111,13 @@ export function CustomizeView(props: {
                 </button>
               );
             })}
+            <button
+              type="button"
+              className={`btn ${builderOpen ? "btn-primary" : "btn-ghost"}`}
+              onClick={() => setBuilderOpen((v) => !v)}
+            >
+              {builderOpen ? "收合新增配色" : "＋ 新增配色盤"}
+            </button>
           </div>
 
           {customPalettes.length > 0 ? (
@@ -146,58 +155,63 @@ export function CustomizeView(props: {
             </div>
           ) : null}
 
-          <form className="subcard stack" style={{ gap: 10, marginTop: 4 }} onSubmit={handleAddCustomPalette}>
-            <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <div style={{ fontWeight: 600, fontSize: 13.5 }}>＋ 新增自訂 4 色配色盤（輸入 Hex 色碼）</div>
-              <input
-                className="input"
-                style={{ maxWidth: 200 }}
-                placeholder="配色方案名稱"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </div>
-            <div className="grid-2" style={{ gap: 10 }}>
-              {([0, 1, 2, 3] as const).map((idx) => {
-                const validHex = normalizeHexColor(colors[idx]) ?? "#888888";
-                return (
-                  <div key={idx} className="row" style={{ gap: 8, alignItems: "center" }}>
-                    <input
-                      type="color"
-                      aria-label={COLOR_SLOT_LABELS[idx]}
-                      value={validHex}
-                      onChange={(e) => updateColorSlot(idx, e.target.value)}
-                      style={{ width: 38, height: 34, border: "1px solid var(--line)", borderRadius: 8, padding: 2, background: "var(--surface)", cursor: "pointer" }}
-                    />
-                    <div className="stack" style={{ gap: 2, flex: 1 }}>
-                      <span className="small muted">{COLOR_SLOT_LABELS[idx]}</span>
-                      <input
-                        className="input mono"
-                        value={colors[idx]}
-                        maxLength={7}
-                        placeholder="#C9996B"
-                        onChange={(e) => updateColorSlot(idx, e.target.value)}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {hexError ? <div className="small" style={{ color: "var(--danger)" }}>{hexError}</div> : null}
-            <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <div className="row" style={{ gap: 4 }}>
-                {colors.map((c, i) => {
-                  const hex = normalizeHexColor(c) ?? "#888888";
+          {builderOpen ? (
+            <form className="subcard stack" style={{ gap: 10, marginTop: 4 }} onSubmit={handleAddCustomPalette}>
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <div style={{ fontWeight: 600, fontSize: 13.5 }}>新增自訂 4 色配色盤（輸入 Hex 色碼）</div>
+                <input
+                  className="input"
+                  style={{ maxWidth: 200 }}
+                  placeholder="配色方案名稱"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+              </div>
+              <div className="grid-2" style={{ gap: 10 }}>
+                {([0, 1, 2, 3] as const).map((idx) => {
+                  const validHex = normalizeHexColor(colors[idx]) ?? "#888888";
                   return (
-                    <span key={i} className="mono" style={{ background: hex, color: pickContrastInk(hex), padding: "3px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-                      {hex}
-                    </span>
+                    <div key={idx} className="row" style={{ gap: 8, alignItems: "center" }}>
+                      <input
+                        type="color"
+                        aria-label={COLOR_SLOT_LABELS[idx]}
+                        value={validHex}
+                        onChange={(e) => updateColorSlot(idx, e.target.value)}
+                        style={{ width: 38, height: 34, border: "1px solid var(--line)", borderRadius: 8, padding: 2, background: "var(--surface)", cursor: "pointer" }}
+                      />
+                      <div className="stack" style={{ gap: 2, flex: 1 }}>
+                        <span className="small muted">{COLOR_SLOT_LABELS[idx]}</span>
+                        <input
+                          className="input mono"
+                          value={colors[idx]}
+                          maxLength={7}
+                          placeholder="#C9996B"
+                          onChange={(e) => updateColorSlot(idx, e.target.value)}
+                        />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
-              <button type="submit" className="btn btn-primary btn-sm">儲存並套用 4 色配色盤</button>
-            </div>
-          </form>
+              {hexError ? <div className="small" style={{ color: "var(--danger)" }}>{hexError}</div> : null}
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <div className="row" style={{ gap: 4 }}>
+                  {colors.map((c, i) => {
+                    const hex = normalizeHexColor(c) ?? "#888888";
+                    return (
+                      <span key={i} className="mono" style={{ background: hex, color: pickContrastInk(hex), padding: "3px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
+                        {hex}
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBuilderOpen(false)}>取消</button>
+                  <button type="submit" className="btn btn-primary btn-sm">儲存並套用 4 色配色盤</button>
+                </div>
+              </div>
+            </form>
+          ) : null}
         </div>
 
         <div className="grid-2" style={{ marginTop: 8 }}>
