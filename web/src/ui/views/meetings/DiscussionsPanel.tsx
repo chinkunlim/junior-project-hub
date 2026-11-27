@@ -3,7 +3,8 @@
  */
 import { useState } from "react";
 import { hasPermission } from "../../../domain/permissions.ts";
-import type { Discussion, MemberProfile, Task } from "../../../domain/types.ts";
+import type { Discussion, MemberProfile, Phase, Task } from "../../../domain/types.ts";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
@@ -15,20 +16,28 @@ import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
  */
 export function DiscussionsPanel(props: {
   readonly discussions: readonly Discussion[];
+  readonly phases: readonly Phase[];
   readonly tasks: readonly Task[];
   readonly user: MemberProfile;
-  readonly onCreateDiscussion: (title: string, items: readonly string[]) => Promise<void>;
+  readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleStatus: (discussionId: string) => Promise<void>;
   readonly onConvertToTask: (discussionId: string, itemText: string) => Promise<void>;
 }) {
+  const [phaseFilter, setPhaseFilter] = useState("all");
+  const visibleDiscussions = props.discussions.filter((d) => (
+    phaseFilter === "all" ? true : phaseFilter === "general" ? !d.phase_id : d.phase_id === phaseFilter
+  ));
   const [selectedId, setSelectedId] = useState(props.discussions[0]?.id ?? "");
   const [replyText, setReplyText] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newItemsText, setNewItemsText] = useState("");
-  const selected = props.discussions.find((d) => d.id === selectedId) ?? props.discussions[0] ?? null;
+  const [newPhaseId, setNewPhaseId] = useState("");
+  const [confirmReopen, setConfirmReopen] = useState(false);
+  const selected = visibleDiscussions.find((d) => d.id === selectedId) ?? visibleDiscussions[0] ?? null;
   const linkedTasks = selected ? props.tasks.filter((t) => selected.converted_task_ids.includes(t.id)) : [];
+  const canResolve = hasPermission(props.user, "meetings.manage") || hasPermission(props.user, "tasks.edit_own");
 
   /**
    * Submit a reply message to the selected discussion thread.
@@ -49,9 +58,10 @@ export function DiscussionsPanel(props: {
     e.preventDefault();
     if (!newTitle.trim()) return;
     const items = newItemsText.split("\n").map((s) => s.trim()).filter(Boolean);
-    await props.onCreateDiscussion(newTitle.trim(), items);
+    await props.onCreateDiscussion(newTitle.trim(), items, newPhaseId || null);
     setNewTitle("");
     setNewItemsText("");
+    setNewPhaseId("");
     setModalOpen(false);
   };
 
@@ -71,36 +81,63 @@ export function DiscussionsPanel(props: {
                 發起新討論
               </button>
             </div>
-            {props.discussions.map((disc) => (
-              <button
-                key={disc.id}
-                type="button"
-                className="subcard stack"
-                style={{
-                  textAlign: "left",
-                  outline: selected?.id === disc.id ? "2px solid var(--accent)" : undefined,
-                }}
-                onClick={() => setSelectedId(disc.id)}
-              >
-                <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>
-                  <span className={`pill-tag ${disc.status === "resolved" ? "good" : "warn"}`}>
-                    {disc.status === "resolved" ? "已定案" : "討論中"}
-                  </span>
-                  <span className="mono small muted">{disc.items.length} 項議題 · {disc.replies.length} 則回覆</span>
-                </div>
-                <div style={{ fontWeight: 700 }}>{disc.title}</div>
-              </button>
-            ))}
+            <select
+              className="select"
+              aria-label="依階段篩選討論串"
+              value={phaseFilter}
+              onChange={(e) => setPhaseFilter(e.target.value)}
+            >
+              <option value="all">全部討論串（含階段與跨任務）</option>
+              <option value="general">跨階段綜合討論</option>
+              {props.phases.map((ph) => (
+                <option key={ph.id} value={ph.id}>{ph.title}</option>
+              ))}
+            </select>
+            {visibleDiscussions.map((disc) => {
+              const linkedPhase = props.phases.find((ph) => ph.id === disc.phase_id);
+              return (
+                <button
+                  key={disc.id}
+                  type="button"
+                  className="subcard stack"
+                  style={{
+                    textAlign: "left",
+                    outline: selected?.id === disc.id ? "2px solid var(--accent)" : undefined,
+                  }}
+                  onClick={() => setSelectedId(disc.id)}
+                >
+                  <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>
+                    <div className="row" style={{ gap: 6 }}>
+                      <span className={`pill-tag ${disc.status === "resolved" ? "good" : "warn"}`}>
+                        {disc.status === "resolved" ? "已解決" : "待解決（討論中）"}
+                      </span>
+                      {linkedPhase ? <span className="pill-tag">{linkedPhase.title.split("：")[0]}</span> : null}
+                    </div>
+                    <span className="mono small muted">{disc.items.length} 項議題 · {disc.replies.length} 則回覆</span>
+                  </div>
+                  <div style={{ fontWeight: 700 }}>{disc.title}</div>
+                </button>
+              );
+            })}
           </div>
         }
         side={
           selected ? (
             <div className="card stack">
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <span className="eyebrow">討論項目與定案追蹤</span>
-                {hasPermission(props.user, "meetings.manage") ? (
-                  <button type="button" className="btn btn-soft btn-sm" onClick={() => props.onToggleStatus(selected.id)}>
-                    {selected.status === "resolved" ? "重開討論" : "標記已定案"}
+                <div className="row" style={{ gap: 6 }}>
+                  <span className="eyebrow">討論項目與解決狀態</span>
+                  {selected.status === "resolved" && selected.resolved_by ? (
+                    <span className="small muted">（由 {selected.resolved_by} 確認解決）</span>
+                  ) : null}
+                </div>
+                {canResolve ? (
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => (selected.status === "resolved" ? setConfirmReopen(true) : void props.onToggleStatus(selected.id))}
+                  >
+                    {selected.status === "resolved" ? "重開討論" : "標記已解決"}
                   </button>
                 ) : null}
               </div>
@@ -154,12 +191,35 @@ export function DiscussionsPanel(props: {
             <input className="input" required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
           </label>
           <label className="small">
+            關聯專題階段（選填，與甘特圖雙向同步）
+            <select className="select" value={newPhaseId} onChange={(e) => setNewPhaseId(e.target.value)}>
+              <option value="">跨階段綜合討論（不限定階段）</option>
+              {props.phases.map((ph) => (
+                <option key={ph.id} value={ph.id}>{ph.title}</option>
+              ))}
+            </select>
+          </label>
+          <label className="small">
             討論子項目（每行一項）
             <textarea className="textarea" value={newItemsText} onChange={(e) => setNewItemsText(e.target.value)} />
           </label>
           <button type="submit" className="btn btn-primary">建立討論串</button>
         </form>
       </ModalShell>
+
+      <ConfirmDialog
+        open={confirmReopen}
+        title="確認重開討論串"
+        message={`確定要將「${selected?.title ?? ""}」重新開啟為待解決狀態嗎？`}
+        detailNote="若此討論已關聯專題階段，甘特圖與總覽路線圖將同步顯示「討論待解決」。"
+        confirmLabel="確認重開"
+        danger={false}
+        onCancel={() => setConfirmReopen(false)}
+        onConfirm={() => {
+          if (selected) void props.onToggleStatus(selected.id);
+          setConfirmReopen(false);
+        }}
+      />
     </>
   );
 }

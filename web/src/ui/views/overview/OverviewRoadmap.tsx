@@ -2,8 +2,9 @@
  * @file Brainie-style milestone/phase roadmap (.path + .ring) and recent Audit Log stream.
  */
 import { computePhaseBar } from "../../../domain/calendar.ts";
+import { summarizePhaseDiscussions } from "../../../domain/phaseDiscussions.ts";
 import { resolvePhaseExecutionState } from "../../../domain/phaseState.ts";
-import type { AuditLogEntry, Phase, ProjectSettings } from "../../../domain/types.ts";
+import type { AuditLogEntry, Discussion, Phase, ProjectSettings } from "../../../domain/types.ts";
 
 /**
  * Render the Brainie-style vertical phase & milestone roadmap plus recent audit feed.
@@ -13,6 +14,7 @@ import type { AuditLogEntry, Phase, ProjectSettings } from "../../../domain/type
  */
 export function OverviewRoadmap(props: {
   readonly phases: readonly Phase[];
+  readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
   readonly logs: readonly AuditLogEntry[];
@@ -37,6 +39,7 @@ export function OverviewRoadmap(props: {
           {props.phases.map((phase) => {
             const bar = computePhaseBar(phase, props.settings.project_start_date, props.settings.project_end_date);
             const state = resolvePhaseExecutionState(phase, props.todayDate);
+            const disc = summarizePhaseDiscussions(phase.id, props.discussions);
             const dashOffset = Math.round(119 * (1 - bar.completionPct / 100));
             return (
               <li key={phase.id} className={state.isActive ? "current" : ""}>
@@ -51,10 +54,14 @@ export function OverviewRoadmap(props: {
                   <div className="path-title">{phase.title}</div>
                   <div className="path-meta">
                     {phase.start_date} ~ {phase.end_date} · 細項 {bar.doneCount}/{bar.totalCount}
+                    {disc.threads.length ? ` · 討論 ${disc.totalReplies} 則` : ""}
                     {state.code === "early_started" && phase.started_by ? ` · ${phase.started_by} 提前啟動` : ""}
                   </div>
                 </div>
-                <span className={`pill-tag ${state.pillTone}`}>{state.label}</span>
+                <div className="row" style={{ gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  <span className={`pill-tag ${state.pillTone}`}>{state.label}</span>
+                  <span className={`pill-tag ${disc.tone}`}>{disc.label}</span>
+                </div>
               </li>
             );
           })}

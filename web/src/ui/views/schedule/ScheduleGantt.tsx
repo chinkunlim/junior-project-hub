@@ -4,9 +4,11 @@
  */
 import { useState } from "react";
 import { computePhaseBar, computeProjectSpanMetrics } from "../../../domain/calendar.ts";
+import { summarizePhaseDiscussions, type PhaseDiscussionSummary } from "../../../domain/phaseDiscussions.ts";
 import { resolvePhaseExecutionState, type PhaseExecutionState } from "../../../domain/phaseState.ts";
-import type { Phase, ProjectSettings, Task } from "../../../domain/types.ts";
+import type { Discussion, Phase, ProjectSettings, Task } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { PhaseDiscussionBox } from "./PhaseDiscussionBox.tsx";
 
 /**
  * Render status pill and early-start CTA buttons inside a Gantt phase header.
@@ -15,6 +17,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
  */
 function PhaseRowHeaderActions(props: {
   readonly state: PhaseExecutionState;
+  readonly discSummary: PhaseDiscussionSummary;
   readonly canStartEarly: boolean;
   readonly expanded: boolean;
   readonly onStartEarly: () => void;
@@ -22,6 +25,9 @@ function PhaseRowHeaderActions(props: {
   return (
     <div className="row" style={{ gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
       <span className={`pill-tag ${props.state.pillTone}`}>{props.state.label}</span>
+      <span className={`pill-tag ${props.discSummary.tone}`}>
+        {props.discSummary.label}{props.discSummary.totalReplies ? ` (${props.discSummary.totalReplies})` : ""}
+      </span>
       {props.state.canStartEarly && props.canStartEarly ? (
         <button
           type="button"
@@ -49,11 +55,16 @@ function PhaseRowHeaderActions(props: {
 function PhaseExpandedBody(props: {
   readonly phase: Phase;
   readonly linkedTasks: readonly Task[];
+  readonly discussions: readonly Discussion[];
   readonly state: PhaseExecutionState;
   readonly canStartEarly: boolean;
+  readonly canResolveDiscussion: boolean;
   readonly onToggleChecklist: (itemId: string) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
   readonly onRevertEarly: () => void;
+  readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
+  readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
+  readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
 }) {
   const [reason, setReason] = useState(props.phase.blocked_reason);
   const [confirmRevert, setConfirmRevert] = useState(false);
@@ -98,6 +109,15 @@ function PhaseExpandedBody(props: {
         </button>
       </div>
 
+      <PhaseDiscussionBox
+        phase={props.phase}
+        discussions={props.discussions}
+        canResolve={props.canResolveDiscussion}
+        onCreateDiscussion={props.onCreateDiscussion}
+        onAddReply={props.onAddDiscussionReply}
+        onToggleStatus={props.onToggleDiscussionStatus}
+      />
+
       <ConfirmDialog
         open={confirmRevert}
         title="確認恢復為未來階段"
@@ -123,17 +143,23 @@ function PhaseExpandedBody(props: {
 function PhaseGanttRow(props: {
   readonly phase: Phase;
   readonly linkedTasks: readonly Task[];
+  readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
   readonly canStartEarly: boolean;
+  readonly canResolveDiscussion: boolean;
   readonly expanded: boolean;
   readonly onToggleExpand: () => void;
   readonly onToggleChecklist: (itemId: string) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
   readonly onToggleEarlyStart: (started: boolean) => void;
+  readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
+  readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
+  readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
 }) {
   const bar = computePhaseBar(props.phase, props.settings.project_start_date, props.settings.project_end_date);
   const state = resolvePhaseExecutionState(props.phase, props.todayDate);
+  const discSummary = summarizePhaseDiscussions(props.phase.id, props.discussions);
 
   return (
     <div className="subcard stack" style={{ gap: 10 }}>
@@ -146,6 +172,7 @@ function PhaseGanttRow(props: {
         </div>
         <PhaseRowHeaderActions
           state={state}
+          discSummary={discSummary}
           canStartEarly={props.canStartEarly}
           expanded={props.expanded}
           onStartEarly={() => props.onToggleEarlyStart(true)}
@@ -163,11 +190,16 @@ function PhaseGanttRow(props: {
         <PhaseExpandedBody
           phase={props.phase}
           linkedTasks={props.linkedTasks}
+          discussions={props.discussions}
           state={state}
           canStartEarly={props.canStartEarly}
+          canResolveDiscussion={props.canResolveDiscussion}
           onToggleChecklist={props.onToggleChecklist}
           onToggleBlocked={props.onToggleBlocked}
           onRevertEarly={() => props.onToggleEarlyStart(false)}
+          onCreateDiscussion={props.onCreateDiscussion}
+          onAddDiscussionReply={props.onAddDiscussionReply}
+          onToggleDiscussionStatus={props.onToggleDiscussionStatus}
         />
       ) : null}
     </div>
@@ -182,12 +214,17 @@ function PhaseGanttRow(props: {
 export function ScheduleGanttPanel(props: {
   readonly phases: readonly Phase[];
   readonly tasks: readonly Task[];
+  readonly discussions: readonly Discussion[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
   readonly canStartEarly: boolean;
+  readonly canResolveDiscussion: boolean;
   readonly onToggleChecklist: (phaseId: string, itemId: string) => void;
   readonly onToggleBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onToggleEarlyStart: (phaseId: string, started: boolean) => void;
+  readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
+  readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
+  readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
 }) {
   const [expandedId, setExpandedId] = useState<string>(props.phases[1]?.id ?? props.phases[0]?.id ?? "");
   const span = computeProjectSpanMetrics(props.settings.project_start_date, props.settings.project_end_date, props.todayDate);
@@ -217,9 +254,11 @@ export function ScheduleGanttPanel(props: {
           key={phase.id}
           phase={phase}
           linkedTasks={props.tasks.filter((t) => t.phase_id === phase.id)}
+          discussions={props.discussions.filter((d) => d.phase_id === phase.id)}
           settings={props.settings}
           todayDate={props.todayDate}
           canStartEarly={props.canStartEarly}
+          canResolveDiscussion={props.canResolveDiscussion}
           expanded={expandedId === phase.id}
           onToggleExpand={() => setExpandedId(expandedId === phase.id ? "" : phase.id)}
           onToggleChecklist={(itemId) => props.onToggleChecklist(phase.id, itemId)}
@@ -228,6 +267,9 @@ export function ScheduleGanttPanel(props: {
             props.onToggleEarlyStart(phase.id, started);
             if (started) setExpandedId(phase.id);
           }}
+          onCreateDiscussion={props.onCreateDiscussion}
+          onAddDiscussionReply={props.onAddDiscussionReply}
+          onToggleDiscussionStatus={props.onToggleDiscussionStatus}
         />
       ))}
     </div>

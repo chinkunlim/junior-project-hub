@@ -4,6 +4,7 @@
 import { isActiveRecord } from "./archive.ts";
 import { pickDailyQuote } from "./greetings.ts";
 import { computePhaseBar } from "./calendar.ts";
+import { summarizePhaseDiscussions } from "./phaseDiscussions.ts";
 import type { EmailOutboxItem, HubDataset, MemberProfile, ReportSectionKey } from "./types.ts";
 
 export interface ReportSectionMeta {
@@ -67,7 +68,9 @@ function renderPhaseProgressSection(dataset: HubDataset): string {
     );
     const blockNote = phase.blocked ? ` [卡關: ${phase.blocked_reason || "待排除"}]` : "";
     const earlyNote = phase.started_early && bar.completionPct < 100 ? " [提前執行中]" : "";
-    lines.push(`- **${phase.title}**：${bar.doneCount}/${bar.totalCount} (${bar.completionPct}%)${earlyNote}${blockNote}`);
+    const discSummary = summarizePhaseDiscussions(phase.id, dataset.discussions);
+    const discNote = discSummary.threads.length ? ` [${discSummary.label}]` : "";
+    lines.push(`- **${phase.title}**：${bar.doneCount}/${bar.totalCount} (${bar.completionPct}%)${earlyNote}${blockNote}${discNote}`);
   }
   return lines.join("\n");
 }

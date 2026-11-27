@@ -89,3 +89,13 @@ test("Supabase migration 003_soft_delete_archive.sql non-destructively adds arch
     assert.match(m003, new RegExp(`ALTER TABLE public\\.${tbl}[\\s\\S]*?ADD COLUMN IF NOT EXISTS archived_by`, "i"));
   }
 });
+
+test("Supabase migration 004_discussion_phase_link.sql non-destructively adds phase_id and resolved tracking", () => {
+  const schema = readSql("supabase/schema.sql");
+  const m004 = readSql("supabase/migrations/004_discussion_phase_link.sql");
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.discussions[\s\S]*?phase_id\s+TEXT/i);
+  assert.match(m004, /ALTER TABLE public\.discussions/i);
+  assert.match(m004, /ADD COLUMN IF NOT EXISTS phase_id/i);
+  assert.match(m004, /ADD COLUMN IF NOT EXISTS resolved_by/i);
+  assert.match(m004, /ADD COLUMN IF NOT EXISTS resolved_at/i);
+});

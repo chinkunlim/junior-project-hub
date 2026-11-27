@@ -161,7 +161,8 @@ junior-project-hub/
 │   ├── migrations/
 │   │   ├── 001_init.sql
 │   │   ├── 002_phase_early_start.sql
-│   │   └── 003_soft_delete_archive.sql
+│   │   ├── 003_soft_delete_archive.sql
+│   │   └── 004_discussion_phase_link.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
@@ -200,6 +201,7 @@ junior-project-hub/
 │   │   │   ├── greetings.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── permissions.ts
+│   │   │   ├── phaseDiscussions.ts
 │   │   │   ├── phaseState.ts
 │   │   │   ├── reports.ts
 │   │   │   └── types.ts
@@ -242,6 +244,7 @@ junior-project-hub/
 │   │   │       │   └── ResourcesView.tsx
 │   │   │       ├── schedule/
 │   │   │       │   ├── AdvisorMeetingPanel.tsx
+│   │   │       │   ├── PhaseDiscussionBox.tsx
 │   │   │       │   ├── ScheduleCalendarPanels.tsx
 │   │   │       │   ├── ScheduleGantt.tsx
 │   │   │       │   └── ScheduleView.tsx

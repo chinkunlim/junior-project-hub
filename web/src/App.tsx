@@ -84,6 +84,9 @@ function ActiveWorkspaceView(ctx: {
         onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態")}
         onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段")}
+        onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已開啟階段討論串")}
+        onAddDiscussionReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出階段討論回覆")}
+        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已同步更新討論解決狀態")}
         onCreateEvent={(inp) => app.runAction(() => app.repo.createScheduleEvent(inp), "已新增行程並寫入 Audit Log")}
         onToggleEventChecklist={(eId, iId) => void app.runAction(() => app.repo.toggleEventChecklistItem(eId, iId))}
         onSaveFeedback={(eId, fb) => void app.runAction(() => app.repo.updateEventFeedback(eId, fb), "已儲存指導老師回饋")}
@@ -97,9 +100,9 @@ function ActiveWorkspaceView(ctx: {
         user={user}
         onCreateMeeting={(inp) => app.runAction(() => app.repo.createMeetingNote(inp), "已歸檔會議紀錄")}
         onConvertAction={(mId, aId) => app.runAction(() => app.repo.convertActionItemToTask(mId, aId), "已將 Action Item 轉為任務")}
-        onCreateDiscussion={(t, items) => app.runAction(() => app.repo.createDiscussion(t, items), "已發起討論議題")}
+        onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已發起討論議題")}
         onAddReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出討論回覆")}
-        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已更新討論狀態")}
+        onToggleDiscussionStatus={(dId) => app.runAction(() => app.repo.toggleDiscussionStatus(dId), "已更新討論解決狀態")}
         onConvertDiscussionToTask={(dId, txt) => app.runAction(() => app.repo.convertDiscussionToTask(dId, txt), "已將討論項目轉為任務")}
         onCreateAnnouncement={(inp) => app.runAction(() => app.repo.createAnnouncement(inp), "已發佈公告")}
         onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態")}

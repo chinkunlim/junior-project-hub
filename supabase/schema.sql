@@ -157,7 +157,10 @@ CREATE TABLE IF NOT EXISTS public.discussions (
   items JSONB NOT NULL DEFAULT '[]'::jsonb,
   replies JSONB NOT NULL DEFAULT '[]'::jsonb,
   converted_task_ids TEXT[] NOT NULL DEFAULT '{}',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  phase_id TEXT REFERENCES public.phases(id) ON DELETE SET NULL,
+  resolved_by TEXT,
+  resolved_at TIMESTAMPTZ
 );
 
 -- 10. Announcements

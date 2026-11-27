@@ -274,10 +274,11 @@ export class DemoRepository implements HubRepository {
    * Create a cross-task discussion thread.
    * @param title Topic title.
    * @param items Decision items list.
+   * @param phaseId Optional linked project phase ID.
    * @returns Created Discussion.
    */
-  async createDiscussion(title: string, items: readonly string[]): Promise<Discussion> {
-    const res = applyCreateDiscussion(this.dataset, this.requireActor(), title, items);
+  async createDiscussion(title: string, items: readonly string[], phaseId: string | null = null): Promise<Discussion> {
+    const res = applyCreateDiscussion(this.dataset, this.requireActor(), title, items, phaseId);
     this.save(res.next);
     return res.disc;
   }
@@ -296,7 +297,7 @@ export class DemoRepository implements HubRepository {
    * @param discussionId Target discussion ID.
    */
   async toggleDiscussionStatus(discussionId: string): Promise<void> {
-    this.save(applyUpdateDiscussion(this.dataset, requirePerm(this.actor(), "meetings.manage", "定案討論議題"), discussionId, null));
+    this.save(applyUpdateDiscussion(this.dataset, this.requireActor(), discussionId, null));
   }
 
   /**

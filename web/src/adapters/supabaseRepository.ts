@@ -251,12 +251,14 @@ export class SupabaseRepository implements HubRepository {
    * Create a discussion thread.
    * @param title Topic title.
    * @param items Decision points.
+   * @param phaseId Optional linked project phase ID.
    * @returns Created Discussion.
    */
-  async createDiscussion(title: string, items: readonly string[]): Promise<Discussion> {
+  async createDiscussion(title: string, items: readonly string[], phaseId: string | null = null): Promise<Discussion> {
     const session = await this.getSession();
     const res = await this.client.from("discussions").insert({
       title, author_email: session?.user.email ?? "", status: "open", items, replies: [], converted_task_ids: [],
+      phase_id: phaseId ?? null,
     }).select("*").single();
     return unwrapSupabase("discussions.insert", res) as Discussion;
   }
@@ -281,8 +283,14 @@ export class SupabaseRepository implements HubRepository {
    * @param discussionId Discussion ID.
    */
   async toggleDiscussionStatus(discussionId: string): Promise<void> {
+    const session = await this.getSession();
     const disc = unwrapSupabase("discussions.get", await this.client.from("discussions").select("*").eq("id", discussionId).single()) as Discussion;
-    unwrapSupabase("discussions.status", await this.client.from("discussions").update({ status: disc.status === "open" ? "resolved" : "open" }).eq("id", discussionId));
+    const nextStatus = disc.status === "open" ? "resolved" : "open";
+    unwrapSupabase("discussions.status", await this.client.from("discussions").update({
+      status: nextStatus,
+      resolved_by: nextStatus === "resolved" ? session?.user.display_name ?? null : null,
+      resolved_at: nextStatus === "resolved" ? new Date().toISOString() : null,
+    }).eq("id", discussionId));
   }
 
   /**

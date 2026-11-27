@@ -12,6 +12,7 @@ import { buildInitialDemoDataset } from "../web/src/adapters/seedBuilder.ts";
 import { formatGreeting, pickDailyQuote, resolveTimePeriod } from "../web/src/domain/greetings.ts";
 import { buildGoogleCalendarUrl, computePhaseBar, computeProjectSpanMetrics, generateIcsContent } from "../web/src/domain/calendar.ts";
 import { resolvePhaseExecutionState } from "../web/src/domain/phaseState.ts";
+import { summarizePhaseDiscussions } from "../web/src/domain/phaseDiscussions.ts";
 import { filterActiveDataset } from "../web/src/domain/archive.ts";
 import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
 import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
@@ -376,4 +377,44 @@ test("Soft-delete archiving keeps records in DB/storage while hiding from UI & r
   assert.equal(profile.responsibility, "量表與 IRB 雙向同步負責");
   assert.equal(profile.role, "admin");
   assert.equal(profile.permissions["settings.manage"], true);
+});
+
+test("Per-Phase Discussions: every phase has a linked discussion with bidirectional resolution tracking", async () => {
+  const ds = buildInitialDemoDataset(SEED);
+  for (const ph of ds.phases) {
+    assert.ok(ds.discussions.some((d) => d.phase_id === ph.id), `phase ${ph.id} must have a linked discussion`);
+  }
+
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+
+  const created = await repo.createDiscussion("階段三前置討論", ["確認提示詞安全邊界"], "phase-3");
+  assert.equal(created.phase_id, "phase-3");
+
+  await repo.addDiscussionReply(created.id, "已完成初步安全規則確認");
+  const openDs = await repo.getDataset();
+  const openSummary = summarizePhaseDiscussions("phase-3", openDs.discussions);
+  assert.equal(openSummary.label, "討論待解決");
+  assert.ok(openSummary.openCount >= 1);
+  assert.ok(openSummary.totalReplies >= 1);
+  assert.ok(buildProgressReportMarkdown(openDs, "weekly", "2026-11-27").includes("討論待解決"));
+
+  // Resolve all open phase-3 discussions bidirectionally
+  for (const th of openSummary.threads.filter((t) => t.status === "open")) {
+    await repo.toggleDiscussionStatus(th.id);
+  }
+  const resolvedDs = await repo.getDataset();
+  const resolvedSummary = summarizePhaseDiscussions("phase-3", resolvedDs.discussions);
+  assert.equal(resolvedSummary.label, "討論已解決");
+  assert.equal(resolvedSummary.openCount, 0);
+  assert.equal(resolvedSummary.primary.resolved_by, "王小明");
+  assert.ok(resolvedDs.audit_logs.some((a) => a.module === "discussions" && a.action === "status_change"));
+
+  // Legacy migration backfills phase discussions without wiping existing threads
+  const legacy = { schema_version: 0, discussions: [{ id: "d-old", title: "舊討論", author_email: "s001@example.edu", status: "open", items: [], replies: [], converted_task_ids: [], created_at: "2026-11-01T00:00:00Z" }] };
+  const migrated = migrateHubDataset(legacy, ds);
+  assert.ok(migrated.discussions.some((d) => d.id === "d-old"));
+  for (const ph of migrated.phases) {
+    assert.ok(migrated.discussions.some((d) => d.phase_id === ph.id));
+  }
 });

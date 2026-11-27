@@ -21,7 +21,7 @@ export function MeetingsView(props: {
   readonly user: MemberProfile;
   readonly onCreateMeeting: (input: CreateMeetingInput) => Promise<void>;
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
-  readonly onCreateDiscussion: (title: string, items: readonly string[]) => Promise<void>;
+  readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
   readonly onConvertDiscussionToTask: (discussionId: string, itemText: string) => Promise<void>;
@@ -57,6 +57,7 @@ export function MeetingsView(props: {
       {tab === "discussions" ? (
         <DiscussionsPanel
           discussions={props.dataset.discussions}
+          phases={props.dataset.phases}
           tasks={props.dataset.tasks}
           user={props.user}
           onCreateDiscussion={props.onCreateDiscussion}

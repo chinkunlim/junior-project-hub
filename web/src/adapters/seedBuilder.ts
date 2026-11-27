@@ -2,6 +2,7 @@
  * @file Seed dataset builder transforming seed/project-seed.json into a ready-to-use Demo HubDataset.
  */
 import { createLogger } from "../config/logger.ts";
+import { buildDefaultPhaseDiscussions } from "../domain/phaseDiscussions.ts";
 import { DEFAULT_ROLE_TEMPLATES, resolveRolePermissions } from "../domain/permissions.ts";
 import { buildProgressReportMarkdown } from "../domain/reports.ts";
 import type {
@@ -166,9 +167,9 @@ function parseSeedArrays(rawSeed: Record<string, unknown>): {
       body: "第 3 項量表授權我週五前會整理好目前回覆狀態，Meeting 時直接向王老師報告。",
       created_at: "2026-11-26T13:20:00Z",
     }],
-    converted_task_ids: [], created_at: "2026-11-21T10:00:00Z",
+    converted_task_ids: [], created_at: "2026-11-21T10:00:00Z", phase_id: null, resolved_by: null, resolved_at: null,
   }));
-  return { phases, events, discussions };
+  return { phases, events, discussions: buildDefaultPhaseDiscussions(phases, discussions) };
 }
 
 /**

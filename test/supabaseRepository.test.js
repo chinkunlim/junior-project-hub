@@ -168,6 +168,10 @@ test("SupabaseRepository archives via UPDATE archived_at instead of hard DELETE 
           data: { email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", is_active: true, permissions: {} },
           error: null,
         }),
+        single: async () => ({
+          data: table === "discussions" ? { id: "disc-phase-3", status: "open", phase_id: "phase-3" } : {},
+          error: null,
+        }),
         then: (res, rej) => Promise.resolve({ data: [], error: null }).then(res, rej),
       };
       return chain;
@@ -185,4 +189,11 @@ test("SupabaseRepository archives via UPDATE archived_at instead of hard DELETE 
   await repo.updateEventFeedback("evt-1", "老師回饋雙向同步");
   assert.equal(calls.some((c) => c.op === "update" && c.table === "schedule_events" && c.patch.feedback === "老師回饋雙向同步"), true);
   assert.equal(calls.some((c) => c.op === "update" && c.table === "meeting_notes" && c.patch.advisor_feedback === "老師回饋雙向同步"), true);
+
+  await repo.createDiscussion("階段三討論", ["確認提示詞"], "phase-3");
+  assert.equal(calls.some((c) => c.op === "insert" && c.table === "discussions" && c.row.phase_id === "phase-3"), true);
+  await repo.toggleDiscussionStatus("disc-phase-3");
+  const discStatusCall = calls.find((c) => c.op === "update" && c.table === "discussions" && c.patch.status === "resolved");
+  assert.equal(discStatusCall.patch.resolved_by, "王小明");
+  assert.ok(discStatusCall.patch.resolved_at);
 });

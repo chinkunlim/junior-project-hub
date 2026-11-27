@@ -115,6 +115,7 @@ export function applyCreateMeeting(
  * @param actor Active member.
  * @param title Topic title.
  * @param items Decision points.
+ * @param phaseId Optional linked project phase ID.
  * @returns Tuple of updated dataset and created Discussion.
  */
 export function applyCreateDiscussion(
@@ -122,14 +123,16 @@ export function applyCreateDiscussion(
   actor: MemberProfile,
   title: string,
   items: readonly string[],
+  phaseId: string | null = null,
 ): { readonly next: HubDataset; readonly disc: Discussion } {
   const disc: Discussion = {
     id: nextId("disc"), title: title.trim(), author_email: actor.email, status: "open",
     items: [...items], replies: [], converted_task_ids: [], created_at: new Date().toISOString(),
+    phase_id: phaseId ?? null, resolved_by: null, resolved_at: null,
   };
   const next = appendAudit({ ...dataset, discussions: [disc, ...dataset.discussions] }, actor, {
     module: "discussions", action: "create", target_id: disc.id, target_title: disc.title,
-    before_data: null, after_data: { items: disc.items }, summary: `發起討論「${disc.title}」`,
+    before_data: null, after_data: { items: disc.items, phase_id: disc.phase_id }, summary: `發起討論「${disc.title}」`,
   });
   return { next, disc };
 }
@@ -312,11 +315,19 @@ export function applyUpdateDiscussion(
       before_data: null, after_data: { reply: reply.body }, summary: `回覆討論「${target.title}」`,
     });
   }
+  if (!hasPermission(actor, "meetings.manage") && !hasPermission(actor, "tasks.edit_own")) {
+    throw new Error("權限不足：無法變更討論解決狀態。");
+  }
   const nextStatus = target.status === "open" ? "resolved" : "open";
-  const discussions = dataset.discussions.map((d) => (d.id === discussionId ? { ...d, status: nextStatus as Discussion["status"] } : d));
+  const resolvedBy = nextStatus === "resolved" ? actor.display_name : null;
+  const resolvedAt = nextStatus === "resolved" ? new Date().toISOString() : null;
+  const discussions = dataset.discussions.map((d) => (
+    d.id === discussionId ? { ...d, status: nextStatus as Discussion["status"], resolved_by: resolvedBy, resolved_at: resolvedAt } : d
+  ));
   return appendAudit({ ...dataset, discussions }, actor, {
     module: "discussions", action: "status_change", target_id: target.id, target_title: target.title,
-    before_data: { status: target.status }, after_data: { status: nextStatus }, summary: `將討論「${target.title}」標記為 ${nextStatus}`,
+    before_data: { status: target.status }, after_data: { status: nextStatus, resolved_by: resolvedBy },
+    summary: `將討論「${target.title}」標記為 ${nextStatus === "resolved" ? "已解決" : "待解決"}`,
   });
 }
 

@@ -1,6 +1,7 @@
 /**
  * @file Non-destructive schema migration for Demo Mode localStorage and JSON backup imports.
  */
+import { buildDefaultPhaseDiscussions } from "./phaseDiscussions.ts";
 import type { HubDataset, Phase } from "./types.ts";
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -70,16 +71,18 @@ function mergeReportSettings(
 export function migrateHubDataset(raw: unknown, defaults: HubDataset): HubDataset {
   if (!raw || typeof raw !== "object") return defaults;
   const src = raw as Partial<HubDataset>;
+  const phases = normalizePhases(src.phases, defaults.phases);
+  const baseDiscussions = Array.isArray(src.discussions) ? src.discussions : defaults.discussions;
   return {
     schema_version: CURRENT_SCHEMA_VERSION,
     project_settings: mergeProjectSettings(src.project_settings, defaults.project_settings),
     allowed_emails: src.allowed_emails?.length ? src.allowed_emails : defaults.allowed_emails,
     member_profiles: src.member_profiles?.length ? src.member_profiles : defaults.member_profiles,
     role_templates: src.role_templates?.length ? src.role_templates : defaults.role_templates,
-    phases: normalizePhases(src.phases, defaults.phases),
+    phases,
     tasks: Array.isArray(src.tasks) ? src.tasks : defaults.tasks,
     task_comments: Array.isArray(src.task_comments) ? src.task_comments : defaults.task_comments,
-    discussions: Array.isArray(src.discussions) ? src.discussions : defaults.discussions,
+    discussions: buildDefaultPhaseDiscussions(phases, baseDiscussions),
     schedule_events: Array.isArray(src.schedule_events) ? src.schedule_events : defaults.schedule_events,
     meeting_notes: Array.isArray(src.meeting_notes) ? src.meeting_notes : defaults.meeting_notes,
     announcements: Array.isArray(src.announcements) ? src.announcements : defaults.announcements,

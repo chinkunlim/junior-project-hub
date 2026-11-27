@@ -109,7 +109,7 @@ export interface HubRepository {
   updateEventFeedback: (eventId: string, feedback: string) => Promise<void>;
   createMeetingNote: (input: CreateMeetingInput) => Promise<MeetingNote>;
   convertActionItemToTask: (meetingId: string, actionItemId: string) => Promise<Task>;
-  createDiscussion: (title: string, items: readonly string[]) => Promise<Discussion>;
+  createDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<Discussion>;
   addDiscussionReply: (discussionId: string, body: string) => Promise<void>;
   toggleDiscussionStatus: (discussionId: string) => Promise<void>;
   convertDiscussionToTask: (discussionId: string, itemText: string) => Promise<Task>;

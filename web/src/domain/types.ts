@@ -175,6 +175,9 @@ export interface Discussion {
   readonly replies: readonly DiscussionReply[];
   readonly converted_task_ids: readonly string[];
   readonly created_at: string;
+  readonly phase_id?: string | null;
+  readonly resolved_by?: string | null;
+  readonly resolved_at?: string | null;
 }
 
 export interface EventChecklistItem {
