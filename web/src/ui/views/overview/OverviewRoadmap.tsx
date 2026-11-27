@@ -5,6 +5,7 @@ import { computePhaseBar } from "../../../domain/calendar.ts";
 import { summarizePhaseDiscussions } from "../../../domain/phaseDiscussions.ts";
 import { resolvePhaseExecutionState } from "../../../domain/phaseState.ts";
 import type { AuditLogEntry, Discussion, Phase, ProjectSettings } from "../../../domain/types.ts";
+import { MonsterMoodMark } from "../../components/Icons.tsx";
 
 /**
  * Render the Brainie-style vertical phase & milestone roadmap plus recent audit feed.
@@ -23,9 +24,9 @@ export function OverviewRoadmap(props: {
 }) {
 
   return (
-    <div className="grid-2 wide-left section-gap">
+    <div className="grid-2 wide-left section-gap lab-split-4-8">
       <div className="card">
-        <div className="card-head">
+        <div className="card-head lab-sticky-head">
           <div>
             <div className="eyebrow">六階段路線圖與細項進度</div>
             <div className="h2">專題推進路徑（{props.settings.project_start_date} → {props.settings.project_end_date}）</div>
@@ -60,7 +61,10 @@ export function OverviewRoadmap(props: {
                 </div>
                 <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
                   <span className="meta-text">{disc.label}</span>
-                  <span className={`pill-tag ${state.pillTone}`}>{state.label}</span>
+                  <span className={`pill-tag ${state.pillTone}`}>
+                    <MonsterMoodMark mood={bar.completionPct === 100 ? "done" : state.code === "in_progress" || state.code === "early_started" ? "working" : "idle"} size={13} />
+                    {state.label}
+                  </span>
                 </div>
               </li>
             );

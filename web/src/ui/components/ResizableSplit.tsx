@@ -13,12 +13,26 @@ export function ResizableSplit(props: {
   readonly main: ReactNode;
   readonly side: ReactNode;
   readonly initialPct?: number;
+  readonly defaultCollapsed?: boolean;
+  readonly collapsed?: boolean;
+  readonly onCollapsedChange?: (collapsed: boolean) => void;
+  readonly hideFloatingToggle?: boolean;
   readonly onWidthChange?: (pct: number) => void;
   readonly restoreLabel?: string;
 }) {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [sidePct, setSidePct] = useState(props.initialPct ?? 36);
-  const [collapsed, setCollapsed] = useState(false);
+  const [internalCollapsed, setInternalCollapsed] = useState(Boolean(props.defaultCollapsed));
+  const collapsed = props.collapsed ?? internalCollapsed;
+
+  /**
+   * Update split collapsed state for both controlled and uncontrolled callers.
+   * @param next Next collapsed boolean.
+   */
+  const updateCollapsed = (next: boolean) => {
+    if (props.onCollapsedChange) props.onCollapsedChange(next);
+    else setInternalCollapsed(next);
+  };
 
   /**
    * Handle pointer drag on the divider to adjust right column percentage.
@@ -75,7 +89,7 @@ export function ResizableSplit(props: {
             type="button"
             className="col-toggle"
             aria-label="收合右側面板"
-            onClick={() => setCollapsed(true)}
+            onClick={() => updateCollapsed(true)}
           >
             <Icon name="chevronRight" />
           </button>
@@ -83,9 +97,24 @@ export function ResizableSplit(props: {
         <div className="side-col">{props.side}</div>
       </div>
 
-      {collapsed ? (
-        <button type="button" className="side-fab" onClick={() => setCollapsed(false)}>
-          {props.restoreLabel || "展開右側檢查面板"}
+      {!props.hideFloatingToggle ? (
+        <button
+          type="button"
+          className="side-fab"
+          aria-label={collapsed ? "展開右側檢查面板" : "收合右側檢查面板"}
+          onClick={() => updateCollapsed(!collapsed)}
+        >
+          {collapsed ? (
+            <>
+              <Icon name="chevronLeft" />
+              <span>{props.restoreLabel || "展開右側檢查面板"}</span>
+            </>
+          ) : (
+            <>
+              <span>收合檢查器</span>
+              <Icon name="chevronRight" />
+            </>
+          )}
         </button>
       ) : null}
     </>

@@ -108,11 +108,8 @@ export function DiscussionsPanel(props: {
                 <button
                   key={disc.id}
                   type="button"
-                  className="subcard stack"
-                  style={{
-                    textAlign: "left",
-                    outline: selected?.id === disc.id ? "2px solid var(--accent)" : undefined,
-                  }}
+                  className={`subcard stack${selected?.id === disc.id ? " is-selected" : ""}`}
+                  style={{ textAlign: "left" }}
                   onClick={() => setSelectedId(disc.id)}
                 >
                   <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>

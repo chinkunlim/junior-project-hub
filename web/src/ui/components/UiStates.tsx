@@ -2,6 +2,7 @@
  * @file Shared Loading, Empty, Error, Toast, and Modal shell components.
  */
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon, MonsterMark } from "./Icons.tsx";
 
 /**
@@ -61,8 +62,8 @@ export function ErrorBanner(props: { readonly message: string | null; readonly o
         <span className="small">{props.message}</span>
       </div>
       {props.onDismiss ? (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={props.onDismiss}>
-          關閉
+        <button type="button" className="btn btn-ghost btn-icon-circle" aria-label="關閉訊息" onClick={props.onDismiss}>
+          <Icon name="close" />
         </button>
       ) : null}
     </div>
@@ -96,11 +97,16 @@ function useModalAccessibility(
   containerRef: React.RefObject<HTMLDivElement | null>,
   onClose: () => void,
 ): void {
+  const onCloseRef = useRef(onClose);
+  const disableDismissRef = useRef(disableDismiss);
+  onCloseRef.current = onClose;
+  disableDismissRef.current = disableDismiss;
+
   useEffect(() => {
     if (!open) return undefined;
     const prevFocus = document.activeElement as HTMLElement | null;
     const focusables = containerRef.current?.querySelectorAll<HTMLElement>(
-      "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+      "input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex='-1'])",
     );
     focusables?.[0]?.focus();
     /**
@@ -108,7 +114,8 @@ function useModalAccessibility(
      * @param e Keyboard event.
      */
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !disableDismiss) { e.preventDefault(); onClose(); return; }
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape" && !disableDismissRef.current) { e.preventDefault(); onCloseRef.current(); return; }
       if (e.key !== "Tab" || !focusables || focusables.length === 0) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -117,7 +124,7 @@ function useModalAccessibility(
     };
     window.addEventListener("keydown", onKeyDown);
     return () => { window.removeEventListener("keydown", onKeyDown); prevFocus?.focus?.(); };
-  }, [open, disableDismiss, containerRef, onClose]);
+  }, [open, containerRef]);
 }
 
 /**
@@ -137,7 +144,7 @@ export function ModalShell(props: {
   const cardRef = useRef<HTMLDivElement | null>(null);
   useModalAccessibility(props.open, Boolean(props.disableDismiss), cardRef, props.onClose);
   if (!props.open) return null;
-  return (
+  const dialog = (
     <div
       className="modal-backdrop"
       role="dialog"
@@ -148,12 +155,13 @@ export function ModalShell(props: {
       <div className="modal-card stack" ref={cardRef}>
         <div className="card-head" style={{ marginBottom: 0 }}>
           <div className="h2">{props.title}</div>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={props.disableDismiss} onClick={props.onClose}>
-            關閉
+          <button type="button" className="btn btn-ghost btn-icon-circle" aria-label="關閉視窗" disabled={props.disableDismiss} onClick={props.onClose}>
+            <Icon name="close" />
           </button>
         </div>
         {props.children}
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(dialog, document.body) : dialog;
 }

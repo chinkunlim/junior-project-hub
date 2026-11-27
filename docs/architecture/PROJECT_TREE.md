@@ -239,6 +239,7 @@ junior-project-hub/
 │   │   │   ├── fonts.ts
 │   │   │   ├── globalSearch.ts
 │   │   │   ├── greetings.ts
+│   │   │   ├── holidays.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── notifications.ts
 │   │   │   ├── permissions.ts
@@ -253,10 +254,13 @@ junior-project-hub/
 │   │   │   │   ├── AiBundleModal.tsx
 │   │   │   │   ├── CommandPalette.tsx
 │   │   │   │   ├── ConfirmDialog.tsx
+│   │   │   │   ├── CustomSelect.tsx
 │   │   │   │   ├── DockNav.tsx
 │   │   │   │   ├── EditingConflictNotice.tsx
 │   │   │   │   ├── EnvironmentBanner.tsx
+│   │   │   │   ├── HolidayEffectsLayer.tsx
 │   │   │   │   ├── Icons.tsx
+│   │   │   │   ├── LabAmbientLayer.tsx
 │   │   │   │   ├── LoginGate.tsx
 │   │   │   │   ├── MentionTextarea.tsx
 │   │   │   │   ├── MonsterAvatarImg.tsx

@@ -89,7 +89,7 @@ export function ScheduleView(props: {
           {hasPermission(props.user, "schedule.manage") ? (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
               <Icon name="plus" />
-              新增行程 / Meeting
+              新增行程
             </button>
           ) : null}
         </div>
@@ -143,7 +143,13 @@ export function ScheduleView(props: {
         }
       />
 
-      <ScheduleCreateModal open={modalOpen} onClose={() => setModalOpen(false)} onCreate={props.onCreateEvent} />
+      <ScheduleCreateModal
+        open={modalOpen}
+        events={props.dataset.schedule_events}
+        members={props.dataset.member_profiles}
+        onClose={() => setModalOpen(false)}
+        onCreate={props.onCreateEvent}
+      />
     </section>
   );
 }

@@ -2,7 +2,8 @@
  * @file Workspace visual customization view (palettes, light/dark/auto, 3 Google Font styles, glass, and monster avatars).
  */
 import { GOOGLE_EN_FONTS, GOOGLE_ZH_FONTS } from "../../../domain/fonts.ts";
-import type { PaletteName, ThemeMode, UserPreferences, VisualStyle } from "../../../domain/types.ts";
+import { HOLIDAY_OPTIONS } from "../../../domain/holidays.ts";
+import type { HolidayEffectId, PaletteName, ThemeMode, UserPreferences, VisualStyle } from "../../../domain/types.ts";
 import { MonsterPickerGrid } from "../../components/MonsterPickerGrid.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 
@@ -12,6 +13,7 @@ const PALETTES: readonly { readonly id: PaletteName; readonly label: string }[] 
   { id: "espresso", label: "濃縮咖啡" },
   { id: "clay", label: "陶土紅" },
   { id: "indigo", label: "靛藍" },
+  { id: "paper", label: "暖紙實驗室" },
 ];
 
 /**
@@ -50,7 +52,7 @@ export function CustomizeView(props: {
           </div>
         </div>
 
-        <div className="grid-3" style={{ marginTop: 8 }}>
+        <div className="grid-2" style={{ marginTop: 8 }}>
           <div className="subcard stack" style={{ gap: 10 }}>
             <div style={{ fontWeight: 600, fontSize: 13.5 }}>明暗模式</div>
             <SegmentedControl
@@ -73,14 +75,17 @@ export function CustomizeView(props: {
                 { id: "flow", label: "認知心流" },
                 { id: "editorial", label: "編輯典藏" },
                 { id: "practice", label: "緊湊實戰" },
+                { id: "lab", label: "實驗室" },
               ]}
             />
             <div className="small muted">
-              {props.prefs.style === "editorial"
-                ? "正式學術襯線體（Playfair + Noto Serif TC）"
-                : props.prefs.style === "practice"
-                  ? "復古像素怪獸機（Silkscreen + DotGothic16 + 粉圓）"
-                  : "手寫怪獸筆記風（Fredoka + 芫荽體 Iansui）"}
+              {props.prefs.style === "lab"
+                ? "編輯感工作台（Noto Sans TC + JetBrains Mono）"
+                : props.prefs.style === "editorial"
+                  ? "正式學術襯線體（Playfair + Noto Serif TC）"
+                  : props.prefs.style === "practice"
+                    ? "復古像素怪獸機（Silkscreen + DotGothic16 + 粉圓）"
+                    : "手寫怪獸筆記風（Fredoka + 芫荽體 Iansui）"}
             </div>
           </div>
 
@@ -102,6 +107,28 @@ export function CustomizeView(props: {
               />
               預設展開左側 Dock 文字標籤
             </label>
+          </div>
+        </div>
+
+        <div className="subcard stack" style={{ gap: 10 }}>
+          <div style={{ fontWeight: 600, fontSize: 13.5 }}>節慶與學期特效（2026–2027 全期自動切換 / 手動預覽）</div>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            {HOLIDAY_OPTIONS.map((opt) => {
+              const active = (props.prefs.holiday_effect ?? "auto") === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`btn btn-sm ${active ? "btn-soft" : "btn-ghost"}`}
+                  onClick={() => void props.onUpdatePrefs({ holiday_effect: opt.id as HolidayEffectId })}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="small muted">
+            依日期自動啟用聖誕節（12/21–27 飄雪與燈串積雪）、期末考週（12 月末週）、跨年（12/31–1/2）、農曆新年（2/5–14）、元宵節（2/20–21）、春假（4/2–5）與結案衝刺（5/24–6/5）。
           </div>
         </div>
 

@@ -66,7 +66,9 @@ export function applyCreateEvent(
   input: CreateEventInput,
 ): { readonly next: HubDataset; readonly event: ScheduleEvent } {
   const evt: ScheduleEvent = {
-    id: nextId("evt"), event_type: input.event_type, title: input.title.trim(),
+    id: nextId("evt"), event_type: input.event_type,
+    event_type_label: input.event_type_label?.trim() || undefined,
+    title: input.title.trim(),
     start_at: input.start_at, end_at: input.end_at || input.start_at,
     location_or_meet: input.location_or_meet, agenda: input.agenda ?? "",
     feedback: "", checklist: input.checklist ?? [], status: "upcoming",

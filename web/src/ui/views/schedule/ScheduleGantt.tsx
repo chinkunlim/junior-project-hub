@@ -164,6 +164,19 @@ function PhaseExpandedBody(props: {
  * @param props Phase record, project settings, expanded state, and mutation callbacks.
  * @returns Phase Gantt card JSX.
  */
+/**
+ * Resolve semantic status color for a Gantt phase bar or timeline node.
+ * @param state Resolved phase execution state.
+ * @param completionPct Phase checklist completion percentage (0..100).
+ * @returns Hex color string for status encoding.
+ */
+function resolvePhaseColor(state: PhaseExecutionState, completionPct: number): string {
+  if (state.code === "blocked") return "#C53030";
+  if (completionPct === 100 || state.code === "completed") return "#2F855A";
+  if (state.code === "in_progress" || state.code === "early_started") return "#2B6CB0";
+  return "#94A3B8";
+}
+
 function PhaseGanttRow(props: {
   readonly phase: Phase;
   readonly userEmail: string;
@@ -190,13 +203,20 @@ function PhaseGanttRow(props: {
   const bar = computePhaseBar(props.phase, props.settings.project_start_date, props.settings.project_end_date);
   const state = resolvePhaseExecutionState(props.phase, props.todayDate);
   const discSummary = summarizePhaseDiscussions(props.phase.id, props.discussions);
+  const statusColor = resolvePhaseColor(state, bar.completionPct);
 
   return (
-    <div className="subcard stack" style={{ gap: 10 }}>
+    <div
+      className="subcard stack timeline-node"
+      style={{ gap: 10, borderLeft: `4px solid ${statusColor}`, ["--node-color" as string]: statusColor }}
+    >
       <div className="row" style={{ justifyContent: "space-between", cursor: "pointer" }} onClick={props.onToggleExpand}>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{props.phase.title}</div>
-          <div className="small mono muted">
+          <div className="row" style={{ gap: 8 }}>
+            <span className="status-dot" style={{ background: statusColor }} />
+            <span style={{ fontWeight: 700, fontSize: 14.5 }}>{props.phase.title}</span>
+          </div>
+          <div className="small mono muted" style={{ marginTop: 2 }}>
             {props.phase.start_date} ~ {props.phase.end_date} · 細項 {bar.doneCount}/{bar.totalCount} ({bar.completionPct}%)
           </div>
         </div>
@@ -209,10 +229,14 @@ function PhaseGanttRow(props: {
         />
       </div>
 
-      <div className="gantt-track" title={`時間位置 ${bar.leftPct}% ~ ${(bar.leftPct + bar.widthPct).toFixed(1)}%`}>
+      <div className="gantt-track" title={`時間位置 ${bar.leftPct}% ~ ${(bar.leftPct + bar.widthPct).toFixed(1)}% · 完成度 ${bar.completionPct}%`}>
         <div
           className="gantt-fill"
-          style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%`, opacity: bar.completionPct === 100 ? 1 : 0.78 }}
+          style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%`, background: statusColor, opacity: 0.24 }}
+        />
+        <div
+          className="gantt-fill"
+          style={{ left: `${bar.leftPct}%`, width: `${(bar.widthPct * Math.max(bar.completionPct, 4)) / 100}%`, background: statusColor }}
         />
       </div>
 
@@ -291,13 +315,22 @@ export function ScheduleGanttPanel(props: {
       </div>
 
       <div className="subcard stack" style={{ gap: 8, position: "relative" }}>
-        <div className="small muted">全期時間進度條（紅線標示今日 {props.todayDate}）</div>
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <div className="small muted">全期時間進度條（紅線標示今日 {props.todayDate}）</div>
+          <div className="gantt-legend">
+            <span className="gantt-legend-item"><span className="status-dot in_progress" />進行中</span>
+            <span className="gantt-legend-item"><span className="status-dot done" />已完成</span>
+            <span className="gantt-legend-item"><span className="status-dot blocked" />卡關</span>
+            <span className="gantt-legend-item"><span className="status-dot todo" />未來階段</span>
+          </div>
+        </div>
         <div className="gantt-track" style={{ overflow: "visible" }}>
           <div className="gantt-fill" style={{ left: 0, width: `${span.progressPct}%`, background: "var(--accent-soft)" }} />
           <div className="gantt-today-line" style={{ left: `${span.progressPct}%` }} title={`今日 ${props.todayDate}`} />
         </div>
       </div>
 
+      <div className="timeline-list">
       {props.phases.map((phase) => (
         <PhaseGanttRow
           key={phase.id}
@@ -326,6 +359,7 @@ export function ScheduleGanttPanel(props: {
           onToggleDiscussionStatus={props.onToggleDiscussionStatus}
         />
       ))}
+      </div>
     </div>
   );
 }

@@ -270,7 +270,7 @@ export function TeamChatDrawer(props: {
               ) : null}
               <button type="button" className={`btn btn-sm ${keyPanelOpen ? "btn-soft" : "btn-ghost"}`} onClick={() => setKeyPanelOpen((p) => !p)}>暗號</button>
               <button type="button" className={`btn btn-sm ${pickerOpen ? "btn-soft" : "btn-ghost"}`} onClick={() => setPickerOpen((p) => !p)}>怪獸</button>
-              <button type="button" className="btn btn-ghost btn-sm" aria-label="縮小聊天室" onClick={props.onToggleOpen}>✕</button>
+              <button type="button" className="btn btn-ghost btn-icon-circle" aria-label="縮小聊天室" onClick={props.onToggleOpen}><Icon name="close" /></button>
             </div>
           </div>
 

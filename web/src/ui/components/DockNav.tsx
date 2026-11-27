@@ -69,6 +69,31 @@ function bandShape(len: number): [number, number][] {
 }
 
 /**
+ * Apply the computed notch path and translation to the indicator and SVG cutout mask.
+ * @param dockEl Dock container element.
+ * @param indEl Indicator wrapper element.
+ * @param geom Path string and center coordinates.
+ */
+function applyDockPaths(
+  dockEl: HTMLElement,
+  indEl: HTMLElement,
+  geom: { readonly dStr: string; readonly iconCx: number; readonly iconCy: number },
+): void {
+  const pathEl = indEl.querySelector<SVGPathElement>(".ind-path");
+  const dotEl = indEl.querySelector<HTMLElement>(".ind-dot");
+  const maskPathEl = dockEl.querySelector<SVGPathElement>(".ind-mask-path");
+  const maskGroupEl = dockEl.querySelector<SVGGElement>(".dock-mask-g");
+  for (const el of [pathEl, maskPathEl]) {
+    if (!el) continue;
+    el.style.d = `path("${geom.dStr}")`;
+    el.setAttribute("d", geom.dStr);
+  }
+  if (maskGroupEl) maskGroupEl.style.transform = `translateY(${geom.iconCy}px)`;
+  if (dotEl) dotEl.style.transform = `translate(${geom.iconCx - 23}px, -23px)`;
+  indEl.style.transform = `translateY(${geom.iconCy}px)`;
+}
+
+/**
  * Position the SVG curved-notch pill and floating circular dot on the active Dock button.
  * @param dockEl Dock container element.
  * @param indEl Indicator wrapper element.
@@ -76,11 +101,7 @@ function bandShape(len: number): [number, number][] {
 function positionDockIndicator(dockEl: HTMLElement | null, indEl: HTMLElement | null): void {
   if (!dockEl || !indEl) return;
   const active = dockEl.querySelector<HTMLElement>(".dock-btn.on");
-  if (!active || !active.offsetWidth || !dockEl.offsetWidth) {
-    indEl.style.opacity = "0";
-    return;
-  }
-  if (getComputedStyle(dockEl).flexDirection === "row") {
+  if (!active || !active.offsetWidth || !dockEl.offsetWidth || getComputedStyle(dockEl).flexDirection === "row") {
     indEl.style.opacity = "0";
     return;
   }
@@ -99,14 +120,7 @@ function positionDockIndicator(dockEl: HTMLElement | null, indEl: HTMLElement | 
   const pts = bandShape(w - iconCx + IND.band / 2);
   pts.push([pts[pts.length - 1][0], 4], [pts[0][0], 4]);
   const dStr = `M${pts.map(([u, v]) => `${(w + v).toFixed(1)} ${u.toFixed(1)}`).join(" L")} Z`;
-  const pathEl = indEl.querySelector<SVGPathElement>(".ind-path");
-  const dotEl = indEl.querySelector<HTMLElement>(".ind-dot");
-  if (pathEl) {
-    pathEl.style.d = `path("${dStr}")`;
-    pathEl.setAttribute("d", dStr);
-  }
-  if (dotEl) dotEl.style.transform = `translate(${iconCx - 23}px, -23px)`;
-  indEl.style.transform = `translateY(${iconCy}px)`;
+  applyDockPaths(dockEl, indEl, { dStr, iconCx, iconCy });
 }
 
 /**
@@ -125,35 +139,40 @@ export function DockNav(props: {
 }) {
   const dockRef = useRef<HTMLElement | null>(null);
   const indRef = useRef<HTMLDivElement | null>(null);
+  const prevExpandedRef = useRef(props.expanded);
 
   useEffect(() => {
     const dockEl = dockRef.current;
     const indEl = indRef.current;
     if (!dockEl || !indEl) return undefined;
+    const expandedChanged = prevExpandedRef.current !== props.expanded;
+    prevExpandedRef.current = props.expanded;
     positionDockIndicator(dockEl, indEl);
     let rafId = 0;
-    const start = performance.now();
-    dockEl.classList.add("live");
-    indEl.classList.add("live");
-    /**
-     * Synchronize SVG notch path frame-by-frame during the 500ms dock width transition.
-     * @param now High-resolution timestamp from requestAnimationFrame.
-     */
-    const tick = (now: number) => {
-      positionDockIndicator(dockEl, indEl);
-      if (now - start < 540) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        dockEl.classList.remove("live");
-        indEl.classList.remove("live");
-      }
-    };
-    rafId = window.requestAnimationFrame(tick);
+    if (expandedChanged) {
+      const start = performance.now();
+      dockEl.classList.add("live");
+      indEl.classList.add("live");
+      /**
+       * Synchronize SVG notch path frame-by-frame during the 500ms dock width transition.
+       * @param now High-resolution timestamp from requestAnimationFrame.
+       */
+      const tick = (now: number) => {
+        positionDockIndicator(dockEl, indEl);
+        if (now - start < 540) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          dockEl.classList.remove("live");
+          indEl.classList.remove("live");
+        }
+      };
+      rafId = window.requestAnimationFrame(tick);
+    }
     /** Recompute indicator on viewport resize. */
     const onResize = () => positionDockIndicator(dockEl, indEl);
     window.addEventListener("resize", onResize);
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       dockEl.classList.remove("live");
       indEl.classList.remove("live");
       window.removeEventListener("resize", onResize);
@@ -166,6 +185,17 @@ export function DockNav(props: {
 
   return (
     <aside className="dock" ref={dockRef} aria-label="主功能導覽">
+      <svg className="dock-bg-svg" aria-hidden="true">
+        <defs>
+          <mask id="dock-cutout-mask">
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            <g className="dock-mask-g">
+              <path className="ind-mask-path" fill="black" d="" />
+            </g>
+          </mask>
+        </defs>
+        <rect className="dock-bg-rect" x="0" y="0" width="100%" height="100%" mask="url(#dock-cutout-mask)" />
+      </svg>
       <div className="dock-ind" ref={indRef}>
         <svg className="ind-svg" aria-hidden="true">
           <path className="ind-path" d="" />

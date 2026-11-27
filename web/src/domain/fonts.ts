@@ -34,6 +34,7 @@ const STYLE_DEFAULTS: Record<VisualStyle, { readonly en: string; readonly zh: st
   flow: { en: '"Fredoka"', zh: '"Iansui", "Noto Sans TC"' },
   editorial: { en: '"Playfair Display"', zh: '"Noto Serif TC"' },
   practice: { en: '"Silkscreen"', zh: '"DotGothic16", "Huninn"' },
+  lab: { en: '"JetBrains Mono"', zh: '"Noto Sans TC"' },
 };
 
 /**

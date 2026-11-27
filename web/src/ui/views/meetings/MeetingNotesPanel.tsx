@@ -205,12 +205,12 @@ export function MeetingNotesPanel(props: {
               <button
                 key={note.id}
                 type="button"
-                className="subcard stack"
+                className={`subcard stack${selected?.id === note.id ? " is-selected" : ""}`}
                 style={{
                   textAlign: "left",
                   borderLeft: note.meeting_type === "advisor" ? "3px solid var(--primary)" : "3px solid var(--h-meeting)",
-                  outline: selected?.id === note.id ? "2px solid var(--accent)" : undefined,
-                }}
+                  "--card-accent": note.meeting_type === "advisor" ? "var(--primary)" : "var(--h-meeting)",
+                } as React.CSSProperties}
                 onClick={() => setSelectedId(note.id)}
               >
                 <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>

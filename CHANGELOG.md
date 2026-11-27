@@ -10,6 +10,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(phases,notifications,presence): add per-phase discussion threads, personal notification center, read acknowledgements, task dependencies, `@` mention autocomplete, advisor review queue, Archive Vault restore, global search (`⌘K`), deep links, and live presence collision notices (by `@Antigravity`)
 - feat(collab): add AI bundle publisher (`publish_bundle.mjs` & `AiBundleModal` with 4 templates, prompt copier, wizard with assignees/phase, and batch soft-archive undo), `TaskInspector` inline editor/GAS upload, Gantt date editor, `OnboardingCard`, and Overview `MyFocusCard` (by `@antigravity`)
 - feat(security): add `assertSafeHttpUrl` XSS URL guard, atomic bundle RPC `007_atomic_bundle_rpc.sql`, GAS 15 MB/filename sanitization, CI production build gate, and seeded chaos/security test suite (`test/comprehensiveChaosSecurity.test.mjs`) (by `@antigravity`)
+- feat(ui): add Editorial Studio Workspace (`lab` style, warm paper palette, 4-layer ambient background, SVG cutout dock mask, minimal footer), custom `CustomSelect`, `MentionTextarea` floating keyboard autocomplete, shared schedule event types, status-colored hover glow, circular close buttons, inline task inspector toggle, and 2026–2027 seasonal/academic holiday effects (`christmas`, `finals`, `new_year`, `lunar_new_year`, `lantern`, `spring_break`, `finale`) with preview toggle in `CustomizeView` (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)
@@ -20,6 +21,9 @@ All notable changes to **junior-project-hub** are documented here
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)
 - docs(docs): update docs documentation (ADR-001, ISSUE-001, ISSUE-002, TASK-002, TASK-003, TASK-004, TASK-005, TASK-006) (by `@Antigravity`)
+
+### Chore
+- chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)
 
 ## [0.1.0] - 2026-11-27
 ### Added

@@ -4,6 +4,13 @@
 import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
 
+const STATUS_COLOR: Record<TaskStatus, string> = {
+  todo: "#94A3B8",
+  in_progress: "#2B6CB0",
+  review: "#D97757",
+  done: "#2F855A",
+};
+
 const COLUMNS: readonly { readonly status: TaskStatus; readonly label: string }[] = [
   { status: "todo", label: "待辦 To-Do" },
   { status: "in_progress", label: "進行中" },
@@ -42,16 +49,19 @@ function KanbanCard(props: {
   const waitingUpstream = (props.task.blocked_by_task_ids ?? []).some(
     (depId) => props.allTasks.find((t) => t.id === depId)?.status !== "done",
   );
+  const statusColor = props.task.blocked || isOverdue ? "#C53030" : STATUS_COLOR[props.task.status];
 
   return (
     <div
       className={`k-card${props.selected ? " on" : ""}`}
+      style={{ borderLeft: `3px solid ${statusColor}`, "--card-accent": statusColor } as React.CSSProperties}
       draggable
       onDragStart={(e) => e.dataTransfer.setData("text/plain", props.task.id)}
       onClick={() => props.onSelect(props.task.id)}
     >
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
         <div className="row" style={{ gap: 6 }}>
+          <span className={`status-dot ${props.task.blocked || isOverdue ? "blocked" : props.task.status}`} />
           <span className={`pill-tag ${props.task.blocked || isOverdue ? "danger" : props.task.priority === "high" ? "warn" : ""}`}>
             {props.task.blocked ? "卡關" : isOverdue ? "已逾期" : props.task.priority}
           </span>
@@ -101,7 +111,10 @@ export function TaskKanban(props: {
             }}
           >
             <div className="row" style={{ justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
-              <span>{col.label}</span>
+              <span className="row" style={{ gap: 6 }}>
+                <span className={`status-dot ${col.status}`} />
+                {col.label}
+              </span>
               <span className="mono muted">{items.length}</span>
             </div>
             {items.map((task) => (

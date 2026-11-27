@@ -58,7 +58,8 @@ export function TaskTable(props: {
             return (
               <tr
                 key={t.id}
-                style={{ cursor: "pointer", background: t.id === props.selectedTaskId ? "var(--accent-soft)" : undefined }}
+                className={t.id === props.selectedTaskId ? "is-selected" : undefined}
+                style={{ cursor: "pointer" }}
                 onClick={() => props.onSelect(t.id)}
               >
                 <td><strong>{t.title}</strong></td>

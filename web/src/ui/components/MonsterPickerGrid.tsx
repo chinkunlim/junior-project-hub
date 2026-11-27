@@ -112,8 +112,13 @@ export function MonsterPickerGrid(props: {
           </button>
         ) : null}
 
-        <label className="monster-choice" style={{ borderStyle: "dashed" }} title="上傳自己的圖片作為頭像（自動裁切為正方形）">
-          <span style={{ fontSize: props.compact ? 18 : 22, lineHeight: 1 }}>+</span>
+        <label className="monster-choice" title="上傳自己的圖片作為頭像（自動裁切為正方形）">
+          <span
+            className="monster-upload-disc"
+            style={{ width: props.compact ? 40 : 52, height: props.compact ? 40 : 52 }}
+          >
+            +
+          </span>
           <span className="monster-choice-name">{uploading ? "處理中…" : "上傳自己的"}</span>
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled={uploading} onChange={(e) => void handleFileChange(e)} />
         </label>

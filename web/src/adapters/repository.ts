@@ -59,6 +59,7 @@ export interface CreateTaskInput {
 
 export interface CreateEventInput {
   readonly event_type: EventType;
+  readonly event_type_label?: string;
   readonly title: string;
   readonly start_at: string;
   readonly end_at: string;

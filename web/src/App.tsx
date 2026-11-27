@@ -3,6 +3,7 @@
  */
 import { lazy, Suspense, useEffect, useState } from "react";
 import { collectArchivedItems, filterActiveDataset } from "./domain/archive.ts";
+import { resolveActiveHoliday } from "./domain/holidays.ts";
 import { buildUserNotifications, countUnreadNotifications } from "./domain/notifications.ts";
 import type { PresenceMember } from "./domain/presence.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
@@ -12,6 +13,8 @@ import { AiBundleModal } from "./ui/components/AiBundleModal.tsx";
 import { CommandPalette } from "./ui/components/CommandPalette.tsx";
 import { DockNav } from "./ui/components/DockNav.tsx";
 import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
+import { HolidayEffectsLayer } from "./ui/components/HolidayEffectsLayer.tsx";
+import { LabAmbientLayer, LabStudioFooter } from "./ui/components/LabAmbientLayer.tsx";
 import { LoginGate } from "./ui/components/LoginGate.tsx";
 import { NotificationCenter } from "./ui/components/NotificationCenter.tsx";
 import { TeamChatDrawer } from "./ui/components/TeamChatDrawer.tsx";
@@ -320,23 +323,39 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const [chatOpen, setChatOpen] = useState(false);
   const [lastBundleUndo, setLastBundleUndo] = useState<PublishBundleResult | null>(null);
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import("./ui/views/tasks/TasksView.tsx");
+      void import("./ui/views/schedule/ScheduleView.tsx");
+      void import("./ui/views/meetings/MeetingsView.tsx");
+      void import("./ui/views/resources/ResourcesView.tsx");
+      void import("./ui/views/customize/CustomizeView.tsx");
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, []);
   const ds = app.dataset!;
   const session = app.session!;
   const presence = usePresence(session.user, app.activeView, app.repo.getClient?.(), app.activePrefs.avatar_id);
   const teamChat = useTeamChat(session.user, app.activePrefs.avatar_id, chatOpen, app.repo.getClient?.());
-  const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], new Date().toISOString().slice(0, 10));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], todayIso);
+  const activeHoliday = resolveActiveHoliday(app.activePrefs.holiday_effect, todayIso);
+  const isLab = app.activePrefs.style === "lab";
   return (
-    <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
-      <div className="shell">
+    <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`} data-holiday={activeHoliday?.id ?? "none"}>
+      {isLab ? <LabAmbientLayer /> : null}
+      <HolidayEffectsLayer holiday={activeHoliday} />
+      <div className="shell" style={{ position: "relative", zIndex: 1 }}>
         <DockNav activeView={app.activeView} user={session.user} avatarId={app.activePrefs.avatar_id} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded} onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }} onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))} />
         <main className="main">
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
-          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
+          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} holiday={activeHoliday} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
             <BundleUndoBanner bundleResult={lastBundleUndo} onUndo={(b) => void undoImportedBundle(app, b, () => setLastBundleUndo(null))} onDismiss={() => setLastBundleUndo(null)} />
             <Suspense fallback={<LoadingCard message="載入分頁模組中..." />}><ActiveWorkspaceView app={app} onlinePeers={presence.peers} onFocusEditingTarget={presence.setEditingTarget} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onOpenNotif={() => setNotifOpen(true)} onOpenSearch={() => setSearchOpen(true)} onOpenBundle={() => setBundleOpen(true)} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} /></Suspense>
           </div>
+          {isLab ? <LabStudioFooter title={ds.project_settings.title} department={ds.project_settings.department} advisorName={ds.project_settings.advisor_name} /> : null}
         </main>
       </div>
       <TeamChatDrawer open={chatOpen} onToggleOpen={() => setChatOpen((prev) => !prev)} user={session.user} avatarId={app.activePrefs.avatar_id} projectTitle={ds.project_settings.title} members={ds.member_profiles} peers={presence.peers} rooms={teamChat.rooms} activeRoomId={teamChat.activeRoomId} unreadCount={teamChat.unreadCount} messages={teamChat.messages} customPassphrase={teamChat.customPassphrase} onSelectRoom={teamChat.setActiveRoomId} onCreateRoom={teamChat.createOrOpenRoom} onAddMemberToRoom={teamChat.addMemberToActiveRoom} onUpdatePassphrase={teamChat.updatePassphrase} onSendMessage={teamChat.sendMessage} onSelectAvatar={(avatarId) => void app.runAction(() => app.repo.updateUserPreferences({ avatar_id: avatarId }), "已更換我的小怪獸頭像")} />

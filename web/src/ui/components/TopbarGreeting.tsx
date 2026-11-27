@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatGreeting, pickDailyQuote } from "../../domain/greetings.ts";
 import type { PresenceMember } from "../../domain/presence.ts";
 import type { MemberProfile, ProjectSettings } from "../../domain/types.ts";
+import type { HolidayMeta } from "../../domain/holidays.ts";
 import { Icon } from "./Icons.tsx";
 import { MonsterAvatarImg } from "./MonsterAvatarImg.tsx";
 import { PresenceBar } from "./PresenceBar.tsx";
@@ -86,11 +87,15 @@ export function TopbarGreeting(props: {
   readonly onSwitchActor: (email: string) => void;
   readonly onLogout: () => void;
   readonly members: readonly MemberProfile[];
+  readonly holiday?: HolidayMeta | null;
 }) {
   const now = new Date();
   const todayKey = now.toISOString().slice(0, 10);
-  const greetingText = formatGreeting(props.settings.greeting_templates, props.user.nickname, now.getHours());
-  const quote = pickDailyQuote(props.settings.daily_quotes, todayKey);
+  const baseGreeting = formatGreeting(props.settings.greeting_templates, props.user.nickname, now.getHours());
+  const greetingText = props.holiday ? `${props.holiday.greetingPrefix} ${props.user.nickname}！` : baseGreeting;
+  const quote = props.holiday
+    ? { text: props.holiday.quote, isSpecial: true }
+    : pickDailyQuote(props.settings.daily_quotes, todayKey);
 
   return (
     <>
@@ -115,7 +120,7 @@ export function TopbarGreeting(props: {
           <div style={{ minWidth: 0 }}>
             <div className="eyebrow" style={{ marginBottom: 2 }}>MONSTER LAB · {props.settings.title}</div>
             <div className="greeting-main">{greetingText}</div>
-            {quote.text ? <div className="quote-line">{quote.isSpecial ? <span className="pill-tag good" style={{ marginRight: 8 }}>今日特別里程碑彩蛋</span> : null}{quote.text}</div> : null}
+            {quote.text ? <div className="quote-line">{quote.isSpecial ? <span className="pill-tag good" style={{ marginRight: 8 }}>{props.holiday ? props.holiday.badge : "今日特別里程碑彩蛋"}</span> : null}{quote.text}</div> : null}
           </div>
         </div>
         <div className="stack" style={{ gap: 6, alignItems: "flex-end" }}>

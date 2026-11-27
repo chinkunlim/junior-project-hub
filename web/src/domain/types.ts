@@ -8,9 +8,19 @@ export type TaskPriority = "high" | "medium" | "low";
 export type EventType = "milestone" | "advisor_meeting" | "task_deadline";
 export type MeetingType = "team" | "advisor";
 export type ResourceCategory = "slides" | "docs" | "sheets" | "pdf" | "github" | "other";
-export type PaletteName = "forest" | "sage" | "espresso" | "clay" | "indigo";
+export type PaletteName = "forest" | "sage" | "espresso" | "clay" | "indigo" | "paper";
 export type ThemeMode = "light" | "dark" | "auto";
-export type VisualStyle = "flow" | "editorial" | "practice";
+export type VisualStyle = "flow" | "editorial" | "practice" | "lab";
+export type HolidayEffectId =
+  | "auto"
+  | "off"
+  | "christmas"
+  | "finals"
+  | "new_year"
+  | "lunar_new_year"
+  | "lantern"
+  | "spring_break"
+  | "finale";
 
 export type PermissionKey =
   | "tasks.create"
@@ -193,6 +203,7 @@ export interface EventChecklistItem {
 export interface ScheduleEvent {
   readonly id: string;
   readonly event_type: EventType;
+  readonly event_type_label?: string;
   readonly title: string;
   readonly start_at: string;
   readonly end_at: string;
@@ -327,6 +338,7 @@ export interface UserPreferences {
   readonly avatar_id?: string;
   readonly zh_font?: string;
   readonly en_font?: string;
+  readonly holiday_effect?: HolidayEffectId;
 }
 
 export interface HubDataset {

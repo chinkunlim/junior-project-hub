@@ -46,39 +46,42 @@ export function OverviewView(props: {
       {!props.onboardingDismissed ? (
         <OnboardingCard onNavigate={props.onNavigate} onOpenSearch={props.onOpenSearch} onOpenBundle={props.onOpenBundle} onDismiss={props.onDismissOnboarding} />
       ) : null}
-      <MyFocusCard
-        dataset={props.dataset} user={props.user} readNotificationIds={props.readNotificationIds} todayDate={todayDate}
-        onOpenTask={props.onOpenTask} onOpenTasks={() => props.onNavigate("tasks")} onOpenNotifications={props.onOpenNotifications}
-      />
-      {nextAdvisor ? (
-        <div className="card continue">
-          <div className="meeting-badge-disc"><Icon name="schedule" large /></div>
-          <div style={{ minWidth: 0 }}>
-            <div className="eyebrow">下一次指導老師 Meeting · {nextAdvisor.start_at.slice(0, 16).replace("T", " ")} · {nextAdvisor.location_or_meet}</div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{nextAdvisor.title}（會前準備清單已完成 {advDone}/{advTotal}）</div>
+      <div className="band-oat stack" style={{ gap: "var(--gap)" }}>
+        <MyFocusCard
+          dataset={props.dataset} user={props.user} readNotificationIds={props.readNotificationIds} todayDate={todayDate}
+          onOpenTask={props.onOpenTask} onOpenTasks={() => props.onNavigate("tasks")} onOpenNotifications={props.onOpenNotifications}
+        />
+        {nextAdvisor ? (
+          <div className="card continue" style={{ marginBottom: 0 }}>
+            <div className="meeting-badge-disc"><Icon name="schedule" large /></div>
+            <div style={{ minWidth: 0 }}>
+              <div className="eyebrow">下一次指導老師 Meeting · {nextAdvisor.start_at.slice(0, 16).replace("T", " ")} · {nextAdvisor.location_or_meet}</div>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>{nextAdvisor.title}（會前準備清單已完成 {advDone}/{advTotal}）</div>
+            </div>
+            <div className="row">
+              <button type="button" className="btn btn-soft" onClick={() => props.onNavigate("schedule")}>查看準備清單</button>
+              <a className="btn btn-primary" href={buildGoogleCalendarUrl(nextAdvisor)} target="_blank" rel="noreferrer">加入 Google 日曆</a>
+            </div>
           </div>
-          <div className="row">
-            <button type="button" className="btn btn-soft" onClick={() => props.onNavigate("schedule")}>查看準備清單</button>
-            <a className="btn btn-primary" href={buildGoogleCalendarUrl(nextAdvisor)} target="_blank" rel="noreferrer">加入 Google 日曆</a>
-          </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      <div className="grid-3">
-        <OverviewHeatmapCard logs={props.dataset.audit_logs} todayDate={todayDate} />
-        <OverviewMasteryCard tasks={props.dataset.tasks} todayDate={todayDate} onFilterOverdue={props.onFilterOverdueTasks} />
-        <div className="card stack">
-          <div className="card-head" style={{ marginBottom: 4 }}>
-            <div><div className="eyebrow">置頂通知與下一個里程碑</div><div className="h2">本週焦點</div></div>
-            <button type="button" className="pill-tag" onClick={() => props.onNavigate("meetings")}>全部公告</button>
+        <div className="grid-3">
+          <OverviewHeatmapCard logs={props.dataset.audit_logs} todayDate={todayDate} />
+          <OverviewMasteryCard tasks={props.dataset.tasks} todayDate={todayDate} onFilterOverdue={props.onFilterOverdueTasks} />
+          <div className="card stack">
+            <div className="card-head" style={{ marginBottom: 4 }}>
+              <div><div className="eyebrow">置頂通知與下一個里程碑</div><div className="h2">本週焦點</div></div>
+              <button type="button" className="pill-tag" onClick={() => props.onNavigate("meetings")}>全部公告</button>
+            </div>
+            {pinnedAnn ? <div className="subcard" style={{ fontSize: 13 }}><div style={{ fontWeight: 600, marginBottom: 4 }}>{pinnedAnn.title}</div><div className="muted" style={{ fontSize: 12.5 }}>{pinnedAnn.body}</div></div> : null}
+            {nextMilestone ? <div className="subcard stack" style={{ gap: 4, fontSize: 12.5 }}><div className="eyebrow">下一個專題里程碑</div><strong>{nextMilestone.title}</strong><span className="mono muted">{nextMilestone.start_at.slice(0, 10)} · {nextMilestone.location_or_meet}</span></div> : null}
+            <button type="button" className="btn btn-soft btn-sm" onClick={props.onExportWeekly}><Icon name="download" />一鍵匯出本週進度報告 (Markdown)</button>
           </div>
-          {pinnedAnn ? <div className="subcard" style={{ fontSize: 13 }}><div style={{ fontWeight: 600, marginBottom: 4 }}>{pinnedAnn.title}</div><div className="muted" style={{ fontSize: 12.5 }}>{pinnedAnn.body}</div></div> : null}
-          {nextMilestone ? <div className="subcard stack" style={{ gap: 4, fontSize: 12.5 }}><div className="eyebrow">下一個專題里程碑</div><strong>{nextMilestone.title}</strong><span className="mono muted">{nextMilestone.start_at.slice(0, 10)} · {nextMilestone.location_or_meet}</span></div> : null}
-          <button type="button" className="btn btn-soft btn-sm" onClick={props.onExportWeekly}><Icon name="download" />一鍵匯出本週進度報告 (Markdown)</button>
         </div>
       </div>
 
-      <div className="row section-gap" style={{ justifyContent: "space-between" }}>
+      <div className="band-paper">
+        <div className="row section-gap" style={{ justifyContent: "space-between" }}>
         <span className="small muted">圖表統計與六階段路線圖已預設收合以聚焦今日代辦</span>
         <button type="button" className="btn btn-soft btn-sm" onClick={() => setShowDetails((prev) => !prev)}>
           {showDetails ? "收合統計圖表與階段路線圖" : "展開統計圖表與六階段路線圖"}
@@ -91,6 +94,7 @@ export function OverviewView(props: {
         </>
       ) : null}
       <AdvisorReviewCard dataset={props.dataset} user={props.user} onSubmitReview={props.onSubmitAdvisorReview} />
+      </div>
     </section>
   );
 }

@@ -27,7 +27,9 @@ export type IconName =
   | "bell"
   | "search"
   | "link"
-  | "chat";
+  | "chat"
+  | "close"
+  | "chevronLeft";
 
 const ICON_PATHS: Record<IconName, readonly string[]> = {
   overview: [
@@ -57,6 +59,10 @@ const ICON_PATHS: Record<IconName, readonly string[]> = {
   ],
   chat: [
     "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  ],
+  close: [
+    "M18 6L6 18",
+    "M6 6l12 12",
   ],
   audit: [
     "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
@@ -89,6 +95,7 @@ const ICON_PATHS: Record<IconName, readonly string[]> = {
   bell: ["M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9", "M13.73 21a2 2 0 0 1-3.46 0"],
   search: ["M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z", "M21 21l-4.35-4.35"],
   link: ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"],
+  chevronLeft: ["M15 18l-6-6 6-6"],
 };
 
 /**
@@ -120,6 +127,32 @@ export function MonsterMark(props: { readonly size?: number }) {
       <circle cx="12.5" cy="15.5" r="1.2" fill="currentColor" />
       <circle cx="19.5" cy="15.5" r="1.2" fill="currentColor" />
       <path d="M12.5 20c2.2 1.4 4.8 1.4 7 0" />
+    </svg>
+  );
+}
+
+/**
+ * Render minimal geometric monster micro-expression SVG matching task/phase status.
+ * @param props Status mood (`idle` | `working` | `blocked` | `done`) and optional size.
+ * @returns Micro-expression SVG JSX.
+ */
+export function MonsterMoodMark(props: {
+  readonly mood: "idle" | "working" | "blocked" | "done";
+  readonly size?: number;
+}) {
+  const s = props.size ?? 16;
+  const mouth = props.mood === "done"
+    ? "M5.5 10.5c1.3 1.4 3.7 1.4 5 0"
+    : props.mood === "blocked"
+      ? "M5.5 11.5c1.2-1 3.8-1 5 0"
+      : "M6 10.5h4";
+  return (
+    <svg width={s} height={s} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+      <rect x="2.5" y="3" width="11" height="10" rx="4" />
+      <path d="M5.5 3L4.5 1.5M10.5 3L11.5 1.5" />
+      <circle cx="6" cy="7.2" r="0.8" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="7.2" r="0.8" fill="currentColor" stroke="none" />
+      <path d={mouth} />
     </svg>
   );
 }

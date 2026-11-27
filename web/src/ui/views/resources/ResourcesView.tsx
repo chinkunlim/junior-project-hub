@@ -192,28 +192,30 @@ export function ResourcesView(props: {
       <ResizableSplit
         restoreLabel="展開 Drive 內嵌預覽"
         main={
-          <div className="card stack">
-            {filtered.map((res) => (
+          <div className="card stack" style={{ gap: 0 }}>
+            {filtered.map((res, idx) => (
               <div
                 key={res.id}
-                className="subcard row"
-                style={{
-                  justifyContent: "space-between",
-                  outline: selected?.id === res.id ? "2px solid var(--accent)" : undefined,
-                }}
+                className={`typo-index-row${selected?.id === res.id ? " is-selected" : ""}`}
+                onClick={() => setSelectedId(res.id)}
               >
-                <div style={{ flex: 1, cursor: "pointer" }} onClick={() => setSelectedId(res.id)}>
-                  <div className="row" style={{ gap: 8 }}>
-                    <span className="pill-tag good">{res.category}</span>
-                    <span className="meta-text">{res.source}</span>
-                  </div>
-                  <div style={{ fontWeight: 700, marginTop: 4 }}>{res.title}</div>
-                  <div className="small muted">{res.description}</div>
+                <span className="mono small" style={{ color: "var(--primary)", fontWeight: 600 }}>
+                  {String(idx + 1).padStart(2, "0")} / {res.category.toUpperCase()}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700 }}>{res.title}</div>
+                  <div className="meta-text">{res.source}</div>
                 </div>
-                <div className="row">
-                  <button type="button" className="btn btn-soft btn-sm" onClick={() => setSelectedId(res.id)}>預覽</button>
+                <div className="small muted" style={{ minWidth: 0 }}>{res.description}</div>
+                <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <span className="typo-index-arrow" aria-hidden="true">→</span>
                   {canManage ? (
-                    <button type="button" className="btn btn-danger btn-sm" aria-label="封存移除資源" onClick={() => setArchiveTargetId(res.id)}>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      aria-label="封存移除資源"
+                      onClick={(e) => { e.stopPropagation(); setArchiveTargetId(res.id); }}
+                    >
                       <Icon name="trash" />
                     </button>
                   ) : null}

@@ -6,6 +6,7 @@ import type { CreateTaskInput } from "../../../adapters/repository.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { PresenceMember } from "../../../domain/presence.ts";
 import type { HubDataset, MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { CustomSelect } from "../../components/CustomSelect.tsx";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
@@ -65,6 +66,7 @@ export function TasksView(props: {
   const [assigneeFilter, setAssigneeFilter] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(Boolean(props.initialOverdueOnly));
   const [query, setQuery] = useState("");
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(true);
   const [selectedId, setSelectedId] = useState(props.focusTaskId || props.dataset.tasks[0]?.id || "");
   useEffect(() => { if (props.focusTaskId) setSelectedId(props.focusTaskId); }, [props.focusTaskId]);
   const todayDate = new Date().toISOString().slice(0, 10);
@@ -95,16 +97,39 @@ export function TasksView(props: {
             { id: "mine", label: "指派給我" },
           ]}
         />
-        {hasPermission(props.user, "tasks.create") ? (
-          <button type="button" className="btn btn-primary" onClick={() => props.onSetCreateModalOpen(true)}>
-            <Icon name="plus" />
-            建立新任務
+        <div className="row" style={{ gap: 8 }}>
+          {hasPermission(props.user, "tasks.create") ? (
+            <button type="button" className="btn btn-primary" onClick={() => props.onSetCreateModalOpen(true)}>
+              <Icon name="plus" />
+              建立新任務
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            aria-label={inspectorCollapsed ? "展開任務檢查器" : "收合任務檢查器"}
+            onClick={() => setInspectorCollapsed((c) => !c)}
+          >
+            {inspectorCollapsed ? (
+              <>
+                <Icon name="chevronLeft" />
+                <span>展開任務檢查器</span>
+              </>
+            ) : (
+              <>
+                <span>收合任務檢查器</span>
+                <Icon name="chevronRight" />
+              </>
+            )}
           </button>
-        ) : null}
+        </div>
       </div>
 
       <ResizableSplit
         restoreLabel="展開任務檢查器"
+        collapsed={inspectorCollapsed}
+        onCollapsedChange={setInspectorCollapsed}
+        hideFloatingToggle
         main={
           <div className="card stack">
             <div className="row" style={{ gap: 10 }}>
@@ -115,18 +140,18 @@ export function TasksView(props: {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <select
-                className="select"
-                style={{ maxWidth: 160 }}
-                aria-label="依負責人篩選"
+              <CustomSelect
+                ariaLabel="依負責人篩選"
+                style={{ minWidth: 150 }}
                 value={assigneeFilter}
-                onChange={(e) => setAssigneeFilter(e.target.value)}
-              >
-                <option value="">全部負責人</option>
-                {props.dataset.member_profiles.filter((m) => m.role !== "advisor").map((m) => (
-                  <option key={m.email} value={m.email}>{m.display_name}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "全部負責人" },
+                  ...props.dataset.member_profiles
+                    .filter((m) => m.role !== "advisor")
+                    .map((m) => ({ value: m.email, label: m.display_name })),
+                ]}
+                onChange={setAssigneeFilter}
+              />
               <label className="row small">
                 <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
                 只看逾期
