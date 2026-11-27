@@ -100,6 +100,32 @@ export function applyDeleteEvent(dataset: HubDataset, actor: MemberProfile, even
 }
 
 /**
+ * Edit core fields (title, dates, location, agenda, checklist, type) of an existing schedule event.
+ * @param dataset Current HubDataset.
+ * @param actor Authenticated actor with `schedule.manage`.
+ * @param eventId Target ScheduleEvent ID.
+ * @param patch Partial ScheduleEvent fields to update.
+ * @returns Updated HubDataset with Audit Log entry.
+ */
+export function applyEditScheduleEvent(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  eventId: string,
+  patch: Partial<Omit<ScheduleEvent, "id">>,
+): HubDataset {
+  const target = dataset.schedule_events.find((e) => e.id === eventId);
+  if (!target) throw new Error(`找不到行程事件 (${eventId})`);
+  const updated: ScheduleEvent = { ...target, ...patch };
+  const schedule_events = dataset.schedule_events.map((e) => (e.id === eventId ? updated : e));
+  return appendAudit({ ...dataset, schedule_events }, actor, {
+    module: "schedule", action: "update", target_id: target.id, target_title: updated.title,
+    before_data: { title: target.title, start_at: target.start_at, location_or_meet: target.location_or_meet },
+    after_data: { title: updated.title, start_at: updated.start_at, location_or_meet: updated.location_or_meet },
+    summary: `編輯行程「${updated.title}」`,
+  });
+}
+
+/**
  * Create a meeting note and sync advisor feedback if linked to a schedule event.
  * @param dataset Current dataset.
  * @param actor Authorized member.

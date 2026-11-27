@@ -1,7 +1,7 @@
 /**
  * @file Advisor Meeting right-hand inspector panel (with ordered checklist & @mentions) and Create Schedule modal.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CreateEventInput } from "../../../adapters/repository.ts";
 import { buildGoogleCalendarUrl } from "../../../domain/calendar.ts";
 import type { EventType, MemberProfile, ScheduleEvent } from "../../../domain/types.ts";
@@ -96,6 +96,31 @@ function renderChecklistWithMentions(text: string) {
 }
 
 /**
+ * Format an ISO/TIMESTAMPTZ string into local `YYYY-MM-DD HH:MM` for display.
+ * @param iso Raw ISO timestamp string.
+ * @returns Local formatted date-time string.
+ */
+function formatLocalDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 16).replace("T", " ");
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+}
+
+/**
+ * Convert an ISO/TIMESTAMPTZ string into `YYYY-MM-DDTHH:MM` for `<input type="datetime-local">`.
+ * @param iso Raw ISO timestamp string.
+ * @returns Local datetime-local input value.
+ */
+function toLocalDateTimeInput(iso: string): string {
+  return formatLocalDateTime(iso).replace(" ", "T");
+}
+
+/**
  * Render the Advisor Meeting preparation ordered list, feedback editor, and Google Calendar link.
  * @param props Events list, selected event ID, and mutation callbacks.
  * @returns AdvisorMeetingPanel card JSX.
@@ -107,12 +132,66 @@ export function AdvisorMeetingPanel(props: {
   readonly onSelectEvent: (id: string) => void;
   readonly onToggleChecklist: (eventId: string, itemId: string) => void;
   readonly onSaveFeedback: (eventId: string, feedback: string) => void;
+  readonly onUpdateEvent?: (eventId: string, patch: Partial<Omit<ScheduleEvent, "id">>) => void;
   readonly onDeleteEvent?: (eventId: string) => void;
 }) {
   const advisorEvents = props.events.filter((e) => e.event_type === "advisor_meeting");
   const active = props.events.find((e) => e.id === props.selectedEventId) ?? advisorEvents[0] ?? props.events[0] ?? null;
   const [feedbackDraft, setFeedbackDraft] = useState(active?.feedback ?? "");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editType, setEditType] = useState<EventType>("advisor_meeting");
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editAgenda, setEditAgenda] = useState("");
+  const [editChecklistText, setEditChecklistText] = useState("");
+
+  useEffect(() => {
+    setFeedbackDraft(active?.feedback ?? "");
+    setEditing(false);
+  }, [active?.id, active?.feedback]);
+
+  /** Populate inline edit form fields from the currently selected event. */
+  const startEditing = () => {
+    if (!active) return;
+    setEditTitle(active.title);
+    setEditType(active.event_type);
+    setEditStart(toLocalDateTimeInput(active.start_at));
+    setEditEnd(toLocalDateTimeInput(active.end_at || active.start_at));
+    setEditLocation(active.location_or_meet);
+    setEditAgenda(active.agenda);
+    setEditChecklistText(active.checklist.map((c) => c.title).join("\n"));
+    setEditing(true);
+  };
+
+  /**
+   * Save edited schedule event fields via repository callback.
+   * @param e Form submit event.
+   */
+  const saveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!active || !props.onUpdateEvent || !editTitle.trim()) return;
+    const prevDone = new Map(active.checklist.map((c) => [c.title, c.done]));
+    const checklist = editChecklistText.split("\n").map((s) => s.trim()).filter(Boolean).map((line, i) => ({
+      id: active.checklist[i]?.id ?? `chk-${Date.now()}-${i}`,
+      title: line,
+      done: prevDone.get(line) ?? false,
+    }));
+    const startParsed = new Date(editStart);
+    const endParsed = new Date(editEnd || editStart);
+    props.onUpdateEvent(active.id, {
+      title: editTitle.trim(),
+      event_type: editType,
+      start_at: Number.isNaN(startParsed.getTime()) ? active.start_at : startParsed.toISOString(),
+      end_at: Number.isNaN(endParsed.getTime()) ? active.end_at : endParsed.toISOString(),
+      location_or_meet: editLocation.trim(),
+      agenda: editAgenda.trim(),
+      checklist,
+    });
+    setEditing(false);
+  };
 
   if (!active) {
     return (
@@ -143,8 +222,8 @@ export function AdvisorMeetingPanel(props: {
 
       <div className="h2">{active.title}</div>
       <div className="small mono muted">
-        {active.start_at.slice(0, 16).replace("T", " ")}
-        {active.end_at && active.end_at !== active.start_at ? ` – ${active.end_at.slice(11, 16)}` : ""}
+        {formatLocalDateTime(active.start_at)}
+        {active.end_at && active.end_at !== active.start_at ? ` – ${formatLocalDateTime(active.end_at).slice(11)}` : ""}
         {" · "}{active.location_or_meet}
       </div>
       {active.agenda ? <div className="small muted">{active.agenda}</div> : null}
@@ -153,6 +232,15 @@ export function AdvisorMeetingPanel(props: {
         <a className="btn btn-soft btn-sm" href={buildGoogleCalendarUrl(active)} target="_blank" rel="noreferrer">
           加入 Google 日曆（預填議程）
         </a>
+        {props.canDelete && props.onUpdateEvent ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => (editing ? setEditing(false) : startEditing())}
+          >
+            {editing ? "取消編輯" : "編輯行程"}
+          </button>
+        ) : null}
         {props.canDelete && props.onDeleteEvent ? (
           <button
             type="button"
@@ -164,6 +252,31 @@ export function AdvisorMeetingPanel(props: {
           </button>
         ) : null}
       </div>
+
+      {editing ? (
+        <form className="subcard stack" style={{ gap: 8 }} onSubmit={saveEdit}>
+          <div style={{ fontWeight: 600 }}>編輯行程內容（Admin）</div>
+          <label className="small">標題<input className="input" required value={editTitle} onChange={(e) => setEditTitle(e.target.value)} /></label>
+          <label className="small">類型
+            <select className="input" value={editType} onChange={(e) => setEditType(e.target.value as EventType)}>
+              <option value="advisor_meeting">指導老師 Meeting / 討論</option>
+              <option value="milestone">里程碑</option>
+              <option value="task_deadline">任務截止</option>
+            </select>
+          </label>
+          <div className="grid-2">
+            <label className="small">開始時間<input className="input" type="datetime-local" required value={editStart} onChange={(e) => setEditStart(e.target.value)} /></label>
+            <label className="small">結束時間<input className="input" type="datetime-local" value={editEnd} onChange={(e) => setEditEnd(e.target.value)} /></label>
+          </div>
+          <label className="small">地點或連結<input className="input" value={editLocation} onChange={(e) => setEditLocation(e.target.value)} /></label>
+          <label className="small">議程與說明<textarea className="textarea" value={editAgenda} onChange={(e) => setEditAgenda(e.target.value)} /></label>
+          <label className="small">會前準備清單（每行一項）<textarea className="textarea" value={editChecklistText} onChange={(e) => setEditChecklistText(e.target.value)} /></label>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>取消</button>
+            <button type="submit" className="btn btn-primary btn-sm">儲存行程修改</button>
+          </div>
+        </form>
+      ) : null}
 
       <ConfirmDialog
         open={confirmDeleteOpen}

@@ -6,7 +6,7 @@ import type { CreateEventInput } from "../../../adapters/repository.ts";
 import { generateIcsContent } from "../../../domain/calendar.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { PresenceMember } from "../../../domain/presence.ts";
-import type { HubDataset, MemberProfile } from "../../../domain/types.ts";
+import type { HubDataset, MemberProfile, ScheduleEvent } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
@@ -51,6 +51,7 @@ export function ScheduleView(props: {
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleDiscussionStatus: (discussionId: string) => Promise<void>;
   readonly onCreateEvent: (input: CreateEventInput) => Promise<void>;
+  readonly onUpdateEvent: (eventId: string, patch: Partial<Omit<ScheduleEvent, "id">>) => void;
   readonly onDeleteEvent: (eventId: string) => void;
   readonly onToggleEventChecklist: (eventId: string, itemId: string) => void;
   readonly onSaveFeedback: (eventId: string, feedback: string) => void;
@@ -141,6 +142,7 @@ export function ScheduleView(props: {
             onSelectEvent={setSelectedEventId}
             onToggleChecklist={props.onToggleEventChecklist}
             onSaveFeedback={props.onSaveFeedback}
+            onUpdateEvent={props.onUpdateEvent}
             onDeleteEvent={props.onDeleteEvent}
           />
         }

@@ -209,6 +209,17 @@ export class SupabaseRepository implements HubRepository {
   async createScheduleEvent(input: CreateEventInput): Promise<ScheduleEvent> { return unwrapSupabase("schedule_events.insert", await this.client.from("schedule_events").insert({ ...input, status: "upcoming", feedback: "" }).select("*").single()) as ScheduleEvent; }
 
   /**
+   * Update core fields on an existing schedule event in Supabase.
+   * @param eventId Target ScheduleEvent ID.
+   * @param patch Partial ScheduleEvent fields to update.
+   */
+  async updateScheduleEvent(eventId: string, patch: Partial<Omit<ScheduleEvent, "id">>): Promise<void> {
+    const cleanPatch: Record<string, unknown> = { ...patch };
+    delete cleanPatch.event_type_label;
+    unwrapSupabase("schedule_events.update", await this.client.from("schedule_events").update(cleanPatch).eq("id", eventId));
+  }
+
+  /**
    * Delete a schedule event from Supabase (requires `schedule.manage` RLS permission).
    * @param eventId Target ScheduleEvent ID.
    */

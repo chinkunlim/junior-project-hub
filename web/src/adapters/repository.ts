@@ -112,6 +112,7 @@ export interface HubRepository {
   updatePhaseDates: (phaseId: string, startDate: string, endDate: string) => Promise<void>;
   importPublishBundle: (payload: PublishBundlePayload) => Promise<PublishBundleResult>;
   createScheduleEvent: (input: CreateEventInput) => Promise<ScheduleEvent>;
+  updateScheduleEvent: (eventId: string, patch: Partial<Omit<ScheduleEvent, "id">>) => Promise<void>;
   deleteScheduleEvent: (eventId: string) => Promise<void>;
   toggleEventChecklistItem: (eventId: string, itemId: string) => Promise<void>;
   updateEventFeedback: (eventId: string, feedback: string) => Promise<void>;
