@@ -17,6 +17,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(schedule): fix UTC time display and allow admin to edit schedule events (by `@Antigravity`)
 - feat(customize): add 4-color custom theme palette builder with hex codes (by `@Antigravity`)
 - feat(resources): detect PDF via mime/filename, enlarge Drive preview, and add inline resource comment (by `@Antigravity`)
+- feat(resources): replace side preview pane with animated inline accordion preview (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

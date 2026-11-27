@@ -389,3 +389,20 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   box-shadow: 0 2px 6px rgba(255, 255, 255, .65);
   pointer-events: none;
 }
+.resource-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 280ms var(--ease), opacity 220ms var(--ease);
+}
+.resource-accordion.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.resource-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.resource-accordion.is-open > .resource-accordion-inner {
+  padding: 12px 4px 16px;
+}
