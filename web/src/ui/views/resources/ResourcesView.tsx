@@ -193,6 +193,11 @@ export function ResourcesView(props: {
         restoreLabel="展開 Drive 內嵌預覽"
         main={
           <div className="card stack" style={{ gap: 0 }}>
+            {filtered.length === 0 ? (
+              <div className="small muted" style={{ padding: "12px 4px" }}>
+                目前尚無資源連結。請於共用 Google Drive 資料夾放入檔案後點擊「同步 Drive 清單」，或直接「+ 新增資源連結」。
+              </div>
+            ) : null}
             {filtered.map((res, idx) => (
               <div
                 key={res.id}

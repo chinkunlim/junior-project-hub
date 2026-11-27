@@ -70,6 +70,29 @@ export function ResizableSplit(props: {
 
   return (
     <>
+      {!props.hideFloatingToggle ? (
+        <div className="row" style={{ justifyContent: "flex-end", marginBottom: "var(--s2)" }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-label={collapsed ? "展開右側檢查面板" : "收合右側檢查面板"}
+            onClick={() => updateCollapsed(!collapsed)}
+          >
+            {collapsed ? (
+              <>
+                <Icon name="chevronLeft" />
+                <span>{props.restoreLabel || "展開右側檢查面板"}</span>
+              </>
+            ) : (
+              <>
+                <span>收合檢查器</span>
+                <Icon name="chevronRight" />
+              </>
+            )}
+          </button>
+        </div>
+      ) : null}
+
       <div
         ref={gridRef}
         className={`resizable${collapsed ? " side-collapsed" : ""}`}
@@ -96,27 +119,6 @@ export function ResizableSplit(props: {
         </div>
         <div className="side-col">{props.side}</div>
       </div>
-
-      {!props.hideFloatingToggle ? (
-        <button
-          type="button"
-          className="side-fab"
-          aria-label={collapsed ? "展開右側檢查面板" : "收合右側檢查面板"}
-          onClick={() => updateCollapsed(!collapsed)}
-        >
-          {collapsed ? (
-            <>
-              <Icon name="chevronLeft" />
-              <span>{props.restoreLabel || "展開右側檢查面板"}</span>
-            </>
-          ) : (
-            <>
-              <span>收合檢查器</span>
-              <Icon name="chevronRight" />
-            </>
-          )}
-        </button>
-      ) : null}
     </>
   );
 }
