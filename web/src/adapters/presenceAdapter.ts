@@ -147,7 +147,7 @@ export function createSupabasePresenceController(options: {
 }): PresenceController {
   // Refs: ISSUE-001 — reuse authenticated repository SupabaseClient when provided.
   const client = options.client ?? createClient(options.url, options.anonKey);
-  const channel = client.channel("jph-online-presence", { config: { presence: { key: options.sessionId } } });
+  let channel: ReturnType<SupabaseClient["channel"]> | null = null;
   let latest: PresenceMember | null = null;
   let subscribed = false;
 
@@ -157,14 +157,18 @@ export function createSupabasePresenceController(options: {
    */
   const update = (member: Omit<PresenceMember, "last_seen_at">) => {
     latest = { ...member, last_seen_at: Date.now() };
-    if (subscribed) void channel.track(latest);
+    if (subscribed && channel) void channel.track(latest);
   };
 
   /** Untrack and remove the Realtime Presence channel on leave. */
   const leave = () => {
     subscribed = false;
-    void channel.untrack();
-    void client.removeChannel(channel);
+    const active = channel;
+    channel = null;
+    if (active) {
+      void active.untrack();
+      void client.removeChannel(active);
+    }
   };
 
   /**
@@ -173,15 +177,23 @@ export function createSupabasePresenceController(options: {
    * @returns Cleanup function removing channel subscription.
    */
   const subscribe = (listener: (peers: PresenceMember[]) => void) => {
-    channel.on("presence", { event: "sync" }, () => {
-      listener(flattenRealtimeState(channel.presenceState() as Record<string, unknown[]>));
+    leave();
+    const ch = client.channel("jph-online-presence", { config: { presence: { key: options.sessionId } } });
+    channel = ch;
+    ch.on("presence", { event: "sync" }, () => {
+      listener(flattenRealtimeState(ch.presenceState() as Record<string, unknown[]>));
     });
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        subscribed = true;
-        if (latest) void channel.track(latest);
-      }
-    });
+    const state = (ch as unknown as { state?: string }).state;
+    if (state !== "joined" && state !== "joining") {
+      ch.subscribe((status) => {
+        if (status === "SUBSCRIBED" && channel === ch) {
+          subscribed = true;
+          if (latest) void ch.track(latest);
+        }
+      });
+    } else {
+      subscribed = state === "joined";
+    }
     logger.info("Supabase Realtime presence subscribed");
     return () => { leave(); };
   };

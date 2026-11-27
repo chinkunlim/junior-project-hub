@@ -293,7 +293,7 @@ function createSupabaseChatController(client: SupabaseLikeChatClient): TeamChatC
   let rooms: ChatRoom[] = [ALL_TEAM_ROOM];
   let sealedList: ChatMessage[] = [];
   const listeners = new Set<(snapshot: TeamChatSnapshot) => void>();
-  const channel = client.channel(CHAT_CHANNEL_NAME, { config: { broadcast: { self: false } } });
+  let channel: ReturnType<SupabaseLikeChatClient["channel"]> | null = null;
 
   return {
     async loadInitial(key) {
@@ -307,13 +307,13 @@ function createSupabaseChatController(client: SupabaseLikeChatClient): TeamChatC
       const sealed = await sealChatMessage(message, key);
       sealedList = mergeChatMessages(sealedList, [sealed]);
       await broadcastSnapshot(rooms, sealedList, key, listeners);
-      await channel.send({ type: "broadcast", event: "chat_message", payload: sealed });
+      if (channel) await channel.send({ type: "broadcast", event: "chat_message", payload: sealed });
       if (typeof client.from === "function") await client.from("chat_messages").insert(sealed).catch(() => {});
       return unsealChatMessage(sealed, key);
     },
     async saveRoom(room) {
       rooms = mergeChatRooms(rooms, [room]);
-      await channel.send({ type: "broadcast", event: "chat_room", payload: room });
+      if (channel) await channel.send({ type: "broadcast", event: "chat_room", payload: room });
       if (typeof client.from === "function") {
         const tbl = client.from("chat_rooms");
         await (tbl.upsert ? tbl.upsert(room) : tbl.insert(room)).catch(() => {});
@@ -322,15 +322,24 @@ function createSupabaseChatController(client: SupabaseLikeChatClient): TeamChatC
     subscribe(key, listener) {
       listeners.add(listener);
       void broadcastSnapshot(rooms, sealedList, key, new Set([listener]));
-      channel
-        .on("broadcast", { event: "chat_message" }, ({ payload }) => {
-          if (payload) { sealedList = mergeChatMessages(sealedList, [payload as ChatMessage]); void broadcastSnapshot(rooms, sealedList, key, listeners); }
-        })
-        .on("broadcast", { event: "chat_room" }, ({ payload }) => {
-          if (payload) { rooms = mergeChatRooms(rooms, [payload as ChatRoom]); void broadcastSnapshot(rooms, sealedList, key, listeners); }
-        })
-        .subscribe((status) => { if (status === "SUBSCRIBED") logger.info("Supabase Realtime team chat subscribed"); });
-      return () => { listeners.delete(listener); void channel.unsubscribe(); };
+      const ch = client.channel(CHAT_CHANNEL_NAME, { config: { broadcast: { self: false } } });
+      channel = ch;
+      const state = (ch as unknown as { state?: string }).state;
+      if (state !== "joined" && state !== "joining") {
+        ch
+          .on("broadcast", { event: "chat_message" }, ({ payload }) => {
+            if (payload) { sealedList = mergeChatMessages(sealedList, [payload as ChatMessage]); void broadcastSnapshot(rooms, sealedList, key, listeners); }
+          })
+          .on("broadcast", { event: "chat_room" }, ({ payload }) => {
+            if (payload) { rooms = mergeChatRooms(rooms, [payload as ChatRoom]); void broadcastSnapshot(rooms, sealedList, key, listeners); }
+          })
+          .subscribe((status) => { if (status === "SUBSCRIBED") logger.info("Supabase Realtime team chat subscribed"); });
+      }
+      return () => {
+        listeners.delete(listener);
+        if (channel === ch) channel = null;
+        void ch.unsubscribe();
+      };
     },
   };
 }

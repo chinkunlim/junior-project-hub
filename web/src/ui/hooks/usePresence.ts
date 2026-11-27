@@ -65,14 +65,20 @@ export function usePresence(user: MemberProfile | null, activeView: string, shar
 
   useEffect(() => { setTarget({ id: null, title: null }); }, [activeView]);
 
+  const hasUser = Boolean(user);
+  useEffect(() => {
+    if (!hasUser) return undefined;
+    const unsub = controller.subscribe(setPeers);
+    return () => { unsub(); controller.leave(); };
+  }, [hasUser, controller]);
+
   useEffect(() => {
     if (!user) return undefined;
-    const unsub = controller.subscribe(setPeers);
     /** Broadcast current member presence, view, and active item target. */
     const sendHeartbeat = () => { controller.update(buildPresencePayload(sessionId, user, activeView, target, avatarId)); };
     sendHeartbeat();
     const timer = window.setInterval(sendHeartbeat, 8_000);
-    return () => { window.clearInterval(timer); unsub(); controller.leave(); };
+    return () => { window.clearInterval(timer); };
   }, [user, activeView, target, controller, sessionId, avatarId]);
 
   return { peers, setEditingTarget };
