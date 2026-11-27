@@ -379,6 +379,30 @@ export function applyUpdateDiscussion(
 }
 
 /**
+ * Update a resource description/comment or category in the Demo dataset.
+ * @param dataset Current dataset.
+ * @param actor Authorized member.
+ * @param resourceId Resource ID.
+ * @param patch Updated description or category.
+ * @returns Updated HubDataset with Audit Log entry.
+ */
+export function applyUpdateResource(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  resourceId: string,
+  patch: { readonly description?: string; readonly category?: ResourceItem["category"] },
+): HubDataset {
+  const target = dataset.resources.find((r) => r.id === resourceId);
+  if (!target) return dataset;
+  const resources = dataset.resources.map((r) => (r.id === resourceId ? { ...r, ...patch } : r));
+  return appendAudit({ ...dataset, resources }, actor, {
+    module: "resources", action: "update", target_id: target.id, target_title: target.title,
+    before_data: { description: target.description }, after_data: patch,
+    summary: `更新資源備註「${target.title}」`,
+  });
+}
+
+/**
  * Delete a resource entry with audit logging.
  * @param dataset Current dataset.
  * @param actor Authorized member.

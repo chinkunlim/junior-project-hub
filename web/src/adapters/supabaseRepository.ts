@@ -371,6 +371,15 @@ export class SupabaseRepository implements HubRepository {
   async deleteResource(resourceId: string): Promise<void> { const s = await this.getSession(); await supabaseArchiveRow(this.client, "resources", resourceId, s?.user.email ?? ""); }
 
   /**
+   * Update resource description/comment or category in Supabase.
+   * @param resourceId Resource ID.
+   * @param patch Updated description or category.
+   */
+  async updateResource(resourceId: string, patch: { readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> {
+    unwrapSupabase("resources.update", await this.client.from("resources").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", resourceId));
+  }
+
+  /**
    * Restore an archived item in Supabase.
    * @param entity Target table.
    * @param id Record ID.

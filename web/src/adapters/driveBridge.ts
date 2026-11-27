@@ -38,7 +38,7 @@ export async function listDriveFolderFiles(settings: ProjectSettings): Promise<C
   return (data.files ?? []).map((file) => ({
     title: file.name,
     url: file.url,
-    category: detectResourceCategory(file.url),
+    category: detectResourceCategory(file.url, file.mimeType, file.name),
     description: `同步自 Google Drive (${file.mimeType}) · 更新於 ${file.updatedAt.slice(0, 10)}`,
     source: "gas_drive" as const,
   }));

@@ -162,6 +162,7 @@ function ActiveWorkspaceView(ctx: {
         dataset={ds}
         user={user}
         onCreateResource={(inp) => app.runAction(() => app.repo.createResource(inp), "已加入資源庫")}
+        onUpdateResource={(id, patch) => app.runAction(() => app.repo.updateResource(id, patch), "已儲存資源備註")}
         onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已歸檔封存資源（資料庫保留、介面隱藏）")}
         onToast={app.notify}
       />

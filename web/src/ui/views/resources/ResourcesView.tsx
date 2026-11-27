@@ -1,10 +1,10 @@
 /**
  * @file Google Drive & GitHub Resources view with GAS Bridge sync/upload and live /preview iframe.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { listDriveFolderFiles, uploadDriveFile } from "../../../adapters/driveBridge.ts";
 import type { CreateResourceInput } from "../../../adapters/repository.ts";
-import { toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
+import { detectResourceCategory, toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { HubDataset, MemberProfile, ResourceCategory } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
@@ -28,11 +28,32 @@ function splitResourceFolder(title: string): { readonly folder: string; readonly
 }
 
 /**
- * Render Drive Preview drawer showing /preview iframe and external open button.
- * @param props Selected resource item or null.
+ * Resolve display/filter category, inferring PDF/Docs/Slides/Sheets from title/description when stored as `other`.
+ * @param res Resource item record.
+ * @returns Effective ResourceCategory.
+ */
+function resolveResourceCategory(res: HubDataset["resources"][number]): ResourceCategory {
+  if (res.category !== "other") return res.category;
+  return detectResourceCategory(res.url, res.description, res.title);
+}
+
+/**
+ * Render Drive Preview drawer showing /preview iframe, external open button, and inline comment editor.
+ * @param props Selected resource item, edit permission, and update callback.
  * @returns Preview panel JSX.
  */
-function DrivePreviewPanel(props: { readonly resource: HubDataset["resources"][number] | null }) {
+function DrivePreviewPanel(props: {
+  readonly resource: HubDataset["resources"][number] | null;
+  readonly canManage: boolean;
+  readonly onSaveComment: (id: string, description: string) => Promise<void>;
+}) {
+  const [commentDraft, setCommentDraft] = useState(props.resource?.description ?? "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setCommentDraft(props.resource?.description ?? "");
+  }, [props.resource?.id, props.resource?.description]);
+
   if (!props.resource) {
     return (
       <div className="card">
@@ -42,6 +63,21 @@ function DrivePreviewPanel(props: { readonly resource: HubDataset["resources"][n
   }
   const embedUrl = toDriveEmbedUrl(props.resource.url);
   const isEmbeddable = embedUrl.includes("docs.google.com/") || embedUrl.includes("drive.google.com/file/");
+
+  /**
+   * Save edited resource comment/description back to repository.
+   * @param e Form submit event.
+   */
+  const handleSaveComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!props.resource) return;
+    setSaving(true);
+    try {
+      await props.onSaveComment(props.resource.id, commentDraft.trim());
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="card stack">
@@ -58,14 +94,31 @@ function DrivePreviewPanel(props: { readonly resource: HubDataset["resources"][n
         <iframe
           title={props.resource.title}
           src={embedUrl}
-          style={{ width: "100%", height: 420, border: "1px solid var(--line)", borderRadius: "var(--radius-m)" }}
+          style={{ width: "100%", height: 620, border: "1px solid var(--line)", borderRadius: "var(--radius-m)" }}
         />
       ) : (
-        <div className="subcard stack" style={{ minHeight: 200, justifyContent: "center", textAlign: "center" }}>
+        <div className="subcard stack" style={{ minHeight: 240, justifyContent: "center", textAlign: "center" }}>
           <div style={{ fontWeight: 600 }}>{props.resource.title}</div>
           <div className="small muted">此類型連結（例如 GitHub Repo）請點擊右上角「另開編輯」檢視完整內容。</div>
         </div>
       )}
+      {props.canManage ? (
+        <form className="subcard stack" style={{ gap: 8 }} onSubmit={handleSaveComment}>
+          <div style={{ fontWeight: 600, fontSize: 13 }}>資源備註 / Comment</div>
+          <textarea
+            className="textarea"
+            rows={2}
+            value={commentDraft}
+            placeholder="為這份文件加上組員備註、版本說明或閱讀重點..."
+            onChange={(e) => setCommentDraft(e.target.value)}
+          />
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+              {saving ? "儲存中..." : "儲存備註"}
+            </button>
+          </div>
+        </form>
+      ) : null}
     </div>
   );
 }
@@ -79,6 +132,7 @@ export function ResourcesView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
   readonly onCreateResource: (input: CreateResourceInput) => Promise<void>;
+  readonly onUpdateResource: (id: string, patch: { readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
   readonly onDeleteResource: (id: string) => Promise<void>;
   readonly onToast: (msg: string) => void;
 }) {
@@ -97,7 +151,7 @@ export function ResourcesView(props: {
     new Set(props.dataset.resources.map((r) => splitResourceFolder(r.title).folder).filter(Boolean)),
   ).sort((a, b) => a.localeCompare(b, "zh-Hant"));
   const filtered = props.dataset.resources.filter((r) => {
-    if (cat !== "all" && r.category !== cat) return false;
+    if (cat !== "all" && resolveResourceCategory(r) !== cat) return false;
     if (folderFilter !== "all" && splitResourceFolder(r.title).folder !== folderFilter) return false;
     return true;
   });
@@ -244,6 +298,7 @@ export function ResourcesView(props: {
 
       <ResizableSplit
         restoreLabel="展開 Drive 內嵌預覽"
+        initialPct={52}
         collapsed={inspectorCollapsed}
         onCollapsedChange={setInspectorCollapsed}
         hideFloatingToggle
@@ -264,7 +319,7 @@ export function ResourcesView(props: {
                   onClick={() => setSelectedId(res.id)}
                 >
                   <span className="mono small" style={{ color: "var(--primary)", fontWeight: 600 }}>
-                    {String(idx + 1).padStart(2, "0")} / {res.category.toUpperCase()}
+                    {String(idx + 1).padStart(2, "0")} / {resolveResourceCategory(res).toUpperCase()}
                   </span>
                   <div className="stack" style={{ minWidth: 0, gap: 4 }}>
                     <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -291,7 +346,13 @@ export function ResourcesView(props: {
             })}
           </div>
         }
-        side={<DrivePreviewPanel resource={selected} />}
+        side={
+          <DrivePreviewPanel
+            resource={selected}
+            canManage={canManage}
+            onSaveComment={(id, description) => props.onUpdateResource(id, { description })}
+          />
+        }
       />
 
       <ConfirmDialog

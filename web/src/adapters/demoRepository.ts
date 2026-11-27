@@ -10,7 +10,7 @@ import type {
   RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
-import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
 import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
@@ -327,6 +327,13 @@ export class DemoRepository implements HubRepository {
    * @param resourceId Resource ID.
    */
   async deleteResource(resourceId: string): Promise<void> { this.save(applyDeleteResource(this.dataset, requirePerm(this.actor(), "resources.manage", "刪除 Drive 資源"), resourceId)); }
+
+  /**
+   * Update resource description/comment or category in Demo mode.
+   * @param resourceId Resource ID.
+   * @param patch Updated description or category.
+   */
+  async updateResource(resourceId: string, patch: { readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> { this.save(applyUpdateResource(this.dataset, requirePerm(this.actor(), "resources.manage", "更新資源備註"), resourceId, patch)); }
 
   /**
    * Restore a soft-deleted task, announcement, or resource back into active views.

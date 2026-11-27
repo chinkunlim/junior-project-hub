@@ -64,16 +64,20 @@ export function toDriveEmbedUrl(rawUrl: string): string {
 }
 
 /**
- * Infer resource category from URL host and path.
+ * Infer resource category from URL host/path, optional MIME type, and optional file name.
  * @param rawUrl Resource URL string.
+ * @param mimeType Optional MIME type string (e.g. `application/pdf`).
+ * @param fileName Optional file name or title (e.g. `report.pdf`).
  * @returns ResourceCategory classification.
  */
-export function detectResourceCategory(rawUrl: string): ResourceCategory {
+export function detectResourceCategory(rawUrl: string, mimeType = "", fileName = ""): ResourceCategory {
   const lower = (rawUrl || "").toLowerCase();
+  const mime = (mimeType || "").toLowerCase();
+  const name = (fileName || "").toLowerCase();
   if (lower.includes("github.com")) return "github";
-  if (lower.includes("/presentation/")) return "slides";
-  if (lower.includes("/document/")) return "docs";
-  if (lower.includes("/spreadsheets/")) return "sheets";
-  if (lower.endsWith(".pdf")) return "pdf";
+  if (lower.includes("/presentation/") || mime.includes("presentation") || mime.includes("powerpoint") || name.endsWith(".ppt") || name.endsWith(".pptx")) return "slides";
+  if (lower.includes("/spreadsheets/") || mime.includes("spreadsheet") || mime.includes("excel") || name.endsWith(".xls") || name.endsWith(".xlsx") || name.endsWith(".csv")) return "sheets";
+  if (lower.includes("/document/") || mime.includes("wordprocessingml") || mime.includes("msword") || mime.includes("google-apps.document") || mime.includes("markdown") || name.endsWith(".doc") || name.endsWith(".docx") || name.endsWith(".md")) return "docs";
+  if (lower.endsWith(".pdf") || mime.includes("pdf") || name.endsWith(".pdf")) return "pdf";
   return "other";
 }

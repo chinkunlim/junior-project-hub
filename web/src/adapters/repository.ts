@@ -126,6 +126,7 @@ export interface HubRepository {
   togglePinAnnouncement: (announcementId: string) => Promise<void>;
   deleteAnnouncement: (announcementId: string) => Promise<void>;
   createResource: (input: CreateResourceInput) => Promise<ResourceItem>;
+  updateResource: (resourceId: string, patch: { readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
   deleteResource: (resourceId: string) => Promise<void>;
   restoreArchivedItem: (entity: "tasks" | "announcements" | "resources", id: string) => Promise<void>;
   acknowledgeItem: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
