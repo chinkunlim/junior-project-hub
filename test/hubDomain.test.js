@@ -13,6 +13,7 @@ import { formatGreeting, pickDailyQuote, resolveTimePeriod } from "../web/src/do
 import { buildGoogleCalendarUrl, computePhaseBar, computeProjectSpanMetrics, generateIcsContent } from "../web/src/domain/calendar.ts";
 import { resolvePhaseExecutionState } from "../web/src/domain/phaseState.ts";
 import { summarizePhaseDiscussions } from "../web/src/domain/phaseDiscussions.ts";
+import { buildUserNotifications, countUnreadNotifications } from "../web/src/domain/notifications.ts";
 import { filterActiveDataset } from "../web/src/domain/archive.ts";
 import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
 import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
@@ -417,4 +418,50 @@ test("Per-Phase Discussions: every phase has a linked discussion with bidirectio
   for (const ph of migrated.phases) {
     assert.ok(migrated.discussions.some((d) => d.phase_id === ph.id));
   }
+});
+
+test("Personal Notifications: builds per-user feed (@mentions, tasks, open phase discussions, announcements) and persists read state", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  const linSession = await repo.login({ email: "s001@example.edu" });
+  const assignedTask = await repo.createTask({
+    title: "請小華確認個人通知測試",
+    assignees: ["s002@example.edu"],
+    due_date: "2026-11-28",
+    phase_id: "phase-2",
+  });
+  await repo.addTaskComment(assignedTask.id, "@小華 請確認這份量表", "");
+
+  // Archive one unrelated announcement to make sure archived items never notify
+  const archivedTask = await repo.createTask({
+    title: "已歸檔通知應隱藏",
+    assignees: ["s002@example.edu"],
+  });
+  await repo.deleteTask(archivedTask.id);
+
+  // Switch to Hsu (S002)
+  const hsuSession = await repo.login({ email: "s002@example.edu" });
+  const ds = await repo.getDataset();
+  const hsuPrefs = ds.user_preferences[hsuSession.user.email]?.read_notification_ids ?? [];
+  const hsuFeed = buildUserNotifications(ds, hsuSession.user, hsuPrefs, "2026-11-27");
+
+  assert.ok(hsuFeed.some((n) => n.category === "mention" && n.body.includes("@小華")));
+  assert.ok(hsuFeed.some((n) => n.title.includes("請小華確認個人通知測試")));
+  assert.equal(hsuFeed.some((n) => n.title.includes("已歸檔通知應隱藏")), false);
+  assert.ok(hsuFeed.some((n) => n.category === "announcement"));
+  assert.ok(hsuFeed.some((n) => n.category === "meeting"));
+  assert.ok(hsuFeed.some((n) => n.category === "discussion"));
+
+  const beforeUnread = countUnreadNotifications(hsuFeed);
+  assert.equal(beforeUnread, hsuFeed.length);
+
+  // Mark the first notification as read and verify persistence via UserPreferences
+  await repo.updateUserPreferences({ read_notification_ids: [hsuFeed[0].id] });
+  const dsRead = await repo.getDataset();
+  const updatedFeed = buildUserNotifications(dsRead, hsuSession.user, dsRead.user_preferences[hsuSession.user.email].read_notification_ids ?? [], "2026-11-27");
+  assert.equal(updatedFeed.find((n) => n.id === hsuFeed[0].id).isRead, true);
+  assert.equal(countUnreadNotifications(updatedFeed), beforeUnread - 1);
+
+  // Self-authored mentions should not appear for Lin
+  const linFeed = buildUserNotifications(dsRead, linSession.user, [], "2026-11-27");
+  assert.equal(linFeed.some((n) => n.category === "mention" && n.body.includes("@小華")), false);
 });

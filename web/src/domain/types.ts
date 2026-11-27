@@ -314,6 +314,7 @@ export interface UserPreferences {
   readonly glass: boolean;
   readonly dock_expanded: boolean;
   readonly side_pct: number;
+  readonly read_notification_ids?: readonly string[];
 }
 
 export interface HubDataset {

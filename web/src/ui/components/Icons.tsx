@@ -23,7 +23,8 @@ export type IconName =
   | "trash"
   | "logout"
   | "sparkles"
-  | "refresh";
+  | "refresh"
+  | "bell";
 
 const ICON_PATHS: Record<IconName, readonly string[]> = {
   overview: [
@@ -79,6 +80,7 @@ const ICON_PATHS: Record<IconName, readonly string[]> = {
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
   sparkles: ["M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z", "M5 18l.9 2.1L8 21l-2.1.9L5 24l-.9-2.1L2 21l2.1-.9z"],
   refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"],
+  bell: ["M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9", "M13.73 21a2 2 0 0 1-3.46 0"],
 };
 
 /**

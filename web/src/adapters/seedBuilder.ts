@@ -35,6 +35,7 @@ export const DEFAULT_USER_PREFS: UserPreferences = Object.freeze({
   glass: false,
   dock_expanded: false,
   side_pct: 36,
+  read_notification_ids: [],
 });
 
 /**

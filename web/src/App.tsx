@@ -3,11 +3,13 @@
  */
 import { useState } from "react";
 import { filterActiveDataset } from "./domain/archive.ts";
+import { buildUserNotifications, countUnreadNotifications } from "./domain/notifications.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import { hasPermission } from "./domain/permissions.ts";
 import { DockNav } from "./ui/components/DockNav.tsx";
 import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
 import { LoginGate } from "./ui/components/LoginGate.tsx";
+import { NotificationCenter } from "./ui/components/NotificationCenter.tsx";
 import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
 import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
 import { useHubApp } from "./ui/hooks/useHubApp.ts";
@@ -159,6 +161,17 @@ function exportWeeklyReport(app: ReturnType<typeof useHubApp>): void {
 }
 
 /**
+ * Persist newly read notification IDs into active member preferences.
+ * @param app App hook instance.
+ * @param ids Notification IDs to mark read.
+ */
+function markReadIds(app: ReturnType<typeof useHubApp>, ids: readonly string[]): void {
+  const prev = app.activePrefs.read_notification_ids ?? [];
+  const next = Array.from(new Set([...prev, ...ids]));
+  void app.runAction(() => app.repo.updateUserPreferences({ read_notification_ids: next }));
+}
+
+/**
  * Render authenticated NotebookLM Studio shell with Dock, Topbar, and active view.
  * @param props App hook instance.
  * @returns Authenticated workspace JSX.
@@ -167,8 +180,10 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const { app } = props;
   const [overdueFilter, setOverdueFilter] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const ds = app.dataset!;
   const session = app.session!;
+  const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], new Date().toISOString().slice(0, 10));
   return (
     <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
       <div className="shell">
@@ -181,19 +196,22 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
           <TopbarGreeting
             settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
+            unreadNotificationCount={countUnreadNotifications(notifications)} onOpenNotifications={() => setNotifOpen(true)}
             members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
             onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }}
             onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()}
           />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
-            <ActiveWorkspaceView
-              app={app} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen}
-              onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)}
-            />
+            <ActiveWorkspaceView app={app} overdueFilter={overdueFilter} taskModalOpen={taskModalOpen} setTaskModalOpen={setTaskModalOpen} onFilterOverdueTasks={() => { setOverdueFilter(true); app.setActiveView("tasks"); }} onExportWeekly={() => exportWeeklyReport(app)} />
           </div>
         </main>
       </div>
+      <NotificationCenter
+        open={notifOpen} user={session.user} notifications={notifications} onClose={() => setNotifOpen(false)}
+        onMarkRead={(id) => markReadIds(app, [id])} onMarkAllRead={() => markReadIds(app, notifications.map((n) => n.id))}
+        onSelectItem={(item) => { markReadIds(app, [item.id]); app.setActiveView(item.targetView); setNotifOpen(false); }}
+      />
       <ToastBar message={app.toastMsg} />
     </div>
   );

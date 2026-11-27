@@ -200,6 +200,7 @@ junior-project-hub/
 │   │   │   ├── environmentGuard.ts
 │   │   │   ├── greetings.ts
 │   │   │   ├── migration.ts
+│   │   │   ├── notifications.ts
 │   │   │   ├── permissions.ts
 │   │   │   ├── phaseDiscussions.ts
 │   │   │   ├── phaseState.ts
@@ -212,6 +213,7 @@ junior-project-hub/
 │   │   │   │   ├── EnvironmentBanner.tsx
 │   │   │   │   ├── Icons.tsx
 │   │   │   │   ├── LoginGate.tsx
+│   │   │   │   ├── NotificationCenter.tsx
 │   │   │   │   ├── ResizableSplit.tsx
 │   │   │   │   ├── SegmentedControl.tsx
 │   │   │   │   ├── TopbarGreeting.tsx

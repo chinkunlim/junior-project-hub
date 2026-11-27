@@ -15,7 +15,9 @@ export function TopbarGreeting(props: {
   readonly user: MemberProfile;
   readonly mode: "demo" | "live";
   readonly activeMemberCount: number;
+  readonly unreadNotificationCount: number;
   readonly onGoOverview: () => void;
+  readonly onOpenNotifications: () => void;
   readonly onExportWeekly: () => void;
   readonly onNewTask: () => void;
   readonly onSwitchActor: (email: string) => void;
@@ -61,6 +63,20 @@ export function TopbarGreeting(props: {
         </div>
 
         <div className="actions">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-label="開啟個人通知"
+            onClick={props.onOpenNotifications}
+          >
+            <Icon name="bell" />
+            通知
+            {props.unreadNotificationCount > 0 ? (
+              <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>
+                {props.unreadNotificationCount}
+              </span>
+            ) : null}
+          </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={props.onExportWeekly}>
             <Icon name="download" />
             匯出週報
