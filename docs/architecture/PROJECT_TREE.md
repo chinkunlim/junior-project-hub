@@ -165,6 +165,7 @@ junior-project-hub/
 │   ├── seed.sql
 │   └── triggers.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
+│   ├── environmentGuard.test.js
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js
 │   ├── publishMeeting.test.js
@@ -192,6 +193,7 @@ junior-project-hub/
 │   │   │   ├── audit.ts
 │   │   │   ├── calendar.ts
 │   │   │   ├── driveUrl.ts
+│   │   │   ├── environmentGuard.ts
 │   │   │   ├── greetings.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── permissions.ts
@@ -200,6 +202,7 @@ junior-project-hub/
 │   │   ├── ui/
 │   │   │   ├── components/
 │   │   │   │   ├── DockNav.tsx
+│   │   │   │   ├── EnvironmentBanner.tsx
 │   │   │   │   ├── Icons.tsx
 │   │   │   │   ├── LoginGate.tsx
 │   │   │   │   ├── ResizableSplit.tsx

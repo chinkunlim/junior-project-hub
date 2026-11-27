@@ -4,11 +4,13 @@
 import { createLogger } from "./logger.ts";
 
 const logger = createLogger("config/env");
+const DEFAULT_PUBLIC_URL = "https://chinkunlim.github.io/junior-project-hub/";
 
 export interface WebEnvConfig {
   readonly mode: "demo" | "live";
   readonly supabaseUrl: string;
   readonly supabaseAnonKey: string;
+  readonly publicUrl: string;
 }
 
 /**
@@ -21,7 +23,8 @@ export function loadWebEnv(overrideEnv?: Record<string, string | undefined>): We
   const source = overrideEnv ?? metaEnv;
   const supabaseUrl = (source.VITE_SUPABASE_URL || "").trim();
   const supabaseAnonKey = (source.VITE_SUPABASE_ANON_KEY || "").trim();
+  const publicUrl = (source.VITE_APP_PUBLIC_URL || DEFAULT_PUBLIC_URL).trim();
   const mode = supabaseUrl && supabaseAnonKey ? "live" : "demo";
   logger.info(`web env resolved mode=${mode}`);
-  return Object.freeze({ mode, supabaseUrl, supabaseAnonKey });
+  return Object.freeze({ mode, supabaseUrl, supabaseAnonKey, publicUrl });
 }

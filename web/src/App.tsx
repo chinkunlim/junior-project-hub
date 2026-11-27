@@ -5,6 +5,7 @@ import { useState } from "react";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import { hasPermission } from "./domain/permissions.ts";
 import { DockNav } from "./ui/components/DockNav.tsx";
+import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
 import { LoginGate } from "./ui/components/LoginGate.tsx";
 import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
 import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
@@ -172,6 +173,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))}
         />
         <main className="main">
+          <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
           <TopbarGreeting
             settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length}
             members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)}
@@ -208,6 +210,7 @@ export function App() {
   if (!app.session) {
     return (
       <div className="app">
+        <EnvironmentBanner mode={app.repo.mode} projectTitle={app.dataset.project_settings.title} />
         <LoginGate
           settings={app.dataset.project_settings}
           mode={app.repo.mode}
