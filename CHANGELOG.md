@@ -35,6 +35,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(auth): clear default email in Live Mode and generalize Magic Link label (by `@Antigravity`)
 - fix(rwd): improve mobile dock safe-area, spacing, resource rows, and responsive Drive preview (by `@Antigravity`)
 - fix(resources): fuse accordion preview with selected row and add multi-way collapse (by `@Antigravity`)
+- fix(rwd): fix mobile dock overflow, account menu clipping, and wrapping tablists (by `@Antigravity`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)

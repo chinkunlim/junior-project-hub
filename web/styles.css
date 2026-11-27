@@ -205,14 +205,19 @@ html[data-style="editorial"] .h2, html[data-style="editorial"] .brand-title, htm
 @container app (max-width: 640px) {
   .app { --gutter: 12px; --card-pad: 14px; --gap: 12px; }
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main"; padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
-  .dock { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: calc(64px + env(safe-area-inset-bottom, 0px)); background: var(--dock-bg); flex-direction: row; align-items: center; justify-content: space-around; padding: 0 6px env(safe-area-inset-bottom, 0px); border-radius: 18px 18px 0 0; gap: 0; overflow-x: auto; }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: calc(64px + env(safe-area-inset-bottom, 0px)); background: var(--dock-bg); flex-direction: row; align-items: center; justify-content: space-around; padding: 0 6px env(safe-area-inset-bottom, 0px); border-radius: 18px 18px 0 0; gap: 0; overflow: hidden; }
   .dock-bg-svg { display: none; }
-  .dock-head, .dock .label, .dock-btn .tip { display: none !important; }
+  .dock-head, .dock .label, .dock-btn .tip, .dock-tools button[aria-label*="側欄"] { display: none !important; }
   .dock-track { flex-direction: row; justify-content: space-around; align-items: center; width: auto; flex: 1; gap: 0; }
   .dock-tools { margin-top: 0; width: auto; flex-direction: row; padding-top: 0; border-top: 0; gap: 0; align-items: center; }
   .dock-btn { width: 40px; height: 40px; grid-template-columns: 40px; }
   .topbar { padding: var(--s3) 0; gap: var(--s2); }
   .greeting-bar { padding: var(--s3) var(--s4); gap: var(--s2); }
+  .user-menu-pop { left: 0; right: auto; width: min(256px, calc(100vw - 24px)); }
+  .seg { flex-wrap: wrap; border-radius: var(--radius-m); width: 100%; overflow-x: visible; gap: 2px; }
+  .seg-thumb { display: none; }
+  .seg button { padding: 5px 10px; font-size: 12.5px; }
+  .seg button.on { background: var(--thumb); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
   .login-brand { padding: 22px 20px; gap: 14px; }
   .toast { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 24px); text-align: center; }
   .grid-3, .kanban-4 { grid-template-columns: minmax(0, 1fr); }
@@ -342,7 +347,8 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   .typo-index-row.resource-index-row > :nth-child(3) { grid-column: 2; grid-row: 2; }
 }
 @container app (max-width: 640px) {
-  .float-chat-root { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .float-chat-root { right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  .chat-fab { width: 44px; height: 44px; }
   .chat-drawer { width: calc(100vw - 24px); height: min(500px, calc(100dvh - 140px)); }
   .monster-grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
