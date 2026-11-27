@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { AllowedEmail, RoleType } from "../../../domain/types.ts";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 
 /**
  * Render the Email Whitelist management panel backed by `allowed_emails`.
@@ -19,6 +20,13 @@ export function AdminWhitelistTab(props: {
   const [nickname, setNickname] = useState("");
   const [role, setRole] = useState<RoleType>("member");
   const [responsibility, setResponsibility] = useState("");
+  const [pendingAction, setPendingAction] = useState<{
+    readonly email: string;
+    readonly patch: Partial<AllowedEmail>;
+    readonly title: string;
+    readonly message: string;
+    readonly detail: string;
+  } | null>(null);
 
   /**
    * Validate and submit new whitelist email entry.
@@ -85,7 +93,16 @@ export function AdminWhitelistTab(props: {
                     style={{ width: "auto", padding: "3px 8px", fontSize: 12 }}
                     aria-label={`變更 ${w.display_name} 角色`}
                     value={w.default_role}
-                    onChange={(e) => props.onUpdate(w.email, { default_role: e.target.value as RoleType })}
+                    onChange={(e) => {
+                      const nextRole = e.target.value as RoleType;
+                      setPendingAction({
+                        email: w.email,
+                        patch: { default_role: nextRole },
+                        title: "確認變更帳號角色與權限模板",
+                        message: `確定將 ${w.display_name} 的角色調整為 ${nextRole} 嗎？`,
+                        detail: "此操作將雙向同步更新 member_profiles 的角色與預設權限矩陣。",
+                      });
+                    }}
                   >
                     <option value="admin">admin</option>
                     <option value="member">member</option>
@@ -98,7 +115,20 @@ export function AdminWhitelistTab(props: {
                     <input
                       type="checkbox"
                       checked={w.is_active}
-                      onChange={(e) => props.onUpdate(w.email, { is_active: e.target.checked })}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        if (checked) {
+                          void props.onUpdate(w.email, { is_active: true });
+                          return;
+                        }
+                        setPendingAction({
+                          email: w.email,
+                          patch: { is_active: false },
+                          title: "確認停用組員帳號",
+                          message: `確定要停用 ${w.display_name}（${w.email}）的登入權限嗎？`,
+                          detail: "停用後資料保留於資料庫，但該帳號將無法登入，可隨時重新啟用。",
+                        });
+                      }}
                     />
                     <span className="slider" />
                   </label>
@@ -108,6 +138,19 @@ export function AdminWhitelistTab(props: {
           </tbody>
         </table>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={pendingAction?.title ?? ""}
+        message={pendingAction?.message ?? ""}
+        detailNote={pendingAction?.detail}
+        confirmLabel="確認變更"
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          if (pendingAction) void props.onUpdate(pendingAction.email, pendingAction.patch);
+          setPendingAction(null);
+        }}
+      />
     </div>
   );
 }

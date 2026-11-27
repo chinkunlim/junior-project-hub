@@ -160,7 +160,8 @@ junior-project-hub/
 │   │       └── index.ts
 │   ├── migrations/
 │   │   ├── 001_init.sql
-│   │   └── 002_phase_early_start.sql
+│   │   ├── 002_phase_early_start.sql
+│   │   └── 003_soft_delete_archive.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
@@ -191,6 +192,7 @@ junior-project-hub/
 │   │   │   ├── env.ts
 │   │   │   └── logger.ts
 │   │   ├── domain/
+│   │   │   ├── archive.ts
 │   │   │   ├── audit.ts
 │   │   │   ├── calendar.ts
 │   │   │   ├── driveUrl.ts
@@ -203,6 +205,7 @@ junior-project-hub/
 │   │   │   └── types.ts
 │   │   ├── ui/
 │   │   │   ├── components/
+│   │   │   │   ├── ConfirmDialog.tsx
 │   │   │   │   ├── DockNav.tsx
 │   │   │   │   ├── EnvironmentBanner.tsx
 │   │   │   │   ├── Icons.tsx

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { CreateMeetingInput } from "../../../adapters/repository.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
-import type { MeetingNote, MeetingType, MemberProfile } from "../../../domain/types.ts";
+import type { MeetingNote, MeetingType, MemberProfile, Task } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
@@ -169,6 +169,7 @@ function MeetingCreateModal(props: {
  */
 export function MeetingNotesPanel(props: {
   readonly notes: readonly MeetingNote[];
+  readonly tasks: readonly Task[];
   readonly user: MemberProfile;
   readonly onCreateNote: (input: CreateMeetingInput) => Promise<void>;
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
@@ -176,6 +177,7 @@ export function MeetingNotesPanel(props: {
   const [selectedId, setSelectedId] = useState(props.notes[0]?.id ?? "");
   const [modalOpen, setModalOpen] = useState(false);
   const selected = props.notes.find((n) => n.id === selectedId) ?? props.notes[0] ?? null;
+  const statusLabel: Record<Task["status"], string> = { todo: "待辦", in_progress: "進行中", review: "待審核", done: "已完成" };
 
   return (
     <>
@@ -238,9 +240,14 @@ export function MeetingNotesPanel(props: {
                     <div style={{ fontWeight: 600 }}>{item.title}</div>
                     <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>
                   </div>
-                  {item.converted_task_id ? (
-                    <span className="pill-tag good">已轉入任務</span>
-                  ) : (
+                  {item.converted_task_id ? (() => {
+                    const linked = props.tasks.find((t) => t.id === item.converted_task_id);
+                    return (
+                      <span className={`pill-tag ${linked?.status === "done" ? "good" : linked ? "warn" : ""}`}>
+                        {linked ? `已連動：${statusLabel[linked.status]}` : "關聯任務已封存"}
+                      </span>
+                    );
+                  })() : (
                     <button
                       type="button"
                       className="btn btn-soft btn-sm"

@@ -2,6 +2,7 @@
  * @file Root React application shell connecting NotebookLM Studio Dock, Topbar, LoginGate, and all 8 views.
  */
 import { useState } from "react";
+import { filterActiveDataset } from "./domain/archive.ts";
 import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import { hasPermission } from "./domain/permissions.ts";
 import { DockNav } from "./ui/components/DockNav.tsx";
@@ -47,7 +48,7 @@ function ActiveWorkspaceView(ctx: {
   readonly onExportWeekly: () => void;
 }) {
   const { app } = ctx;
-  const ds = app.dataset!;
+  const ds = filterActiveDataset(app.dataset!);
   const user = app.session!.user;
 
   if (app.activeView === "overview") {
@@ -70,7 +71,7 @@ function ActiveWorkspaceView(ctx: {
         onSetCreateModalOpen={ctx.setTaskModalOpen}
         onCreateTask={(inp) => app.runAction(() => app.repo.createTask(inp), "已建立任務並記錄至 Audit Log")}
         onUpdateTask={(id, patch) => void app.runAction(() => app.repo.updateTask(id, patch), "已更新任務狀態")}
-        onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已刪除任務")}
+        onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已歸檔封存任務（資料庫保留、介面隱藏）")}
         onAddComment={(id, body, att) => void app.runAction(() => app.repo.addTaskComment(id, body, att), "已送出任務留言")}
       />
     );
@@ -102,7 +103,7 @@ function ActiveWorkspaceView(ctx: {
         onConvertDiscussionToTask={(dId, txt) => app.runAction(() => app.repo.convertDiscussionToTask(dId, txt), "已將討論項目轉為任務")}
         onCreateAnnouncement={(inp) => app.runAction(() => app.repo.createAnnouncement(inp), "已發佈公告")}
         onTogglePinAnnouncement={(id) => app.runAction(() => app.repo.togglePinAnnouncement(id), "已更新公告置頂狀態")}
-        onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已刪除公告")}
+        onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已歸檔封存公告（資料庫保留、介面隱藏）")}
       />
     );
   }
@@ -112,7 +113,7 @@ function ActiveWorkspaceView(ctx: {
         dataset={ds}
         user={user}
         onCreateResource={(inp) => app.runAction(() => app.repo.createResource(inp), "已加入資源庫")}
-        onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已移除資源連結")}
+        onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已歸檔封存資源（資料庫保留、介面隱藏）")}
         onToast={app.notify}
       />
     );

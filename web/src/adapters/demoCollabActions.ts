@@ -182,9 +182,15 @@ export function applyModifyAnnouncement(
   if (!target) return dataset;
   if (!canModifyAnnouncement(actor, target)) throw new Error("權限不足：無法修改或刪除公告。");
   if (mode === "delete") {
-    return appendAudit({ ...dataset, announcements: dataset.announcements.filter((a) => a.id !== announcementId) }, actor!, {
+    const now = new Date().toISOString();
+    const announcements = dataset.announcements.map((a) => (
+      a.id === announcementId ? { ...a, is_pinned: false, archived_at: now, archived_by: actor!.email } : a
+    ));
+    return appendAudit({ ...dataset, announcements }, actor!, {
       module: "announcements", action: "delete", target_id: target.id, target_title: target.title,
-      before_data: { title: target.title }, after_data: null, summary: `刪除公告「${target.title}」`,
+      before_data: { title: target.title, archived_at: null },
+      after_data: { archived_at: now, archived_by: actor!.email },
+      summary: `歸檔封存公告「${target.title}」（資料庫保留、介面隱藏）`,
     });
   }
   const nextPinned = !target.is_pinned;
@@ -323,10 +329,16 @@ export function applyUpdateDiscussion(
  */
 export function applyDeleteResource(dataset: HubDataset, actor: MemberProfile, resourceId: string): HubDataset {
   const target = dataset.resources.find((r) => r.id === resourceId);
-  if (!target) return dataset;
-  return appendAudit({ ...dataset, resources: dataset.resources.filter((r) => r.id !== resourceId) }, actor, {
+  if (!target || target.archived_at) return dataset;
+  const now = new Date().toISOString();
+  const resources = dataset.resources.map((r) => (
+    r.id === resourceId ? { ...r, archived_at: now, archived_by: actor.email } : r
+  ));
+  return appendAudit({ ...dataset, resources }, actor, {
     module: "resources", action: "delete", target_id: target.id, target_title: target.title,
-    before_data: { url: target.url }, after_data: null, summary: `移除資源「${target.title}」`,
+    before_data: { url: target.url, archived_at: null },
+    after_data: { archived_at: now, archived_by: actor.email },
+    summary: `歸檔封存資源「${target.title}」（資料庫保留、介面隱藏）`,
   });
 }
 
@@ -357,8 +369,11 @@ export function applyUpdateScheduleEvent(
   }
   const feedback = change.feedback ?? "";
   const schedule_events = dataset.schedule_events.map((e) => (e.id === eventId ? { ...e, feedback } : e));
-  return appendAudit({ ...dataset, schedule_events }, actor, {
+  const meeting_notes = dataset.meeting_notes.map((m) => (
+    m.related_event_id === eventId ? { ...m, advisor_feedback: feedback } : m
+  ));
+  return appendAudit({ ...dataset, schedule_events, meeting_notes }, actor, {
     module: "schedule", action: "update", target_id: eventId, target_title: target.title,
-    before_data: { feedback: target.feedback }, after_data: { feedback }, summary: `更新「${target.title}」指導老師回饋`,
+    before_data: { feedback: target.feedback }, after_data: { feedback }, summary: `更新「${target.title}」指導老師回饋並同步會議紀錄`,
   });
 }

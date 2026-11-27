@@ -76,11 +76,19 @@ export function applyUpdateWhitelist(
   const allowed_emails = dataset.allowed_emails.map((a) =>
     a.email.toLowerCase() === email.toLowerCase() ? updated : a,
   );
-  const member_profiles = dataset.member_profiles.map((m) =>
-    m.email.toLowerCase() === email.toLowerCase()
-      ? { ...m, is_active: updated.is_active, role: updated.default_role, display_name: updated.display_name, nickname: updated.nickname }
-      : m,
-  );
+  const member_profiles = dataset.member_profiles.map((m) => {
+    if (m.email.toLowerCase() !== email.toLowerCase()) return m;
+    const roleChanged = updated.default_role !== m.role;
+    return {
+      ...m,
+      is_active: updated.is_active,
+      role: updated.default_role,
+      display_name: updated.display_name,
+      nickname: updated.nickname,
+      responsibility: updated.responsibility,
+      permissions: roleChanged ? resolveRolePermissions(updated.default_role, dataset.role_templates) : m.permissions,
+    };
+  });
   return appendAudit({ ...dataset, allowed_emails, member_profiles }, actor, {
     module: "team", action: "update", target_id: updated.email, target_title: updated.display_name,
     before_data: { is_active: target.is_active, role: target.default_role },

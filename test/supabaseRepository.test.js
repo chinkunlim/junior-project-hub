@@ -21,6 +21,7 @@ function createQueryChain(resolvedValue) {
     upsert: () => chain,
     delete: () => chain,
     eq: () => chain,
+    is: () => chain,
     order: () => chain,
     limit: () => chain,
     maybeSingle: async () => resolvedValue,
@@ -150,4 +151,38 @@ test("SupabaseRepository.createTask invokes send-notification, togglePhaseCheckl
 
   await assert.rejects(() => repo.resetDemoDataset(), /Live Mode/);
   assert.throws(() => unwrapSupabase("test_err", { data: null, error: { message: "RLS denied" } }), /RLS denied/);
+});
+
+test("SupabaseRepository archives via UPDATE archived_at instead of hard DELETE and syncs event feedback", async () => {
+  const { client, calls } = createMockSupabase({
+    getSession: { data: { session: { user: { email: "s001@example.edu" } } }, error: null },
+    from: (table, callLog) => {
+      const chain = {
+        select: () => chain,
+        insert: (row) => { callLog.push({ op: "insert", table, row }); return chain; },
+        update: (patch) => { callLog.push({ op: "update", table, patch }); return chain; },
+        delete: () => { callLog.push({ op: "delete", table }); return chain; },
+        eq: () => chain,
+        is: () => chain,
+        maybeSingle: async () => ({
+          data: { email: "s001@example.edu", display_name: "王小明", nickname: "小明", role: "admin", is_active: true, permissions: {} },
+          error: null,
+        }),
+        then: (res, rej) => Promise.resolve({ data: [], error: null }).then(res, rej),
+      };
+      return chain;
+    },
+  });
+  const repo = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client });
+  await repo.deleteTask("task-1");
+  await repo.deleteAnnouncement("ann-1");
+  await repo.deleteResource("res-1");
+  assert.equal(calls.some((c) => c.op === "delete"), false, "soft-delete must never execute SQL DELETE");
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "tasks" && Boolean(c.patch.archived_at)), true);
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "announcements" && c.patch.is_pinned === false && Boolean(c.patch.archived_at)), true);
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "resources" && Boolean(c.patch.archived_at)), true);
+
+  await repo.updateEventFeedback("evt-1", "老師回饋雙向同步");
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "schedule_events" && c.patch.feedback === "老師回饋雙向同步"), true);
+  assert.equal(calls.some((c) => c.op === "update" && c.table === "meeting_notes" && c.patch.advisor_feedback === "老師回饋雙向同步"), true);
 });

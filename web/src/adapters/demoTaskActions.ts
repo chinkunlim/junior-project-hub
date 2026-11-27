@@ -2,9 +2,26 @@
  * @file Pure dataset mutation helpers for DemoRepository tasks and task comments.
  */
 import { canEditTask, hasPermission } from "../domain/permissions.ts";
-import type { HubDataset, MemberProfile, Task, TaskComment } from "../domain/types.ts";
+import type { HubDataset, MemberProfile, Phase, Task, TaskComment } from "../domain/types.ts";
 import { appendAudit, enqueueOutbox, extractMentions, maybeEnqueueTaskAssignEmail, nextId } from "./demoMutations.ts";
 import type { CreateTaskInput } from "./repository.ts";
+
+/**
+ * Bidirectional linkage: auto-mark a linked future phase as early-started when an associated task begins active work.
+ * @param phases Existing project phases.
+ * @param task Created or updated task record.
+ * @param actor Active member performing the task change.
+ * @returns Updated Phase array.
+ */
+function syncPhaseEarlyStartFromTask(phases: readonly Phase[], task: Task, actor: MemberProfile): Phase[] {
+  if (!task.phase_id || task.status === "todo" || task.archived_at) return [...phases];
+  const today = new Date().toISOString().slice(0, 10);
+  return phases.map((p) => (
+    p.id === task.phase_id && p.start_date > today && !p.started_early
+      ? { ...p, started_early: true, started_by: actor.display_name, started_at: today }
+      : p
+  ));
+}
 
 /**
  * Create a new task, enqueue assignment email if enabled, and append audit log.
@@ -26,7 +43,11 @@ export function applyCreateTask(
     phase_id: input.phase_id ?? null, subtasks: [], drive_links: input.drive_links ?? [],
     blocked: false, blocked_reason: "", created_by: actor.email, created_at: now, updated_at: now,
   };
-  let next = maybeEnqueueTaskAssignEmail({ ...dataset, tasks: [task, ...dataset.tasks] }, task);
+  let next = maybeEnqueueTaskAssignEmail({
+    ...dataset,
+    tasks: [task, ...dataset.tasks],
+    phases: syncPhaseEarlyStartFromTask(dataset.phases, task, actor),
+  }, task);
   next = appendAudit(next, actor, {
     module: "tasks", action: "create", target_id: task.id, target_title: task.title,
     before_data: null, after_data: { status: task.status, assignees: task.assignees },
@@ -57,7 +78,11 @@ export function applyUpdateTask(
   }
   const updated: Task = { ...existing, ...patch, updated_at: new Date().toISOString() };
   const action = patch.status && patch.status !== existing.status ? "status_change" : patch.assignees ? "assign" : "update";
-  let next: HubDataset = { ...dataset, tasks: dataset.tasks.map((t) => (t.id === taskId ? updated : t)) };
+  let next: HubDataset = {
+    ...dataset,
+    tasks: dataset.tasks.map((t) => (t.id === taskId ? updated : t)),
+    phases: syncPhaseEarlyStartFromTask(dataset.phases, updated, actor!),
+  };
   if (patch.assignees && patch.assignees.join(",") !== existing.assignees.join(",")) {
     next = maybeEnqueueTaskAssignEmail(next, updated);
   }
@@ -79,10 +104,14 @@ export function applyUpdateTask(
  */
 export function applyDeleteTask(dataset: HubDataset, actor: MemberProfile, taskId: string): HubDataset {
   const existing = dataset.tasks.find((t) => t.id === taskId);
-  if (!existing) return dataset;
-  return appendAudit({ ...dataset, tasks: dataset.tasks.filter((t) => t.id !== taskId) }, actor, {
+  if (!existing || existing.archived_at) return dataset;
+  const now = new Date().toISOString();
+  const tasks = dataset.tasks.map((t) => (t.id === taskId ? { ...t, archived_at: now, archived_by: actor.email, updated_at: now } : t));
+  return appendAudit({ ...dataset, tasks }, actor, {
     module: "tasks", action: "delete", target_id: existing.id, target_title: existing.title,
-    before_data: { status: existing.status }, after_data: null, summary: `刪除任務「${existing.title}」`,
+    before_data: { status: existing.status, archived_at: null },
+    after_data: { archived_at: now, archived_by: actor.email },
+    summary: `歸檔封存任務「${existing.title}」（資料庫保留、介面隱藏）`,
   });
 }
 

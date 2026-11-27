@@ -17,8 +17,9 @@ import type {
 } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 import {
-  fetchAllSupabaseTables, supabaseAddWhitelist, supabaseTogglePhaseChecklist, supabaseTogglePhaseEarlyStart,
-  supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase,
+  fetchAllSupabaseTables, supabaseAddWhitelist, supabaseArchiveRow, supabaseMaybeAutoStartPhase,
+  supabaseSyncEventFeedback, supabaseSyncWhitelistUpdate, supabaseTogglePhaseChecklist,
+  supabaseTogglePhaseEarlyStart, supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase,
 } from "./supabaseLoader.ts";
 
 const logger = createLogger("adapters/supabaseRepository");
@@ -106,6 +107,7 @@ export class SupabaseRepository implements HubRepository {
       drive_links: input.drive_links ?? [], created_by: session?.user.email ?? "",
     };
     const created = unwrapSupabase<Task>("tasks.insert", await this.client.from("tasks").insert(row).select("*").single());
+    await supabaseMaybeAutoStartPhase(this.client, created.phase_id, created.status, session?.user.display_name ?? null);
     await this.client.functions.invoke("send-notification", { body: { trigger_type: "task_assigned", task: created } });
     return created;
   }
@@ -117,16 +119,21 @@ export class SupabaseRepository implements HubRepository {
    * @returns Updated Task.
    */
   async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
+    const session = await this.getSession();
     const res = await this.client.from("tasks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", taskId).select("*").single();
-    return unwrapSupabase("tasks.update", res) as Task;
+    const updated = unwrapSupabase("tasks.update", res) as Task;
+    await supabaseMaybeAutoStartPhase(this.client, updated.phase_id, updated.status, session?.user.display_name ?? null);
+    return updated;
   }
 
   /**
    * Delete a task in Supabase (enforced by RLS `tasks.delete`).
+   * Archives the row via `archived_at` instead of removing it from PostgreSQL.
    * @param taskId Task UUID.
    */
   async deleteTask(taskId: string): Promise<void> {
-    unwrapSupabase("tasks.delete", await this.client.from("tasks").delete().eq("id", taskId));
+    const session = await this.getSession();
+    await supabaseArchiveRow(this.client, "tasks", taskId, session?.user.email ?? "");
   }
 
   /**
@@ -203,7 +210,7 @@ export class SupabaseRepository implements HubRepository {
    * @param feedback Feedback text.
    */
   async updateEventFeedback(eventId: string, feedback: string): Promise<void> {
-    unwrapSupabase("schedule_events.feedback", await this.client.from("schedule_events").update({ feedback }).eq("id", eventId));
+    await supabaseSyncEventFeedback(this.client, eventId, feedback);
   }
 
   /**
@@ -217,7 +224,11 @@ export class SupabaseRepository implements HubRepository {
       ...input, action_items: (input.action_items ?? []).map((a) => ({ ...a, converted_task_id: null })),
       created_by: session?.user.email ?? "",
     }).select("*").single();
-    return unwrapSupabase("meeting_notes.insert", res) as MeetingNote;
+    const created = unwrapSupabase("meeting_notes.insert", res) as MeetingNote;
+    if (created.related_event_id && created.advisor_feedback) {
+      await supabaseSyncEventFeedback(this.client, created.related_event_id, created.advisor_feedback);
+    }
+    return created;
   }
 
   /**
@@ -311,10 +322,12 @@ export class SupabaseRepository implements HubRepository {
 
   /**
    * Delete an announcement.
+   * Archives the announcement in DB instead of hard-deleting it.
    * @param announcementId Announcement ID.
    */
   async deleteAnnouncement(announcementId: string): Promise<void> {
-    unwrapSupabase("announcements.delete", await this.client.from("announcements").delete().eq("id", announcementId));
+    const session = await this.getSession();
+    await supabaseArchiveRow(this.client, "announcements", announcementId, session?.user.email ?? "");
   }
 
   /**
@@ -334,10 +347,12 @@ export class SupabaseRepository implements HubRepository {
 
   /**
    * Delete a resource link.
+   * Archives the resource link in DB instead of hard-deleting it.
    * @param resourceId Resource ID.
    */
   async deleteResource(resourceId: string): Promise<void> {
-    unwrapSupabase("resources.delete", await this.client.from("resources").delete().eq("id", resourceId));
+    const session = await this.getSession();
+    await supabaseArchiveRow(this.client, "resources", resourceId, session?.user.email ?? "");
   }
 
   /**
@@ -354,8 +369,7 @@ export class SupabaseRepository implements HubRepository {
    * @param patch Partial whitelist fields.
    */
   async updateWhitelistEntry(email: string, patch: Partial<AllowedEmail>): Promise<void> {
-    unwrapSupabase("allowed_emails.update", await this.client.from("allowed_emails").update(patch).eq("email", email));
-    if (patch.is_active !== undefined) await this.client.from("member_profiles").update({ is_active: patch.is_active }).eq("email", email);
+    await supabaseSyncWhitelistUpdate(this.client, email, patch);
   }
 
   /**

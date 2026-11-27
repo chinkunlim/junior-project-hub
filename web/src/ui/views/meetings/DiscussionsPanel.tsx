@@ -3,7 +3,7 @@
  */
 import { useState } from "react";
 import { hasPermission } from "../../../domain/permissions.ts";
-import type { Discussion, MemberProfile } from "../../../domain/types.ts";
+import type { Discussion, MemberProfile, Task } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
@@ -15,6 +15,7 @@ import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
  */
 export function DiscussionsPanel(props: {
   readonly discussions: readonly Discussion[];
+  readonly tasks: readonly Task[];
   readonly user: MemberProfile;
   readonly onCreateDiscussion: (title: string, items: readonly string[]) => Promise<void>;
   readonly onAddReply: (discussionId: string, body: string) => Promise<void>;
@@ -27,6 +28,7 @@ export function DiscussionsPanel(props: {
   const [newTitle, setNewTitle] = useState("");
   const [newItemsText, setNewItemsText] = useState("");
   const selected = props.discussions.find((d) => d.id === selectedId) ?? props.discussions[0] ?? null;
+  const linkedTasks = selected ? props.tasks.filter((t) => selected.converted_task_ids.includes(t.id)) : [];
 
   /**
    * Submit a reply message to the selected discussion thread.
@@ -117,6 +119,13 @@ export function DiscussionsPanel(props: {
                   </div>
                 ))}
               </div>
+              <div className="eyebrow" style={{ marginTop: 6 }}>已轉建任務雙向進度 ({linkedTasks.length})</div>
+              {linkedTasks.map((t) => (
+                <div key={t.id} className="subcard row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
+                  <span>{t.title}</span>
+                  <span className={`pill-tag ${t.status === "done" ? "good" : "warn"}`}>{t.status}</span>
+                </div>
+              ))}
               <div className="eyebrow" style={{ marginTop: 6 }}>組員討論串 ({selected.replies.length})</div>
               {selected.replies.map((rep) => (
                 <div key={rep.id} className="subcard" style={{ fontSize: 13 }}>

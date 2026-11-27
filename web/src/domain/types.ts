@@ -143,6 +143,8 @@ export interface Task {
   readonly created_by: string;
   readonly created_at: string;
   readonly updated_at: string;
+  readonly archived_at?: string | null;
+  readonly archived_by?: string | null;
 }
 
 export interface TaskComment {
@@ -225,6 +227,8 @@ export interface Announcement {
   readonly author_email: string;
   readonly author_name: string;
   readonly created_at: string;
+  readonly archived_at?: string | null;
+  readonly archived_by?: string | null;
 }
 
 export interface ResourceItem {
@@ -236,6 +240,8 @@ export interface ResourceItem {
   readonly source: "manual" | "gas_drive" | "github";
   readonly added_by: string;
   readonly updated_at: string;
+  readonly archived_at?: string | null;
+  readonly archived_by?: string | null;
 }
 
 export interface AuditLogEntry {

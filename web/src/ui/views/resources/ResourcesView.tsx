@@ -8,6 +8,7 @@ import { toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { HubDataset, MemberProfile, ResourceCategory } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
@@ -75,6 +76,7 @@ export function ResourcesView(props: {
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [desc, setDesc] = useState("");
+  const [archiveTargetId, setArchiveTargetId] = useState<string | null>(null);
   const canManage = hasPermission(props.user, "resources.manage");
 
   const filtered = props.dataset.resources.filter((r) => (cat === "all" ? true : r.category === cat));
@@ -211,7 +213,7 @@ export function ResourcesView(props: {
                 <div className="row">
                   <button type="button" className="btn btn-soft btn-sm" onClick={() => setSelectedId(res.id)}>預覽</button>
                   {canManage ? (
-                    <button type="button" className="btn btn-danger btn-sm" aria-label="移除資源" onClick={() => props.onDeleteResource(res.id)}>
+                    <button type="button" className="btn btn-danger btn-sm" aria-label="封存移除資源" onClick={() => setArchiveTargetId(res.id)}>
                       <Icon name="trash" />
                     </button>
                   ) : null}
@@ -221,6 +223,19 @@ export function ResourcesView(props: {
           </div>
         }
         side={<DrivePreviewPanel resource={selected} />}
+      />
+
+      <ConfirmDialog
+        open={Boolean(archiveTargetId)}
+        title="確認封存移除資源連結"
+        message="確定要將此 Google Drive / GitHub 資源移出清單嗎？"
+        detailNote="資源紀錄將保留於資料庫中（標記封存時間與人員）並隱藏於介面，Google Drive 原檔不會被刪除。"
+        confirmLabel="確認封存移除"
+        onCancel={() => setArchiveTargetId(null)}
+        onConfirm={() => {
+          if (archiveTargetId) void props.onDeleteResource(archiveTargetId);
+          setArchiveTargetId(null);
+        }}
       />
 
       <ModalShell open={modalOpen} title="新增 Google Drive / GitHub 資源連結" onClose={() => setModalOpen(false)}>

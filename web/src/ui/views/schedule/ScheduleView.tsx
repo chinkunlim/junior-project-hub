@@ -91,6 +91,7 @@ export function ScheduleView(props: {
             {tab === "project" ? (
               <ScheduleGanttPanel
                 phases={props.dataset.phases}
+                tasks={props.dataset.tasks}
                 settings={props.dataset.project_settings}
                 todayDate={todayDate}
                 canStartEarly={canStartEarly}

@@ -84,13 +84,13 @@ function queryAllTables(client: SupabaseClient) {
     client.from("role_templates").select("*"),
     client.from("phases").select("*").order("order_index"),
     client.from("phase_checklists").select("*"),
-    client.from("tasks").select("*").order("created_at", { ascending: false }),
+    client.from("tasks").select("*").is("archived_at", null).order("created_at", { ascending: false }),
     client.from("task_comments").select("*").order("created_at"),
     client.from("discussions").select("*").order("created_at", { ascending: false }),
     client.from("schedule_events").select("*").order("start_at"),
     client.from("meeting_notes").select("*").order("meeting_date", { ascending: false }),
-    client.from("announcements").select("*").order("created_at", { ascending: false }),
-    client.from("resources").select("*").order("updated_at", { ascending: false }),
+    client.from("announcements").select("*").is("archived_at", null).order("created_at", { ascending: false }),
+    client.from("resources").select("*").is("archived_at", null).order("updated_at", { ascending: false }),
     client.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
     client.from("email_automation_settings").select("*").limit(1).maybeSingle(),
     client.from("report_automation_settings").select("*").limit(1).maybeSingle(),
@@ -229,4 +229,87 @@ export async function supabaseTogglePhaseEarlyStart(
     started_by: started ? displayName : null,
     started_at: started ? today : null,
   }).eq("id", phaseId));
+}
+
+/**
+ * Bidirectional sync: auto-start a linked future phase when a task begins active progress in Supabase.
+ * @param client Authenticated SupabaseClient.
+ * @param phaseId Linked phase ID or null.
+ * @param status Task status after mutation.
+ * @param displayName Actor display name.
+ */
+export async function supabaseMaybeAutoStartPhase(
+  client: SupabaseClient,
+  phaseId: string | null | undefined,
+  status: string | undefined,
+  displayName: string | null,
+): Promise<void> {
+  if (!phaseId || !status || status === "todo") return;
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await client.from("phases").select("start_date,started_early").eq("id", phaseId).maybeSingle();
+  const typed = data as { start_date?: string; started_early?: boolean } | null;
+  if (typed?.start_date && typed.start_date > today && !typed.started_early) {
+    await supabaseTogglePhaseEarlyStart(client, displayName, phaseId, true);
+  }
+}
+
+/**
+ * Archive (soft-delete) a record in Supabase by stamping archived_at and archived_by without deleting the row.
+ * @param client Authenticated SupabaseClient.
+ * @param table Target table name (`tasks` | `announcements` | `resources`).
+ * @param id Record identifier.
+ * @param actorEmail Actor email performing the archive.
+ */
+export async function supabaseArchiveRow(
+  client: SupabaseClient,
+  table: "tasks" | "announcements" | "resources",
+  id: string,
+  actorEmail: string,
+): Promise<void> {
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = { archived_at: now, archived_by: actorEmail };
+  if (table === "announcements") patch.is_pinned = false;
+  unwrapSupabase(`${table}.archive`, await client.from(table).update(patch).eq("id", id));
+}
+
+/**
+ * Update schedule event feedback and bidirectionally sync linked meeting notes in Supabase.
+ * @param client Authenticated SupabaseClient.
+ * @param eventId Target ScheduleEvent ID.
+ * @param feedback Advisor feedback text.
+ */
+export async function supabaseSyncEventFeedback(
+  client: SupabaseClient,
+  eventId: string,
+  feedback: string,
+): Promise<void> {
+  unwrapSupabase("schedule_events.feedback", await client.from("schedule_events").update({ feedback }).eq("id", eventId));
+  unwrapSupabase("meeting_notes.feedback_sync", await client.from("meeting_notes").update({ advisor_feedback: feedback }).eq("related_event_id", eventId));
+}
+
+/**
+ * Update whitelist entry in `allowed_emails` and bidirectionally sync fields & role permissions to `member_profiles`.
+ * @param client Authenticated SupabaseClient.
+ * @param email Member email address.
+ * @param patch Partial whitelist fields.
+ */
+export async function supabaseSyncWhitelistUpdate(
+  client: SupabaseClient,
+  email: string,
+  patch: Partial<AllowedEmail>,
+): Promise<void> {
+  unwrapSupabase("allowed_emails.update", await client.from("allowed_emails").update(patch).eq("email", email));
+  const profilePatch: Record<string, unknown> = {};
+  if (patch.is_active !== undefined) profilePatch.is_active = patch.is_active;
+  if (patch.display_name !== undefined) profilePatch.display_name = patch.display_name;
+  if (patch.nickname !== undefined) profilePatch.nickname = patch.nickname;
+  if (patch.responsibility !== undefined) profilePatch.responsibility = patch.responsibility;
+  if (patch.default_role !== undefined) {
+    profilePatch.role = patch.default_role;
+    const templates = unwrapSupabase("role_templates", await client.from("role_templates").select("*")) as RoleTemplate[];
+    profilePatch.permissions = resolveRolePermissions(patch.default_role, templates);
+  }
+  if (Object.keys(profilePatch).length > 0) {
+    unwrapSupabase("member_profiles.sync", await client.from("member_profiles").update(profilePatch).eq("email", email));
+  }
 }

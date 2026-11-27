@@ -164,6 +164,7 @@ export function TasksView(props: {
             comments={comments}
             user={props.user}
             members={props.dataset.member_profiles}
+            phases={props.dataset.phases}
             onUpdate={props.onUpdateTask}
             onDelete={props.onDeleteTask}
             onAddComment={props.onAddComment}

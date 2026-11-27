@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { ProjectSettings } from "../../../domain/types.ts";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 
 /**
  * Trigger JSON backup file download in browser.
@@ -32,17 +33,21 @@ export function AdminProjectTab(props: {
   readonly onResetDemo: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState(props.settings);
+  const [pendingImport, setPendingImport] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
 
   /**
    * Read uploaded JSON backup file and invoke repository import.
+   * Keeps dangerous import behind an explicit confirmation dialog.
    * @param e File change event.
    */
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => void props.onImportJson(String(reader.result || ""));
+    reader.onload = () => setPendingImport(String(reader.result || ""));
     reader.readAsText(file);
+    e.target.value = "";
   };
 
   return (
@@ -86,12 +91,38 @@ export function AdminProjectTab(props: {
             <input type="file" accept="application/json" hidden onChange={handleImportFile} />
           </label>
           {props.mode === "demo" ? (
-            <button type="button" className="btn btn-danger btn-sm" onClick={() => props.onResetDemo()}>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => setResetOpen(true)}>
               重置 Demo 初始資料
             </button>
           ) : null}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingImport)}
+        title="確認覆蓋匯入 JSON 備份"
+        message="匯入 JSON 將以備份檔案內容還原當前 Demo 工作區資料。"
+        detailNote="建議先點擊左側「匯出全部 JSON」保留目前版本後再執行匯入。"
+        confirmLabel="確認匯入還原"
+        onCancel={() => setPendingImport(null)}
+        onConfirm={() => {
+          if (pendingImport) void props.onImportJson(pendingImport);
+          setPendingImport(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={resetOpen}
+        title="危險操作：確認重置 Demo 資料"
+        message="確定要將本機 Demo 資料重置回初始 seed 狀態嗎？"
+        detailNote="目前於本機新增或修改的任務與討論將被還原為初始範例。"
+        confirmLabel="確認重置"
+        onCancel={() => setResetOpen(false)}
+        onConfirm={() => {
+          void props.onResetDemo();
+          setResetOpen(false);
+        }}
+      />
     </div>
   );
 }

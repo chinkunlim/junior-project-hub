@@ -5,7 +5,8 @@
 import { useState } from "react";
 import { computePhaseBar, computeProjectSpanMetrics } from "../../../domain/calendar.ts";
 import { resolvePhaseExecutionState, type PhaseExecutionState } from "../../../domain/phaseState.ts";
-import type { Phase, ProjectSettings } from "../../../domain/types.ts";
+import type { Phase, ProjectSettings, Task } from "../../../domain/types.ts";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 
 /**
  * Render status pill and early-start CTA buttons inside a Gantt phase header.
@@ -47,6 +48,7 @@ function PhaseRowHeaderActions(props: {
  */
 function PhaseExpandedBody(props: {
   readonly phase: Phase;
+  readonly linkedTasks: readonly Task[];
   readonly state: PhaseExecutionState;
   readonly canStartEarly: boolean;
   readonly onToggleChecklist: (itemId: string) => void;
@@ -54,16 +56,23 @@ function PhaseExpandedBody(props: {
   readonly onRevertEarly: () => void;
 }) {
   const [reason, setReason] = useState(props.phase.blocked_reason);
+  const [confirmRevert, setConfirmRevert] = useState(false);
+  const linkedDone = props.linkedTasks.filter((t) => t.status === "done").length;
 
   return (
     <div className="stack" style={{ gap: 8, paddingTop: 6, borderTop: "1px solid var(--line)" }}>
+      {props.linkedTasks.length > 0 ? (
+        <div className="small muted">
+          關聯任務同步進度：{linkedDone}/{props.linkedTasks.length} 已完成（{props.linkedTasks.map((t) => t.title).join("、")}）
+        </div>
+      ) : null}
       {props.state.code === "early_started" ? (
         <div className="row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
           <span className="muted">
             提前啟動進行前置作業{props.phase.started_by ? `（由 ${props.phase.started_by} 於 ${props.phase.started_at} 啟動）` : ""}
           </span>
           {props.state.canRevertEarly && props.canStartEarly ? (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={props.onRevertEarly}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmRevert(true)}>
               恢復為未來階段
             </button>
           ) : null}
@@ -88,6 +97,20 @@ function PhaseExpandedBody(props: {
           {props.phase.blocked ? "解除卡關標記" : "標記階段卡關"}
         </button>
       </div>
+
+      <ConfirmDialog
+        open={confirmRevert}
+        title="確認恢復為未來階段"
+        message={`確定要取消「${props.phase.title}」的提前執行標記嗎？`}
+        detailNote="系統將保留稽核紀錄並恢復為未來階段狀態。"
+        confirmLabel="確認恢復"
+        danger={false}
+        onCancel={() => setConfirmRevert(false)}
+        onConfirm={() => {
+          props.onRevertEarly();
+          setConfirmRevert(false);
+        }}
+      />
     </div>
   );
 }
@@ -99,6 +122,7 @@ function PhaseExpandedBody(props: {
  */
 function PhaseGanttRow(props: {
   readonly phase: Phase;
+  readonly linkedTasks: readonly Task[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
   readonly canStartEarly: boolean;
@@ -138,6 +162,7 @@ function PhaseGanttRow(props: {
       {props.expanded ? (
         <PhaseExpandedBody
           phase={props.phase}
+          linkedTasks={props.linkedTasks}
           state={state}
           canStartEarly={props.canStartEarly}
           onToggleChecklist={props.onToggleChecklist}
@@ -156,6 +181,7 @@ function PhaseGanttRow(props: {
  */
 export function ScheduleGanttPanel(props: {
   readonly phases: readonly Phase[];
+  readonly tasks: readonly Task[];
   readonly settings: ProjectSettings;
   readonly todayDate: string;
   readonly canStartEarly: boolean;
@@ -190,6 +216,7 @@ export function ScheduleGanttPanel(props: {
         <PhaseGanttRow
           key={phase.id}
           phase={phase}
+          linkedTasks={props.tasks.filter((t) => t.phase_id === phase.id)}
           settings={props.settings}
           todayDate={props.todayDate}
           canStartEarly={props.canStartEarly}

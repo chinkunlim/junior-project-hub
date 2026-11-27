@@ -6,6 +6,7 @@ import type { CreateAnnouncementInput } from "../../../adapters/repository.ts";
 import { canModifyAnnouncement, hasPermission } from "../../../domain/permissions.ts";
 import type { Announcement, MemberProfile } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { ModalShell } from "../../components/UiStates.tsx";
 
 /**
@@ -25,6 +26,7 @@ export function AnnouncementsPanel(props: {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("重要期限");
   const [isPinned, setIsPinned] = useState(true);
+  const [archiveTarget, setArchiveTarget] = useState<Announcement | null>(null);
 
   const sorted = [...props.announcements].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
 
@@ -75,15 +77,28 @@ export function AnnouncementsPanel(props: {
                   <Icon name="pin" />
                   {ann.is_pinned ? "取消置頂" : "置頂公告"}
                 </button>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => props.onDelete(ann.id)}>
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => setArchiveTarget(ann)}>
                   <Icon name="trash" />
-                  刪除
+                  封存移除
                 </button>
               </div>
             ) : null}
           </div>
         );
       })}
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title="確認封存移除公告"
+        message={`確定要移除公告「${archiveTarget?.title ?? ""}」嗎？`}
+        detailNote="資料不會自資料庫永久刪除，系統將改為歸檔封存並於介面隱藏，且寫入稽核日誌。"
+        confirmLabel="確認封存移除"
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={() => {
+          if (archiveTarget) void props.onDelete(archiveTarget.id);
+          setArchiveTarget(null);
+        }}
+      />
 
       <ModalShell open={modalOpen} title="發佈專案公告" onClose={() => setModalOpen(false)}>
         <form className="stack" onSubmit={submit}>

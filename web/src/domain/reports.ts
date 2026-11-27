@@ -1,6 +1,7 @@
 /**
  * @file Automated daily/weekly report builder and task due reminder scanner.
  */
+import { isActiveRecord } from "./archive.ts";
 import { pickDailyQuote } from "./greetings.ts";
 import { computePhaseBar } from "./calendar.ts";
 import type { EmailOutboxItem, HubDataset, MemberProfile, ReportSectionKey } from "./types.ts";
@@ -38,7 +39,7 @@ function formatMemberName(email: string, members: readonly MemberProfile[]): str
  * @returns Markdown lines for active pending/in-progress/review tasks.
  */
 function renderWeeklyTodosSection(dataset: HubDataset): string {
-  const activeTasks = dataset.tasks.filter((t) => t.status !== "done");
+  const activeTasks = dataset.tasks.filter((t) => isActiveRecord(t) && t.status !== "done");
   const lines = ["## 本週待辦事項（To-Do）"];
   if (!activeTasks.length) {
     lines.push("- 目前所有任務皆已完成。");
@@ -79,7 +80,7 @@ function renderPhaseProgressSection(dataset: HubDataset): string {
  */
 function renderBlockedOverdueSection(dataset: HubDataset, todayDate: string): string {
   const flagged = dataset.tasks.filter(
-    (t) => t.status !== "done" && (t.blocked || (t.due_date && t.due_date < todayDate)),
+    (t) => isActiveRecord(t) && t.status !== "done" && (t.blocked || (t.due_date && t.due_date < todayDate)),
   );
   const lines = ["## 卡關與逾期警示"];
   if (!flagged.length) {
@@ -106,12 +107,12 @@ function renderAuxiliarySection(
   todayDate: string,
 ): string {
   if (section === "weekly_completed") {
-    const done = dataset.tasks.filter((t) => t.status === "done");
+    const done = dataset.tasks.filter((t) => isActiveRecord(t) && t.status === "done");
     return ["## 已完成項目", ...(done.length ? done.map((t) => `- ${t.title}`) : ["- 本期尚無完成項目"])].join("\n");
   }
   if (section === "member_contributions") {
     const rows = dataset.member_profiles.map((m) => {
-      const doneCount = dataset.tasks.filter((t) => t.status === "done" && t.assignees.includes(m.email)).length;
+      const doneCount = dataset.tasks.filter((t) => isActiveRecord(t) && t.status === "done" && t.assignees.includes(m.email)).length;
       const opsCount = dataset.audit_logs.filter((a) => a.actor_email === m.email).length;
       return `- ${m.display_name}：完成 ${doneCount} 項任務 · 系統紀錄 ${opsCount} 次操作`;
     });
@@ -192,7 +193,7 @@ export function scanDueReminders(dataset: HubDataset, todayDate: string): EmailO
   const todayMs = Date.parse(`${todayDate.slice(0, 10)}T00:00:00Z`);
   const out: EmailOutboxItem[] = [];
   for (const task of dataset.tasks) {
-    if (task.status === "done" || !task.due_date || !task.assignees.length) continue;
+    if (!isActiveRecord(task) || task.status === "done" || !task.due_date || !task.assignees.length) continue;
     const dueMs = Date.parse(`${task.due_date.slice(0, 10)}T00:00:00Z`);
     const daysLeft = Math.round((dueMs - todayMs) / 86_400_000);
     if (!emailCfg.due_reminder_days.includes(daysLeft) && daysLeft >= 0) continue;

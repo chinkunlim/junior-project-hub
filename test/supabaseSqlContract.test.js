@@ -79,3 +79,13 @@ test("Supabase migration 002_phase_early_start.sql non-destructively adds starte
   assert.match(m002, /ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+started_by/i);
   assert.match(m002, /ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+started_at/i);
 });
+
+test("Supabase migration 003_soft_delete_archive.sql non-destructively adds archived_at and archived_by columns", () => {
+  const schema = readSql("supabase/schema.sql");
+  const m003 = readSql("supabase/migrations/003_soft_delete_archive.sql");
+  for (const tbl of ["tasks", "announcements", "resources"]) {
+    assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}[\\s\\S]*?archived_at\\s+TIMESTAMPTZ`, "i"));
+    assert.match(m003, new RegExp(`ALTER TABLE public\\.${tbl}[\\s\\S]*?ADD COLUMN IF NOT EXISTS archived_at`, "i"));
+    assert.match(m003, new RegExp(`ALTER TABLE public\\.${tbl}[\\s\\S]*?ADD COLUMN IF NOT EXISTS archived_by`, "i"));
+  }
+});

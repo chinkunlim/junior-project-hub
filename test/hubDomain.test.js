@@ -12,6 +12,7 @@ import { buildInitialDemoDataset } from "../web/src/adapters/seedBuilder.ts";
 import { formatGreeting, pickDailyQuote, resolveTimePeriod } from "../web/src/domain/greetings.ts";
 import { buildGoogleCalendarUrl, computePhaseBar, computeProjectSpanMetrics, generateIcsContent } from "../web/src/domain/calendar.ts";
 import { resolvePhaseExecutionState } from "../web/src/domain/phaseState.ts";
+import { filterActiveDataset } from "../web/src/domain/archive.ts";
 import { buildProgressReportMarkdown, scanDueReminders } from "../web/src/domain/reports.ts";
 import { computeDiffPairs, exportAuditCsv, exportAuditJson, exportAuditMarkdown, filterAuditLogs } from "../web/src/domain/audit.ts";
 import { CURRENT_SCHEMA_VERSION, migrateHubDataset } from "../web/src/domain/migration.ts";
@@ -303,4 +304,76 @@ test("Early Phase Start: future phases can be started early for pre-work, audite
   const dsAuto = await repo2.getDataset();
   const autoPhase = dsAuto.phases.find((p) => p.id === "phase-far-future");
   assert.equal(autoPhase.started_early, true);
+});
+
+test("Soft-delete archiving keeps records in DB/storage while hiding from UI & reports, plus bidirectional linkage", async () => {
+  const repo = new DemoRepository({ seed: SEED, storage: createMemoryStorage() });
+  await repo.login({ email: "s001@example.edu" });
+  const initial = await repo.getDataset();
+
+  const targetTask = initial.tasks[0];
+  const targetAnn = initial.announcements[0];
+  const targetRes = initial.resources[0];
+
+  await repo.deleteTask(targetTask.id);
+  await repo.deleteAnnouncement(targetAnn.id);
+  await repo.deleteResource(targetRes.id);
+
+  const rawAfter = await repo.getDataset();
+  const archivedTask = rawAfter.tasks.find((t) => t.id === targetTask.id);
+  const archivedAnn = rawAfter.announcements.find((a) => a.id === targetAnn.id);
+  const archivedRes = rawAfter.resources.find((r) => r.id === targetRes.id);
+  assert.ok(archivedTask && archivedTask.archived_at && archivedTask.archived_by === "s001@example.edu");
+  assert.ok(archivedAnn && archivedAnn.archived_at && archivedAnn.is_pinned === false);
+  assert.ok(archivedRes && archivedRes.archived_at);
+
+  const visible = filterActiveDataset(rawAfter);
+  assert.equal(visible.tasks.some((t) => t.id === targetTask.id), false);
+  assert.equal(visible.announcements.some((a) => a.id === targetAnn.id), false);
+  assert.equal(visible.resources.some((r) => r.id === targetRes.id), false);
+  assert.equal(buildProgressReportMarkdown(rawAfter, "weekly", "2026-11-27").includes(targetTask.title), false);
+
+  // Bidirectional linkage: task linked to future phase moving to in_progress auto-starts that future phase
+  const futurePhase = rawAfter.phases.find((p) => p.start_date > "2090-01-01") ?? {
+    ...rawAfter.phases[rawAfter.phases.length - 1],
+    id: "phase-future-sync",
+    start_date: "2099-03-01",
+    end_date: "2099-04-01",
+    started_early: false,
+    started_by: null,
+    started_at: null,
+  };
+  await repo.importDatasetJson(JSON.stringify({ ...rawAfter, phases: [...rawAfter.phases, futurePhase] }));
+  const linkedTask = await repo.createTask({ title: "未來階段前置任務", phase_id: futurePhase.id, status: "todo" });
+  await repo.updateTask(linkedTask.id, { status: "in_progress" });
+  const afterSync = await repo.getDataset();
+  assert.equal(afterSync.phases.find((p) => p.id === futurePhase.id).started_early, true);
+
+  // Bidirectional linkage: ScheduleEvent feedback syncs to linked MeetingNote advisor_feedback
+  const evt = await repo.createScheduleEvent({
+    event_type: "advisor_meeting",
+    title: "雙向同步測試 Meeting",
+    start_at: "2026-12-20T14:00:00+08:00",
+    end_at: "2026-12-20T15:00:00+08:00",
+    location_or_meet: "Google Meet",
+  });
+  const note = await repo.createMeetingNote({
+    meeting_type: "advisor",
+    title: "雙向同步會議紀錄",
+    meeting_date: "2026-12-20",
+    attendees: ["黃老師"],
+    summary: "討論雙向同步",
+    related_event_id: evt.id,
+  });
+  await repo.updateEventFeedback(evt.id, "王老師確認：量表授權通過");
+  const afterFb = await repo.getDataset();
+  assert.equal(afterFb.meeting_notes.find((m) => m.id === note.id).advisor_feedback, "王老師確認：量表授權通過");
+
+  // Bidirectional linkage: Whitelist update syncs responsibility and role template permissions to member_profiles
+  await repo.updateWhitelistEntry("s002@example.edu", { responsibility: "量表與 IRB 雙向同步負責", default_role: "admin" });
+  const afterWl = await repo.getDataset();
+  const profile = afterWl.member_profiles.find((m) => m.email === "s002@example.edu");
+  assert.equal(profile.responsibility, "量表與 IRB 雙向同步負責");
+  assert.equal(profile.role, "admin");
+  assert.equal(profile.permissions["settings.manage"], true);
 });

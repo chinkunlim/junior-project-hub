@@ -132,7 +132,9 @@ CREATE TABLE IF NOT EXISTS public.tasks (
   blocked_reason TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  archived_at TIMESTAMPTZ,
+  archived_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS public.task_comments (
@@ -167,7 +169,9 @@ CREATE TABLE IF NOT EXISTS public.announcements (
   is_pinned BOOLEAN NOT NULL DEFAULT false,
   author_email TEXT NOT NULL DEFAULT '',
   author_name TEXT NOT NULL DEFAULT '',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  archived_at TIMESTAMPTZ,
+  archived_by TEXT
 );
 
 -- 11. Schedule events (milestones & advisor meetings)
@@ -208,7 +212,9 @@ CREATE TABLE IF NOT EXISTS public.resources (
   description TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL DEFAULT 'manual',
   added_by TEXT NOT NULL DEFAULT '',
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  archived_at TIMESTAMPTZ,
+  archived_by TEXT
 );
 
 -- 14. Immutable Audit Logs (append-only)

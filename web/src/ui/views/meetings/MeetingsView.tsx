@@ -48,6 +48,7 @@ export function MeetingsView(props: {
       {tab === "notes" ? (
         <MeetingNotesPanel
           notes={props.dataset.meeting_notes}
+          tasks={props.dataset.tasks}
           user={props.user}
           onCreateNote={props.onCreateMeeting}
           onConvertAction={props.onConvertAction}
@@ -56,6 +57,7 @@ export function MeetingsView(props: {
       {tab === "discussions" ? (
         <DiscussionsPanel
           discussions={props.dataset.discussions}
+          tasks={props.dataset.tasks}
           user={props.user}
           onCreateDiscussion={props.onCreateDiscussion}
           onAddReply={props.onAddReply}

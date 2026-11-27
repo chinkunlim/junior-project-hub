@@ -3,7 +3,8 @@
  */
 import { useState } from "react";
 import { canEditTask, hasPermission } from "../../../domain/permissions.ts";
-import type { MemberProfile, Task, TaskComment, TaskPriority, TaskStatus } from "../../../domain/types.ts";
+import type { MemberProfile, Phase, Task, TaskComment, TaskPriority, TaskStatus } from "../../../domain/types.ts";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { Icon } from "../../components/Icons.tsx";
 import { EmptyState } from "../../components/UiStates.tsx";
 
@@ -144,10 +145,13 @@ export function TaskInspector(props: {
   readonly comments: readonly TaskComment[];
   readonly user: MemberProfile;
   readonly members: readonly MemberProfile[];
+  readonly phases: readonly Phase[];
   readonly onUpdate: (taskId: string, patch: Partial<Task>) => void;
   readonly onDelete: (taskId: string) => void;
   readonly onAddComment: (taskId: string, body: string, attachmentUrl: string) => void;
 }) {
+  const [confirmArchive, setConfirmArchive] = useState(false);
+
   if (!props.task) {
     return (
       <div className="card">
@@ -176,9 +180,9 @@ export function TaskInspector(props: {
       <div className="row" style={{ justifyContent: "space-between" }}>
         <span className="eyebrow">任務檢查器</span>
         {canDelete ? (
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => props.onDelete(task.id)}>
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmArchive(true)}>
             <Icon name="trash" />
-            刪除任務
+            封存移除
           </button>
         ) : null}
       </div>
@@ -212,6 +216,23 @@ export function TaskInspector(props: {
             <option value="high">高 (high)</option>
             <option value="medium">中 (medium)</option>
             <option value="low">低 (low)</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="subcard stack" style={{ gap: 6 }}>
+        <label className="small">
+          關聯專題階段（與甘特圖雙向連動）
+          <select
+            className="select"
+            disabled={!editable}
+            value={task.phase_id ?? ""}
+            onChange={(e) => props.onUpdate(task.id, { phase_id: e.target.value || null })}
+          >
+            <option value="">未指定階段</option>
+            {props.phases.map((ph) => (
+              <option key={ph.id} value={ph.id}>{ph.title}</option>
+            ))}
           </select>
         </label>
       </div>
@@ -251,6 +272,19 @@ export function TaskInspector(props: {
         comments={props.comments}
         members={props.members}
         onAddComment={(b, att) => props.onAddComment(task.id, b, att)}
+      />
+
+      <ConfirmDialog
+        open={confirmArchive}
+        title="確認封存移除任務"
+        message={`確定要移除任務「${task.title}」嗎？`}
+        detailNote="系統不會永久刪除資料，而是於資料庫標記 archived_at/archived_by 歸檔封存並於介面隱藏，同時寫入不可竄改 Audit Log。"
+        confirmLabel="確認封存移除"
+        onCancel={() => setConfirmArchive(false)}
+        onConfirm={() => {
+          props.onDelete(task.id);
+          setConfirmArchive(false);
+        }}
       />
     </div>
   );
