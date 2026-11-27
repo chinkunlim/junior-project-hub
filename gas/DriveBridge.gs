@@ -13,23 +13,36 @@ function assertToken(token) {
   if (expected && token !== expected) throw new Error("Unauthorized Drive Bridge token");
 }
 
+var MAX_SCAN_DEPTH = 5;
+
+function collectFolderFiles(folder, prefix, out, depth) {
+  var it = folder.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    out.push({
+      id: f.getId(),
+      name: prefix ? prefix + " / " + f.getName() : f.getName(),
+      mimeType: f.getMimeType(),
+      url: f.getUrl(),
+      updatedAt: f.getLastUpdated().toISOString()
+    });
+  }
+  if (depth >= MAX_SCAN_DEPTH) return;
+  var subIt = folder.getFolders();
+  while (subIt.hasNext()) {
+    var sub = subIt.next();
+    var nextPrefix = prefix ? prefix + " / " + sub.getName() : sub.getName();
+    collectFolderFiles(sub, nextPrefix, out, depth + 1);
+  }
+}
+
 function doGet(e) {
   try {
     assertToken((e && e.parameter && e.parameter.token) || "");
     var folderId = PropertiesService.getScriptProperties().getProperty("FOLDER_ID");
     var folder = DriveApp.getFolderById(folderId);
     var files = [];
-    var it = folder.getFiles();
-    while (it.hasNext()) {
-      var f = it.next();
-      files.push({
-        id: f.getId(),
-        name: f.getName(),
-        mimeType: f.getMimeType(),
-        url: f.getUrl(),
-        updatedAt: f.getLastUpdated().toISOString()
-      });
-    }
+    collectFolderFiles(folder, "", files, 0);
     return jsonResponse({ files: files });
   } catch (err) {
     return jsonResponse({ error: String(err) });
