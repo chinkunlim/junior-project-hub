@@ -14,10 +14,12 @@ import { DockNav } from "./ui/components/DockNav.tsx";
 import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
 import { LoginGate } from "./ui/components/LoginGate.tsx";
 import { NotificationCenter } from "./ui/components/NotificationCenter.tsx";
+import { TeamChatDrawer } from "./ui/components/TeamChatDrawer.tsx";
 import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
 import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
 import { useHubApp } from "./ui/hooks/useHubApp.ts";
 import { usePresence } from "./ui/hooks/usePresence.ts";
+import { useTeamChat } from "./ui/hooks/useTeamChat.ts";
 
 // Refs: ISSUE-002 — split heavy view trees (Recharts/Admin/Tables) into lazy route chunks.
 const AdminView = lazy(() => import("./ui/views/admin/AdminView.tsx").then((m) => ({ default: m.AdminView })));
@@ -185,7 +187,7 @@ function ActiveWorkspaceView(ctx: {
       />
     );
   }
-  return <CustomizeView prefs={app.activePrefs} onUpdatePrefs={(patch) => app.runAction(() => app.repo.updateUserPreferences(patch), "已儲存個人視覺偏好")} />;
+  return <CustomizeView userEmail={user.email} prefs={app.activePrefs} onUpdatePrefs={(patch) => app.runAction(() => app.repo.updateUserPreferences(patch), "已儲存個人視覺偏好")} />;
 }
 
 /**
@@ -315,19 +317,21 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [bundleOpen, setBundleOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [lastBundleUndo, setLastBundleUndo] = useState<PublishBundleResult | null>(null);
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
   const ds = app.dataset!;
   const session = app.session!;
-  const presence = usePresence(session.user, app.activeView, app.repo.getClient?.());
+  const presence = usePresence(session.user, app.activeView, app.repo.getClient?.(), app.activePrefs.avatar_id);
+  const teamChat = useTeamChat(session.user, app.activePrefs.avatar_id, chatOpen, app.repo.getClient?.());
   const notifications = buildUserNotifications(ds, session.user, app.activePrefs.read_notification_ids ?? [], new Date().toISOString().slice(0, 10));
   return (
     <div className={`app${app.activePrefs.dock_expanded ? " dock-x" : ""}`}>
       <div className="shell">
-        <DockNav activeView={app.activeView} user={session.user} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded} onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }} onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))} />
+        <DockNav activeView={app.activeView} user={session.user} avatarId={app.activePrefs.avatar_id} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded} onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }} onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))} />
         <main className="main">
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
-          <TopbarGreeting settings={ds.project_settings} user={session.user} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
+          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} unreadChatCount={teamChat.unreadCount} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenChat={() => setChatOpen((prev) => !prev)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
             <BundleUndoBanner bundleResult={lastBundleUndo} onUndo={(b) => void undoImportedBundle(app, b, () => setLastBundleUndo(null))} onDismiss={() => setLastBundleUndo(null)} />
@@ -335,6 +339,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           </div>
         </main>
       </div>
+      <TeamChatDrawer open={chatOpen} user={session.user} avatarId={app.activePrefs.avatar_id} projectTitle={ds.project_settings.title} peers={presence.peers} messages={teamChat.messages} customPassphrase={teamChat.customPassphrase} onUpdatePassphrase={teamChat.updatePassphrase} onSendMessage={teamChat.sendMessage} onSelectAvatar={(avatarId) => void app.runAction(() => app.repo.updateUserPreferences({ avatar_id: avatarId }), "已更換我的小怪獸頭像")} onClose={() => setChatOpen(false)} />
       <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} bundleOpen={bundleOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} setBundleOpen={setBundleOpen} onBundleImported={setLastBundleUndo} notifications={notifications} />
     </div>
   );

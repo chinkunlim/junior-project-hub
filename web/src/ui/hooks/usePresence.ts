@@ -29,6 +29,7 @@ function buildPresencePayload(
   user: MemberProfile,
   activeView: string,
   target: { readonly id: string | null; readonly title: string | null },
+  avatarId?: string,
 ): Omit<PresenceMember, "last_seen_at"> {
   return {
     session_id: sessionId,
@@ -36,6 +37,7 @@ function buildPresencePayload(
     display_name: user.display_name,
     nickname: user.nickname,
     role: user.role,
+    avatar_id: avatarId,
     view: activeView,
     view_label: VIEW_LABELS[activeView] || activeView,
     editing_target_id: target.id,
@@ -48,9 +50,10 @@ function buildPresencePayload(
  * @param user Currently authenticated member profile or null.
  * @param activeView Current workspace view identifier.
  * @param sharedClient Optional authenticated SupabaseClient shared from repository.
+ * @param avatarId Optional user-selected monster avatar ID.
  * @returns Active online peers list and `setEditingTarget` updater.
  */
-export function usePresence(user: MemberProfile | null, activeView: string, sharedClient?: unknown) {
+export function usePresence(user: MemberProfile | null, activeView: string, sharedClient?: unknown, avatarId?: string) {
   const sessionId = useMemo(() => makeSessionId(), []);
   const controller = useMemo(() => createWorkspacePresence(sessionId, sharedClient), [sessionId, sharedClient]);
   const [peers, setPeers] = useState<PresenceMember[]>([]);
@@ -66,11 +69,11 @@ export function usePresence(user: MemberProfile | null, activeView: string, shar
     if (!user) return undefined;
     const unsub = controller.subscribe(setPeers);
     /** Broadcast current member presence, view, and active item target. */
-    const sendHeartbeat = () => { controller.update(buildPresencePayload(sessionId, user, activeView, target)); };
+    const sendHeartbeat = () => { controller.update(buildPresencePayload(sessionId, user, activeView, target, avatarId)); };
     sendHeartbeat();
     const timer = window.setInterval(sendHeartbeat, 8_000);
     return () => { window.clearInterval(timer); unsub(); controller.leave(); };
-  }, [user, activeView, target, controller, sessionId]);
+  }, [user, activeView, target, controller, sessionId, avatarId]);
 
   return { peers, setEditingTarget };
 }

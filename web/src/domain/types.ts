@@ -324,6 +324,7 @@ export interface UserPreferences {
   readonly side_pct: number;
   readonly read_notification_ids?: readonly string[];
   readonly onboarding_dismissed?: boolean;
+  readonly avatar_id?: string;
 }
 
 export interface HubDataset {

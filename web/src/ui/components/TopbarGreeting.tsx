@@ -6,6 +6,7 @@ import { formatGreeting, pickDailyQuote } from "../../domain/greetings.ts";
 import type { PresenceMember } from "../../domain/presence.ts";
 import type { MemberProfile, ProjectSettings } from "../../domain/types.ts";
 import { Icon } from "./Icons.tsx";
+import { MonsterAvatarImg } from "./MonsterAvatarImg.tsx";
 import { PresenceBar } from "./PresenceBar.tsx";
 
 /**
@@ -69,13 +70,16 @@ function TopbarUserMenu(props: {
 export function TopbarGreeting(props: {
   readonly settings: ProjectSettings;
   readonly user: MemberProfile;
+  readonly avatarId?: string;
   readonly mode: "demo" | "live";
   readonly activeMemberCount: number;
   readonly unreadNotificationCount: number;
+  readonly unreadChatCount?: number;
   readonly onlinePeers: readonly PresenceMember[];
   readonly onGoOverview: () => void;
   readonly onOpenSearch: () => void;
   readonly onOpenNotifications: () => void;
+  readonly onOpenChat?: () => void;
   readonly onOpenBundle?: () => void;
   readonly onExportWeekly: () => void;
   readonly onNewTask: () => void;
@@ -97,6 +101,11 @@ export function TopbarGreeting(props: {
         </div>
         <div className="actions">
           <PresenceBar peers={props.onlinePeers} selfEmail={props.user.email} />
+          {props.onOpenChat ? (
+            <button type="button" className="btn btn-soft btn-sm" aria-label="開啟在線小怪獸聊天室" onClick={props.onOpenChat}>
+              <Icon name="meetings" />聊天室{(props.unreadChatCount ?? 0) > 0 ? <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>{props.unreadChatCount}</span> : null}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost btn-sm" aria-label="全域快速搜尋" onClick={props.onOpenSearch}><Icon name="search" />搜尋 ⌘K</button>
           <button type="button" className="btn btn-ghost btn-sm" aria-label="開啟個人通知" onClick={props.onOpenNotifications}>
             <Icon name="bell" />通知{props.unreadNotificationCount > 0 ? <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>{props.unreadNotificationCount}</span> : null}
@@ -105,12 +114,29 @@ export function TopbarGreeting(props: {
           <TopbarUserMenu user={props.user} mode={props.mode} activeMemberCount={props.activeMemberCount} members={props.members} onExportWeekly={props.onExportWeekly} onOpenBundle={props.onOpenBundle} onSwitchActor={props.onSwitchActor} onLogout={props.onLogout} />
         </div>
       </header>
-      <div className="greeting-bar">
-        <div>
-          <div className="greeting-main">{greetingText}</div>
-          {quote.text ? <div className="quote-line">{quote.isSpecial ? <span className="pill-tag good" style={{ marginRight: 8 }}>今日特別里程碑彩蛋</span> : null}{quote.text}</div> : null}
+      <div className="greeting-bar monster-hero-bar">
+        <div className="row" style={{ gap: 14, alignItems: "center", minWidth: 0 }}>
+          <MonsterAvatarImg email={props.user.email} avatarId={props.avatarId} size={50} className="hero-monster-badge" />
+          <div style={{ minWidth: 0 }}>
+            <div className="eyebrow" style={{ marginBottom: 2 }}>MONSTER LAB · {props.settings.title}</div>
+            <div className="greeting-main">{greetingText}</div>
+            {quote.text ? <div className="quote-line">{quote.isSpecial ? <span className="pill-tag good" style={{ marginRight: 8 }}>今日特別里程碑彩蛋</span> : null}{quote.text}</div> : null}
+          </div>
         </div>
-        <span className="small muted mono">{props.user.display_name} · {props.user.role}</span>
+        <div className="stack" style={{ gap: 6, alignItems: "flex-end" }}>
+          <div className="monster-roster-strip" aria-label="研究團隊小怪獸成員">
+            {props.members.slice(0, 6).map((m) => {
+              const peer = props.onlinePeers.find((p) => p.email.toLowerCase() === m.email.toLowerCase());
+              const isSelf = m.email.toLowerCase() === props.user.email.toLowerCase();
+              return (
+                <span key={m.email} className={`roster-chip${peer ? " online" : ""}`} title={`${m.display_name}（${m.nickname}）${peer ? " · 在線中" : ""}`}>
+                  <MonsterAvatarImg email={m.email} avatarId={isSelf ? props.avatarId : peer?.avatar_id} size={26} />
+                </span>
+              );
+            })}
+          </div>
+          <span className="small muted mono">{props.user.display_name} · {props.user.role}</span>
+        </div>
       </div>
     </>
   );

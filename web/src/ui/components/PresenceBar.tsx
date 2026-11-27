@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { PresenceMember } from "../../domain/presence.ts";
+import { MonsterAvatarImg } from "./MonsterAvatarImg.tsx";
 import { ModalShell } from "./UiStates.tsx";
 
 /**
@@ -37,15 +38,18 @@ export function PresenceBar(props: {
             const isSelf = p.email.toLowerCase() === props.selfEmail.toLowerCase();
             return (
               <div key={p.email} className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>
-                <div className="stack" style={{ gap: 4 }}>
-                  <div className="row" style={{ gap: 6 }}>
-                    <strong>{p.display_name}（{p.nickname}）</strong>
-                    {isSelf ? <span className="pill-tag good">目前本人</span> : null}
-                    <span className="pill-tag">{p.role}</span>
-                  </div>
-                  <div className="small muted">
-                    所在頁面：<strong>{p.view_label}</strong>
-                    {p.editing_target_title ? ` · 正在檢視／修改「${p.editing_target_title}」` : " · 瀏覽中"}
+                <div className="row" style={{ gap: 10 }}>
+                  <MonsterAvatarImg email={p.email} avatarId={p.avatar_id} size={36} />
+                  <div className="stack" style={{ gap: 4 }}>
+                    <div className="row" style={{ gap: 6 }}>
+                      <strong>{p.display_name}（{p.nickname}）</strong>
+                      {isSelf ? <span className="pill-tag good">目前本人</span> : null}
+                      <span className="pill-tag">{p.role}</span>
+                    </div>
+                    <div className="small muted">
+                      所在頁面：<strong>{p.view_label}</strong>
+                      {p.editing_target_title ? ` · 正在檢視／修改「${p.editing_target_title}」` : " · 瀏覽中"}
+                    </div>
                   </div>
                 </div>
                 <span className={`pill-tag ${p.editing_target_id ? "warn" : ""}`}>

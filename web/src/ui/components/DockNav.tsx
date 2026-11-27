@@ -4,7 +4,8 @@
 import { useEffect, useRef } from "react";
 import { hasPermission } from "../../domain/permissions.ts";
 import type { MemberProfile } from "../../domain/types.ts";
-import { Icon, MonsterMark, type IconName } from "./Icons.tsx";
+import { Icon, type IconName } from "./Icons.tsx";
+import { MonsterAvatarImg } from "./MonsterAvatarImg.tsx";
 
 export type ViewId =
   | "overview"
@@ -116,6 +117,7 @@ function positionDockIndicator(dockEl: HTMLElement | null, indEl: HTMLElement | 
 export function DockNav(props: {
   readonly activeView: ViewId;
   readonly user: MemberProfile;
+  readonly avatarId?: string;
   readonly projectShortTitle: string;
   readonly expanded: boolean;
   readonly onNavigate: (view: ViewId) => void;
@@ -146,7 +148,7 @@ export function DockNav(props: {
     <aside className="dock" ref={dockRef} aria-label="主功能導覽">
       <div className="dock-head">
         <div className="avatar" title={props.user.display_name}>
-          <MonsterMark size={22} />
+          <MonsterAvatarImg email={props.user.email} avatarId={props.avatarId} size={34} />
         </div>
         <span className="label">{props.projectShortTitle}</span>
       </div>

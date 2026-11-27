@@ -135,6 +135,7 @@ junior-project-hub/
 │   └── migrations/
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
 └── web/
+    ├── public/
     └── src/
 ```
 <!-- TREE_END -->

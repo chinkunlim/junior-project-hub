@@ -9,6 +9,7 @@ export interface PresenceMember {
   readonly display_name: string;
   readonly nickname: string;
   readonly role: RoleType;
+  readonly avatar_id?: string;
   readonly view: string;
   readonly view_label: string;
   readonly editing_target_id: string | null;

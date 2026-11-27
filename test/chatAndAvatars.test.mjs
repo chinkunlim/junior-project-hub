@@ -1,0 +1,112 @@
+/**
+ * @file Unit tests for Thiings.co monster avatar resolver, AES-GCM encrypted chat, and AI summary export.
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { createTeamChatController } from "../web/src/adapters/chatAdapter.ts";
+import { MONSTER_AVATARS, resolveMemberAvatar } from "../web/src/domain/avatars.ts";
+import {
+  buildChatAiSummaryMarkdown,
+  buildChatArchiveMarkdown,
+  buildChatMessage,
+  formatChatTime,
+  mergeChatMessages,
+} from "../web/src/domain/chat.ts";
+import { decryptChatText, deriveAccountBoundChatKey, encryptChatText, isEncryptedPayload } from "../web/src/domain/chatCrypto.ts";
+
+test("Every monster avatar in MONSTER_AVATARS exists as a local webp asset", () => {
+  assert.equal(MONSTER_AVATARS.length, 10);
+  for (const monster of MONSTER_AVATARS) {
+    const filePath = path.resolve("web/public/avatars/monsters", monster.filename);
+    assert.ok(fs.existsSync(filePath), `missing monster asset: ${filePath}`);
+    assert.ok(fs.statSync(filePath).size > 10_000, `empty monster asset: ${filePath}`);
+  }
+});
+
+test("resolveMemberAvatar assigns unique defaults to all 6 members and supports custom switching", () => {
+  const emails = [
+    "demo.alt1@example.edu",
+    "demo.alt2@example.edu",
+    "demo.alt3@example.edu",
+    "demo.alt4@example.edu",
+    "demo.alt5@example.edu",
+    "demo.alt6@example.edu",
+    "advisor.alt@example.edu",
+  ];
+  const assignedIds = new Set(emails.map((email) => resolveMemberAvatar(email).id));
+  assert.equal(assignedIds.size, emails.length);
+
+  const switched = resolveMemberAvatar("demo.alt1@example.edu", "bogeyman", "/junior-project-hub/");
+  assert.equal(switched.id, "bogeyman");
+  assert.equal(switched.url, "/junior-project-hub/avatars/monsters/bogeyman.webp");
+});
+
+test("AES-GCM chat encryption hides plaintext from storage/admin and only decrypts with matching key", async () => {
+  const teamKey = await deriveAccountBoundChatKey("secret-monster-passphrase");
+  const wrongKey = await deriveAccountBoundChatKey("admin-without-passphrase");
+  const secretText = "這句私密閒聊連 Admin 都不能看到";
+
+  const envelope = await encryptChatText(secretText, teamKey);
+  assert.ok(isEncryptedPayload(envelope));
+  assert.ok(!envelope.includes(secretText));
+
+  assert.equal(await decryptChatText(envelope, teamKey), secretText);
+  assert.equal(await decryptChatText(envelope, wrongKey), null);
+});
+
+test("buildChatAiSummaryMarkdown includes only focus messages and excludes general private chat", () => {
+  const focusMsg = buildChatMessage({
+    id: "f1",
+    email: "demo.alt1@example.edu",
+    display_name: "王小明",
+    nickname: "小明",
+    kind: "focus",
+    text: "週五前完成計畫書終稿",
+    created_at: "2026-11-27T10:00:00.000Z",
+  });
+  const privateMsg = buildChatMessage({
+    id: "g1",
+    email: "demo.alt2@example.edu",
+    display_name: "陳小華",
+    nickname: "小華",
+    kind: "general",
+    text: "今天好累想吃宵夜",
+    created_at: "2026-11-27T10:05:00.000Z",
+  });
+  assert.ok(focusMsg && privateMsg);
+
+  const aiMd = buildChatAiSummaryMarkdown([focusMsg, privateMsg]);
+  assert.ok(aiMd.includes("週五前完成計畫書終稿"));
+  assert.ok(!aiMd.includes("今天好累想吃宵夜"));
+
+  const backupMd = buildChatArchiveMarkdown([focusMsg, { ...privateMsg, locked: true }], "王小明");
+  assert.ok(backupMd.includes("尚未解密之加密訊息"));
+  assert.match(formatChatTime("2026-11-27T10:00:00.000Z"), /^\d{2}:\d{2}$/);
+  assert.equal(mergeChatMessages([focusMsg], [focusMsg, privateMsg]).length, 2);
+});
+
+test("createTeamChatController encrypts outgoing messages and refuses decryption without key", async () => {
+  const key = await deriveAccountBoundChatKey("unit-test-key");
+  const controller = createTeamChatController();
+  const outgoing = buildChatMessage({
+    id: "m-enc-1",
+    email: "demo.alt1@example.edu",
+    display_name: "王小明",
+    nickname: "小明",
+    avatar_id: "dragon",
+    kind: "general",
+    text: "加密聊天測試內容",
+  });
+  assert.ok(outgoing);
+  const sent = await controller.send(outgoing, key);
+  assert.equal(sent.text, "加密聊天測試內容");
+  assert.equal(sent.locked, false);
+
+  const lockedView = await controller.loadInitial(null);
+  const targetLocked = lockedView.find((m) => m.id === "m-enc-1");
+  assert.ok(targetLocked);
+  assert.equal(targetLocked.locked, true);
+  assert.ok(!targetLocked.text.includes("加密聊天測試內容"));
+});

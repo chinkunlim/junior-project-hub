@@ -1,21 +1,28 @@
 {
   "id": "TASK-002",
   "title": "Chrome 實機瀏覽器 BDD 與三端 RWD 驗證（提醒使用者晚上測試）",
-  "status": "in_progress",
+  "status": "done",
   "agent": "Antigravity",
   "handed_off_from": "",
   "handed_off_to": "",
   "paths": [],
-  "done_items": "",
+  "done_items": "Verified all 6 BDD scenarios and 3-viewport RWD (1280x800, 820x1024, 390x844) in browser; fixed tablet .continue header squeeze in web/styles.css",
   "todo_items": "",
   "blockers": "",
   "created_at": "2026-11-27 05:54 UTC",
-  "updated_at": "2026-11-27 05:54 UTC",
+  "updated_at": "2026-11-27 12:10 UTC",
   "history": [
     {
       "timestamp": "2026-11-27 05:54 UTC",
       "action": "created_and_claimed",
       "agent": "Antigravity"
+    },
+    {
+      "timestamp": "2026-11-27 12:10 UTC",
+      "action": "done",
+      "agent": "Antigravity",
+      "summary": "Verified all 6 BDD scenarios and 3-viewport RWD (1280x800, 820x1024, 390x844) in browser; fixed tablet .continue header squeeze in web/styles.css"
     }
-  ]
+  ],
+  "summary": "Verified all 6 BDD scenarios and 3-viewport RWD (1280x800, 820x1024, 390x844) in browser; fixed tablet .continue header squeeze in web/styles.css"
 }

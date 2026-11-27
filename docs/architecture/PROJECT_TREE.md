@@ -172,12 +172,14 @@ junior-project-hub/
 │   │   ├── 004_discussion_phase_link.sql
 │   │   ├── 005_collaboration_enhancements.sql
 │   │   ├── 006_rls_rpc_and_locks.sql
-│   │   └── 007_atomic_bundle_rpc.sql
+│   │   ├── 007_atomic_bundle_rpc.sql
+│   │   └── 008_team_chat_and_avatars.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
 │   └── triggers.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
+│   ├── chatAndAvatars.test.mjs
 │   ├── comprehensiveChaosSecurity.test.mjs
 │   ├── environmentGuard.test.js
 │   ├── greeting.test.js
@@ -188,8 +190,22 @@ junior-project-hub/
 │   ├── supabaseRepository.test.js
 │   └── supabaseSqlContract.test.js
 ├── web/
+│   ├── public/
+│   │   └── avatars/
+│   │       └── monsters/
+│   │           ├── alien.webp
+│   │           ├── bogeyman.webp
+│   │           ├── dragon.webp
+│   │           ├── ghost.webp
+│   │           ├── goblin.webp
+│   │           ├── ice-dragon.webp
+│   │           ├── ogre.webp
+│   │           ├── plush-monster.webp
+│   │           ├── swamp-monster.webp
+│   │           └── yeti.webp
 │   ├── src/
 │   │   ├── adapters/
+│   │   │   ├── chatAdapter.ts
 │   │   │   ├── createRepository.ts
 │   │   │   ├── demoAdminActions.ts
 │   │   │   ├── demoCollabActions.ts
@@ -211,8 +227,11 @@ junior-project-hub/
 │   │   ├── domain/
 │   │   │   ├── archive.ts
 │   │   │   ├── audit.ts
+│   │   │   ├── avatars.ts
 │   │   │   ├── bundleTemplates.ts
 │   │   │   ├── calendar.ts
+│   │   │   ├── chat.ts
+│   │   │   ├── chatCrypto.ts
 │   │   │   ├── driveUrl.ts
 │   │   │   ├── environmentGuard.ts
 │   │   │   ├── globalSearch.ts
@@ -237,15 +256,19 @@ junior-project-hub/
 │   │   │   │   ├── Icons.tsx
 │   │   │   │   ├── LoginGate.tsx
 │   │   │   │   ├── MentionTextarea.tsx
+│   │   │   │   ├── MonsterAvatarImg.tsx
+│   │   │   │   ├── MonsterPickerGrid.tsx
 │   │   │   │   ├── NotificationCenter.tsx
 │   │   │   │   ├── PresenceBar.tsx
 │   │   │   │   ├── ResizableSplit.tsx
 │   │   │   │   ├── SegmentedControl.tsx
+│   │   │   │   ├── TeamChatDrawer.tsx
 │   │   │   │   ├── TopbarGreeting.tsx
 │   │   │   │   └── UiStates.tsx
 │   │   │   ├── hooks/
 │   │   │   │   ├── useHubApp.ts
-│   │   │   │   └── usePresence.ts
+│   │   │   │   ├── usePresence.ts
+│   │   │   │   └── useTeamChat.ts
 │   │   │   └── views/
 │   │   │       ├── admin/
 │   │   │       │   ├── AdminArchiveTab.tsx

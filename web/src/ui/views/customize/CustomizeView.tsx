@@ -2,6 +2,7 @@
  * @file NotebookLM Studio Customize view (5 dual-mode palettes, Light/Dark/Auto, 3 styles, Glass mode).
  */
 import type { PaletteName, ThemeMode, UserPreferences, VisualStyle } from "../../../domain/types.ts";
+import { MonsterPickerGrid } from "../../components/MonsterPickerGrid.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 
 const PALETTES: readonly { readonly id: PaletteName; readonly label: string }[] = [
@@ -18,6 +19,7 @@ const PALETTES: readonly { readonly id: PaletteName; readonly label: string }[] 
  * @returns Customize section JSX.
  */
 export function CustomizeView(props: {
+  readonly userEmail: string;
   readonly prefs: UserPreferences;
   readonly onUpdatePrefs: (patch: Partial<UserPreferences>) => Promise<void>;
 }) {
@@ -93,6 +95,15 @@ export function CustomizeView(props: {
               預設展開左側 Dock 文字標籤
             </label>
           </div>
+        </div>
+
+        <div className="stack" style={{ gap: 10, marginTop: 8 }}>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>5. 我的小怪獸頭像（Thiings.co 3D 頭像，點擊立即切換）</div>
+          <MonsterPickerGrid
+            email={props.userEmail}
+            currentAvatarId={props.prefs.avatar_id}
+            onSelect={(avatarId) => void props.onUpdatePrefs({ avatar_id: avatarId })}
+          />
         </div>
       </div>
     </section>

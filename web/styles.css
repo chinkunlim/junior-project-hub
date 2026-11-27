@@ -183,6 +183,8 @@ html[data-style="editorial"] .card { box-shadow: none; border: 1px solid var(--l
   .grid-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .grid-3 > :last-child { grid-column: 1 / -1; }
   .grid-2, .grid-2.wide-left { grid-template-columns: minmax(0, 1fr); }
+  .continue { grid-template-columns: auto minmax(0, 1fr); }
+  .continue > :nth-child(3) { grid-column: 1 / -1; justify-self: start; }
   .resizable { grid-template-columns: minmax(0, 1fr); }
   .col-resizer { display: none; }
 }
@@ -199,4 +201,39 @@ html[data-style="editorial"] .card { box-shadow: none; border: 1px solid var(--l
 @media (pointer: coarse) { button, input, select, textarea, a { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+.monster-avatar { border-radius: 50%; object-fit: cover; background: var(--surface-2); border: 1.5px solid var(--line); flex: none; }
+.monster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.monster-grid.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.monster-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: var(--radius-m); border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; transition: border-color var(--dur-hover) var(--ease), transform var(--dur-hover) var(--ease); }
+.monster-choice:hover { border-color: var(--accent); transform: translateY(-1px); }
+.monster-choice.on { border-color: var(--primary); background: var(--accent-soft); font-weight: 700; }
+.monster-choice img { border-radius: 50%; object-fit: cover; }
+.monster-choice-name { font-size: 12px; text-align: center; line-height: 1.2; }
+
+.chat-drawer { position: fixed; right: 20px; bottom: 20px; z-index: 85; width: min(390px, calc(100vw - 24px)); height: min(560px, calc(100vh - 96px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); box-shadow: 0 20px 54px rgba(0, 0, 0, .24); display: flex; flex-direction: column; overflow: hidden; }
+.chat-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); }
+.chat-peers { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 6px; overflow-x: auto; background: var(--surface-2); }
+.chat-peer-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; white-space: nowrap; }
+.chat-picker-panel { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); max-height: 220px; overflow-y: auto; }
+.chat-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.chat-msg { display: flex; align-items: flex-end; gap: 8px; }
+.chat-msg.self { justify-content: flex-end; }
+.chat-bubble-wrap { max-width: 74%; display: flex; flex-direction: column; gap: 3px; }
+.chat-msg.self .chat-bubble-wrap { align-items: flex-end; }
+.chat-meta { display: flex; gap: 6px; font-size: 11px; color: var(--muted); }
+.chat-bubble { padding: 8px 12px; border-radius: 14px; background: var(--surface-2); color: var(--ink); font-size: 13px; line-height: 1.45; word-break: break-word; }
+.chat-msg.self .chat-bubble { background: var(--primary); color: var(--primary-ink); }
+.chat-form { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; background: var(--surface); }
+.chat-export-bar { padding: 6px 12px; border-top: 1px solid var(--line); background: var(--surface-2); display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.monster-hero-bar { background: radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 46%), var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); }
+.hero-monster-badge { box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 20px rgba(0, 0, 0, .08); }
+.monster-roster-strip { display: inline-flex; align-items: center; gap: 4px; }
+.roster-chip { display: inline-flex; border-radius: 50%; opacity: 0.55; transition: opacity var(--dur-hover) var(--ease), transform var(--dur-hover) var(--ease); }
+.roster-chip.online { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+.roster-chip:hover { opacity: 1; transform: translateY(-2px); }
+@container app (max-width: 640px) {
+  .chat-drawer { right: 10px; bottom: 74px; width: calc(100vw - 20px); height: min(500px, calc(100vh - 140px)); }
+  .monster-grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
