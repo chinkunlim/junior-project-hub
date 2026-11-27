@@ -1,6 +1,7 @@
 /**
- * @file NotebookLM Studio Customize view (5 dual-mode palettes, Light/Dark/Auto, 3 styles, Glass mode).
+ * @file Workspace visual customization view (palettes, light/dark/auto, 3 Google Font styles, glass, and monster avatars).
  */
+import { GOOGLE_EN_FONTS, GOOGLE_ZH_FONTS } from "../../../domain/fonts.ts";
 import type { PaletteName, ThemeMode, UserPreferences, VisualStyle } from "../../../domain/types.ts";
 import { MonsterPickerGrid } from "../../components/MonsterPickerGrid.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
@@ -14,8 +15,8 @@ const PALETTES: readonly { readonly id: PaletteName; readonly label: string }[] 
 ];
 
 /**
- * Render the NotebookLM Studio visual customization view backed by `user_preferences`.
- * @param props Active preferences and update callback.
+ * Render the visual customization and monster avatar view backed by `user_preferences`.
+ * @param props User email, active preferences, and update callback.
  * @returns Customize section JSX.
  */
 export function CustomizeView(props: {
@@ -28,13 +29,13 @@ export function CustomizeView(props: {
       <div className="card stack">
         <div className="card-head" style={{ marginBottom: 0 }}>
           <div>
-            <div className="eyebrow">資料表：user_preferences（個人視覺偏好同步寫入資料庫）</div>
-            <div className="h2">設計與自訂（NotebookLM Studio 主題引擎）</div>
+            <div className="eyebrow">個人視覺與角色偏好 · 即時同步儲存</div>
+            <div className="h2">個人化外觀與小怪獸設定</div>
           </div>
         </div>
 
         <div className="stack" style={{ gap: 10 }}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>1. 主題配色盤（5 組日光 / 暗夜調校色盤）</div>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>主題配色盤（日光 / 暗夜調校色盤）</div>
           <div className="row">
             {PALETTES.map((p) => (
               <button
@@ -51,7 +52,7 @@ export function CustomizeView(props: {
 
         <div className="grid-3" style={{ marginTop: 8 }}>
           <div className="subcard stack" style={{ gap: 10 }}>
-            <div style={{ fontWeight: 600, fontSize: 13.5 }}>2. 明暗模式</div>
+            <div style={{ fontWeight: 600, fontSize: 13.5 }}>明暗模式</div>
             <SegmentedControl
               value={props.prefs.mode}
               onChange={(mode: ThemeMode) => void props.onUpdatePrefs({ mode })}
@@ -64,7 +65,7 @@ export function CustomizeView(props: {
           </div>
 
           <div className="subcard stack" style={{ gap: 10 }}>
-            <div style={{ fontWeight: 600, fontSize: 13.5 }}>3. 視覺風格</div>
+            <div style={{ fontWeight: 600, fontSize: 13.5 }}>視覺風格與字體</div>
             <SegmentedControl
               value={props.prefs.style}
               onChange={(style: VisualStyle) => void props.onUpdatePrefs({ style })}
@@ -74,10 +75,17 @@ export function CustomizeView(props: {
                 { id: "practice", label: "緊湊實戰" },
               ]}
             />
+            <div className="small muted">
+              {props.prefs.style === "editorial"
+                ? "正式學術襯線體（Playfair + Noto Serif TC）"
+                : props.prefs.style === "practice"
+                  ? "復古像素怪獸機（Silkscreen + DotGothic16 + 粉圓）"
+                  : "手寫怪獸筆記風（Fredoka + 芫荽體 Iansui）"}
+            </div>
           </div>
 
           <div className="subcard stack" style={{ gap: 10 }}>
-            <div style={{ fontWeight: 600, fontSize: 13.5 }}>4. 玻璃質感 & 側欄展開</div>
+            <div style={{ fontWeight: 600, fontSize: 13.5 }}>玻璃質感 & 側欄展開</div>
             <label className="row small" style={{ cursor: "pointer" }}>
               <input
                 type="checkbox"
@@ -97,8 +105,37 @@ export function CustomizeView(props: {
           </div>
         </div>
 
+        <div className="grid-2" style={{ marginTop: 4 }}>
+          <div className="stack" style={{ gap: 6 }}>
+            <label htmlFor="zh-font-select" style={{ fontWeight: 600, fontSize: 13.5 }}>中文字型（Google Fonts 自訂）</label>
+            <select
+              id="zh-font-select"
+              className="select"
+              value={props.prefs.zh_font || "auto"}
+              onChange={(e) => void props.onUpdatePrefs({ zh_font: e.target.value })}
+            >
+              {GOOGLE_ZH_FONTS.map((f) => (
+                <option key={f.id} value={f.id}>{f.label} — {f.vibe}</option>
+              ))}
+            </select>
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            <label htmlFor="en-font-select" style={{ fontWeight: 600, fontSize: 13.5 }}>英數標題字型（Google Fonts 自訂）</label>
+            <select
+              id="en-font-select"
+              className="select"
+              value={props.prefs.en_font || "auto"}
+              onChange={(e) => void props.onUpdatePrefs({ en_font: e.target.value })}
+            >
+              {GOOGLE_EN_FONTS.map((f) => (
+                <option key={f.id} value={f.id}>{f.label} — {f.vibe}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         <div className="stack" style={{ gap: 10, marginTop: 8 }}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>5. 我的小怪獸頭像（Thiings.co 3D 頭像，點擊立即切換）</div>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>我的小怪獸頭像（Thiings.co 3D 頭像，點擊立即切換）</div>
           <MonsterPickerGrid
             email={props.userEmail}
             currentAvatarId={props.prefs.avatar_id}

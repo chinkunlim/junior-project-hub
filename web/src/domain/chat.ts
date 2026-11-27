@@ -1,11 +1,23 @@
 /**
- * @file Pure domain types, privacy classification, and AI summary/export builders for online team chat.
+ * @file Pure domain types, multi-room access/membership helpers, and AI summary/export builders for team chat.
  */
+import type { MemberProfile } from "./types.ts";
 
 export type ChatMessageKind = "general" | "focus";
+export type ChatRoomKind = "all" | "direct" | "group";
+
+export interface ChatRoom {
+  readonly id: string;
+  readonly kind: ChatRoomKind;
+  readonly name: string;
+  readonly members: readonly string[];
+  readonly created_by: string;
+  readonly created_at: string;
+}
 
 export interface ChatMessage {
   readonly id: string;
+  readonly room_id?: string;
   readonly sender_email: string;
   readonly sender_name: string;
   readonly sender_nickname: string;
@@ -17,13 +29,114 @@ export interface ChatMessage {
   readonly created_at: string;
 }
 
+export const ALL_TEAM_ROOM: ChatRoom = Object.freeze({
+  id: "all",
+  kind: "all",
+  name: "全體團隊頻道",
+  members: [],
+  created_by: "system",
+  created_at: "2026-11-27T00:00:00.000Z",
+});
+
+/**
+ * Create a new direct (2-person) or group (3+ people) chat room with normalized member emails.
+ * @param params Creator email, invited member emails, and optional custom room name.
+ * @returns Normalized ChatRoom object.
+ */
+export function buildChatRoom(params: {
+  readonly creatorEmail: string;
+  readonly memberEmails: readonly string[];
+  readonly name?: string;
+}): ChatRoom {
+  const unique = Array.from(
+    new Set([params.creatorEmail, ...params.memberEmails].map((e) => e.trim().toLowerCase()).filter(Boolean)),
+  );
+  const kind: ChatRoomKind = unique.length <= 2 ? "direct" : "group";
+  const id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? `room-${crypto.randomUUID().slice(0, 8)}`
+    : `room-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+  return {
+    id,
+    kind,
+    name: (params.name || "").trim(),
+    members: unique,
+    created_by: params.creatorEmail.trim().toLowerCase(),
+    created_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Add a team member to an existing direct/group room so they can view prior and future messages.
+ * @param room Target ChatRoom.
+ * @param memberEmail Email of the teammate to invite.
+ * @returns Updated ChatRoom (upgrading `direct` to `group` when 3+ members exist).
+ */
+export function addMemberToRoom(room: ChatRoom, memberEmail: string): ChatRoom {
+  if (room.kind === "all") return room;
+  const clean = memberEmail.trim().toLowerCase();
+  if (!clean || room.members.includes(clean)) return room;
+  const nextMembers = [...room.members, clean];
+  return {
+    ...room,
+    kind: nextMembers.length <= 2 ? "direct" : "group",
+    members: nextMembers,
+  };
+}
+
+/**
+ * Check whether the signed-in member is allowed to access and decrypt a chat room.
+ * @param room ChatRoom metadata.
+ * @param userEmail Signed-in member email.
+ * @returns True when room is `all` or userEmail is in `room.members`.
+ */
+export function canAccessRoom(room: ChatRoom, userEmail: string): boolean {
+  if (room.kind === "all") return true;
+  const clean = userEmail.trim().toLowerCase();
+  return room.members.some((m) => m.toLowerCase() === clean);
+}
+
+/**
+ * Resolve a friendly display title for a chat room based on member nicknames.
+ * @param room ChatRoom metadata.
+ * @param profiles Team member profiles list.
+ * @param selfEmail Signed-in member email.
+ * @returns Human-readable room title.
+ */
+export function resolveRoomTitle(
+  room: ChatRoom,
+  profiles: readonly MemberProfile[],
+  selfEmail: string,
+): string {
+  if (room.kind === "all") return room.name || "全體團隊頻道";
+  if (room.name) return room.name;
+  const self = selfEmail.trim().toLowerCase();
+  const others = room.members.filter((e) => e.toLowerCase() !== self);
+  const targetEmails = others.length > 0 ? others : room.members;
+  const names = targetEmails.map((email) => {
+    const found = profiles.find((p) => p.email.toLowerCase() === email.toLowerCase());
+    return found ? (found.nickname || found.display_name) : email.split("@")[0];
+  });
+  return room.kind === "group" ? `${names.join("、")} (${room.members.length}人)` : names.join("、");
+}
+
+/**
+ * Filter chat messages belonging to a specific room ID (defaulting legacy messages to `"all"`).
+ * @param messages Complete unsealed chat messages array.
+ * @param roomId Target room ID.
+ * @returns Filtered ChatMessage array.
+ */
+export function filterMessagesByRoom(messages: readonly ChatMessage[], roomId: string): ChatMessage[] {
+  return messages.filter((m) => (m.room_id || "all") === roomId);
+}
+
 /**
  * Construct a validated ChatMessage record from sender info and raw input text.
- * @param params Sender identity, optional avatar ID, privacy kind, message text, and optional timestamp/ID.
+ * @param params Sender identity, room ID, optional avatar ID, privacy kind, and message text.
  * @returns Normalized ChatMessage, or null if text is blank.
  */
 export function buildChatMessage(params: {
   readonly id?: string;
+  readonly room_id?: string;
   readonly email: string;
   readonly display_name: string;
   readonly nickname: string;
@@ -39,6 +152,7 @@ export function buildChatMessage(params: {
     : `chat-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`);
   return {
     id,
+    room_id: params.room_id || "all",
     sender_email: params.email.trim().toLowerCase(),
     sender_name: params.display_name,
     sender_nickname: params.nickname || params.display_name,
@@ -53,19 +167,33 @@ export function buildChatMessage(params: {
  * Merge incoming chat messages with existing list, deduplicating by ID and sorting chronologically.
  * @param existing Current chat messages array.
  * @param incoming Newly received or loaded chat messages.
- * @param maxMessages Maximum retained messages in memory (default 120).
+ * @param maxMessages Maximum retained messages in memory (default 200).
  * @returns Deduplicated, chronologically sorted ChatMessage array.
  */
 export function mergeChatMessages(
   existing: readonly ChatMessage[],
   incoming: readonly ChatMessage[],
-  maxMessages = 120,
+  maxMessages = 200,
 ): ChatMessage[] {
   const byId = new Map<string, ChatMessage>();
   for (const msg of existing) byId.set(msg.id, msg);
   for (const msg of incoming) byId.set(msg.id, msg);
   const sorted = Array.from(byId.values()).sort((a, b) => a.created_at.localeCompare(b.created_at));
   return sorted.length > maxMessages ? sorted.slice(sorted.length - maxMessages) : sorted;
+}
+
+/**
+ * Merge chat rooms lists, deduplicating by ID and keeping `ALL_TEAM_ROOM` first.
+ * @param existing Current rooms array.
+ * @param incoming Newly received rooms array.
+ * @returns Deduplicated ChatRoom array.
+ */
+export function mergeChatRooms(existing: readonly ChatRoom[], incoming: readonly ChatRoom[]): ChatRoom[] {
+  const byId = new Map<string, ChatRoom>();
+  byId.set(ALL_TEAM_ROOM.id, ALL_TEAM_ROOM);
+  for (const r of existing) byId.set(r.id, r);
+  for (const r of incoming) byId.set(r.id, r);
+  return Array.from(byId.values());
 }
 
 /**
@@ -81,19 +209,18 @@ export function formatChatTime(isoTimestamp: string): string {
 
 /**
  * Extract AI-curated project focus summary Markdown exclusively from `focus`-tagged unlocked messages.
- * General private messages are strictly excluded from AI summarization.
- * @param messages Decrypted chat messages list.
- * @param projectTitle Active project title for document header.
+ * @param messages Decrypted chat messages list (typically for the active room).
+ * @param scopeTitle Room or project title for document header.
  * @returns Structured Markdown summary ready for saving or AI bundle import.
  */
 export function buildChatAiSummaryMarkdown(
   messages: readonly ChatMessage[],
-  projectTitle = "腦中的小怪獸製造所",
+  scopeTitle = "腦中的小怪獸製造所",
 ): string {
   const focusItems = messages.filter((m) => !m.locked && m.kind === "focus");
   const dateStr = new Date().toISOString().slice(0, 10);
   const lines: string[] = [
-    `# ${projectTitle} — 線上聊天 AI 重點整理 (${dateStr})`,
+    `# ${scopeTitle} — 線上聊天 AI 重點整理 (${dateStr})`,
     "",
     `> 本文件僅收錄標記為「專案重點」的討論；一般私密聊天已排除於 AI 整理之外。`,
     "",
@@ -108,7 +235,7 @@ export function buildChatAiSummaryMarkdown(
     }
   }
   const bundlePayload = {
-    bundle_title: `聊天室重點整理 (${dateStr})`,
+    bundle_title: `${scopeTitle} 重點整理 (${dateStr})`,
     source: "team-chat-ai-summary",
     discussions: focusItems.slice(0, 8).map((item) => ({
       title: item.text.slice(0, 48),

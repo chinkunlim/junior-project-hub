@@ -127,25 +127,52 @@ export function DockNav(props: {
   const indRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const dockEl = dockRef.current;
+    const indEl = indRef.current;
+    if (!dockEl || !indEl) return undefined;
+    positionDockIndicator(dockEl, indEl);
+    let rafId = 0;
+    const start = performance.now();
+    dockEl.classList.add("live");
+    indEl.classList.add("live");
     /**
-     * Recompute active notch geometry whenever view, expansion, or window width changes.
+     * Synchronize SVG notch path frame-by-frame during the 500ms dock width transition.
+     * @param now High-resolution timestamp from requestAnimationFrame.
      */
-    const sync = () => positionDockIndicator(dockRef.current, indRef.current);
-    sync();
-    const timer = window.setTimeout(sync, 260);
-    window.addEventListener("resize", sync);
+    const tick = (now: number) => {
+      positionDockIndicator(dockEl, indEl);
+      if (now - start < 540) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        dockEl.classList.remove("live");
+        indEl.classList.remove("live");
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    /** Recompute indicator on viewport resize. */
+    const onResize = () => positionDockIndicator(dockEl, indEl);
+    window.addEventListener("resize", onResize);
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("resize", sync);
+      window.cancelAnimationFrame(rafId);
+      dockEl.classList.remove("live");
+      indEl.classList.remove("live");
+      window.removeEventListener("resize", onResize);
     };
   }, [props.activeView, props.expanded]);
 
-  const canAudit = hasPermission(props.user, "audit.view_all");
+  const canAudit = props.user.role === "admin" && hasPermission(props.user, "audit.view_all");
   const canAdmin = hasPermission(props.user, "settings.manage") || hasPermission(props.user, "team.manage_permissions");
   const visiblePrimary = PRIMARY_NAV.filter((item) => item.id !== "audit" || canAudit);
 
   return (
     <aside className="dock" ref={dockRef} aria-label="主功能導覽">
+      <div className="dock-ind" ref={indRef}>
+        <svg className="ind-svg" aria-hidden="true">
+          <path className="ind-path" d="" />
+        </svg>
+        <div className="ind-dot" />
+      </div>
+
       <div className="dock-head">
         <div className="avatar" title={props.user.display_name}>
           <MonsterAvatarImg email={props.user.email} avatarId={props.avatarId} size={34} />
@@ -154,13 +181,6 @@ export function DockNav(props: {
       </div>
 
       <div className="dock-track">
-        <div className="dock-ind" ref={indRef}>
-          <svg className="ind-svg" aria-hidden="true">
-            <path className="ind-path" d="" />
-          </svg>
-          <div className="ind-dot" />
-        </div>
-
         {visiblePrimary.map((item) => (
           <button
             key={item.id}

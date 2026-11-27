@@ -236,6 +236,7 @@ junior-project-hub/
 │   │   │   ├── chatCrypto.ts
 │   │   │   ├── driveUrl.ts
 │   │   │   ├── environmentGuard.ts
+│   │   │   ├── fonts.ts
 │   │   │   ├── globalSearch.ts
 │   │   │   ├── greetings.ts
 │   │   │   ├── migration.ts

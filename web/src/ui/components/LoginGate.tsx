@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { AllowedEmail, ProjectSettings } from "../../domain/types.ts";
 import type { LoginInput } from "../../adapters/repository.ts";
 import { Icon, MonsterMark } from "./Icons.tsx";
+import { MonsterAvatarImg } from "./MonsterAvatarImg.tsx";
 import { ErrorBanner } from "./UiStates.tsx";
 
 /**
@@ -78,11 +79,18 @@ export function LoginGate(props: {
                 {props.settings.subtitle}
               </p>
             </div>
-            <div className="stack small" style={{ opacity: 0.84 }}>
-              <div>{props.settings.department} · 指導老師：{props.settings.advisor_name}</div>
-              <div>1. 只有 Admin 加入白名單的組員與指導老師可進入工作區</div>
-              <div>2. 指導老師支援免密碼 Magic Link 一鍵登入審閱甘特圖與進度</div>
-              <div>3. 全操作寫入防竄改 Audit Log（Before → After Diff）</div>
+            <div className="stack" style={{ gap: 12 }}>
+              <div className="row" style={{ gap: 6 }}>
+                {props.whitelist.slice(0, 6).map((w) => (
+                  <MonsterAvatarImg key={w.email} email={w.email} size={34} />
+                ))}
+              </div>
+              <div className="stack small" style={{ opacity: 0.84 }}>
+                <div>{props.settings.department} · 指導老師：{props.settings.advisor_name}</div>
+                <div>只有授權白名單的組員與指導老師可進入工作區</div>
+                <div>指導老師支援免密碼 Magic Link 一鍵登入審閱進度</div>
+                <div>端對端加密團隊聊天與防竄改 Audit Log 雙軌治理</div>
+              </div>
             </div>
           </div>
 

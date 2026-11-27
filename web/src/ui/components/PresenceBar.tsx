@@ -17,7 +17,6 @@ export function PresenceBar(props: {
 }) {
   const [open, setOpen] = useState(false);
   const count = props.peers.length || 1;
-  const previewNames = props.peers.slice(0, 3).map((p) => p.nickname || p.display_name).join("、");
 
   return (
     <>
@@ -29,7 +28,7 @@ export function PresenceBar(props: {
         onClick={() => setOpen(true)}
       >
         <i className="dot" />
-        <span>線上 {count} 人{previewNames ? `（${previewNames}${count > 3 ? "…" : ""}）` : ""}</span>
+        <span>線上 {count} 人</span>
       </button>
 
       <ModalShell open={open} title={`目前線上成員與即時編輯位置 (${count})`} onClose={() => setOpen(false)}>

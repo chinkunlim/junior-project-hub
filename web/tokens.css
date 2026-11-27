@@ -4,9 +4,10 @@
 :root {
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 40px; --s8: 48px;
   --radius-s: 10px; --radius-m: 14px; --radius-l: 20px;
-  --font-sans: "Noto Sans TC", "PingFang TC", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-serif: "Noto Serif TC", "Songti TC", Georgia, serif;
-  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Fredoka", "Iansui", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  --font-serif: "Playfair Display", "Noto Serif TC", "Songti TC", Georgia, serif;
+  --font-practice: "Silkscreen", "DotGothic16", "Huninn", "Noto Sans TC", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-head: var(--font-sans);
   --ease: cubic-bezier(.22, 1, .36, 1);
   --ease-gentle: cubic-bezier(.45, .05, .25, 1);
@@ -93,8 +94,9 @@ html[data-palette="indigo"][data-mode="dark"] {
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 40px rgba(0, 0, 0, .4);
 }
 
-html[data-style="editorial"] { --font-head: var(--font-serif); --card-pad: var(--s6); --gap: var(--s6); }
-html[data-style="practice"] { --card-pad: var(--s4); --gap: var(--s4); }
+html[data-style="flow"] { --font-body: var(--font-sans); --font-head: var(--font-sans); }
+html[data-style="editorial"] { --font-body: var(--font-serif); --font-head: var(--font-serif); --card-pad: var(--s6); --gap: var(--s6); }
+html[data-style="practice"] { --font-body: var(--font-practice); --font-head: var(--font-practice); --card-pad: var(--s4); --gap: var(--s4); }
 
 html[data-glass="on"] .app {
   background:

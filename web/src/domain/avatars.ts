@@ -46,10 +46,21 @@ function fallbackAvatarForEmail(email: string): MonsterAvatar {
   return MONSTER_AVATARS[hash % MONSTER_AVATARS.length];
 }
 
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * Check whether a custom avatar ID is a safe base64-encoded raster image data URL.
+ * @param value Candidate avatar ID or data URL string.
+ * @returns True if value is a safe raster image data URL.
+ */
+export function isCustomAvatarDataUrl(value?: string | null): value is string {
+  return Boolean(value && SAFE_IMAGE_DATA_URL_RE.test(value.trim()));
+}
+
 /**
  * Resolve the effective monster avatar metadata and asset URL for a team member.
  * @param email Member email address.
- * @param customAvatarId Optional user-selected monster avatar ID from preferences or presence.
+ * @param customAvatarId Optional user-selected monster avatar ID or uploaded image data URL.
  * @param baseUrl Optional Vite base URL prefix (defaults to "./").
  * @returns MonsterAvatar with resolved `url`.
  */
@@ -59,6 +70,9 @@ export function resolveMemberAvatar(
   baseUrl = "./",
 ): MonsterAvatar & { readonly url: string } {
   const cleanId = (customAvatarId || "").trim();
+  if (isCustomAvatarDataUrl(cleanId)) {
+    return { id: cleanId, name: "自訂頭像", tagline: "使用者上傳的專屬頭像", filename: "", url: cleanId };
+  }
   const byCustom = cleanId ? MONSTER_AVATARS.find((item) => item.id === cleanId) : undefined;
   const defaultId = DEFAULT_MEMBER_AVATARS[email.trim().toLowerCase()];
   const byDefault = defaultId ? MONSTER_AVATARS.find((item) => item.id === defaultId) : undefined;

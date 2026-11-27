@@ -203,9 +203,9 @@ export function ResourcesView(props: {
                 }}
               >
                 <div style={{ flex: 1, cursor: "pointer" }} onClick={() => setSelectedId(res.id)}>
-                  <div className="row" style={{ gap: 6 }}>
+                  <div className="row" style={{ gap: 8 }}>
                     <span className="pill-tag good">{res.category}</span>
-                    <span className="pill-tag">{res.source}</span>
+                    <span className="meta-text">{res.source}</span>
                   </div>
                   <div style={{ fontWeight: 700, marginTop: 4 }}>{res.title}</div>
                   <div className="small muted">{res.description}</div>

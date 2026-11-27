@@ -65,7 +65,7 @@ export function AdminView(props: {
             { id: "archive", label: `歸檔封存區 (${props.archivedItems.length})` },
           ]}
         />
-        <span className="pill-tag good">全部設定 100% 寫入資料庫</span>
+        <span className="eyebrow">全部設定 100% 寫入資料庫</span>
       </div>
 
       {tab === "whitelist" ? (

@@ -325,6 +325,8 @@ export interface UserPreferences {
   readonly read_notification_ids?: readonly string[];
   readonly onboarding_dismissed?: boolean;
   readonly avatar_id?: string;
+  readonly zh_font?: string;
+  readonly en_font?: string;
 }
 
 export interface HubDataset {

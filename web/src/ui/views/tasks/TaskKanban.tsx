@@ -51,11 +51,11 @@ function KanbanCard(props: {
       onClick={() => props.onSelect(props.task.id)}
     >
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
-        <div className="row" style={{ gap: 4 }}>
+        <div className="row" style={{ gap: 6 }}>
           <span className={`pill-tag ${props.task.blocked || isOverdue ? "danger" : props.task.priority === "high" ? "warn" : ""}`}>
             {props.task.blocked ? "卡關" : isOverdue ? "已逾期" : props.task.priority}
           </span>
-          {waitingUpstream ? <span className="pill-tag warn">等前置任務</span> : null}
+          {waitingUpstream ? <span className="meta-text" style={{ color: "var(--warn)" }}>· 等前置任務</span> : null}
         </div>
         <span className="mono muted" style={{ fontSize: 11.5 }}>{props.task.due_date || "無期限"}</span>
       </div>

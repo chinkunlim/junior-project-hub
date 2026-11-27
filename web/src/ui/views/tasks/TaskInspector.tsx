@@ -308,29 +308,33 @@ export function TaskInspector(props: {
       <EditingConflictNotice peers={props.onlinePeers} targetId={task.id} selfEmail={props.user.email} />
       <TaskBasicFieldsBox task={task} editable={editable} settings={props.settings} onUpdate={(p) => props.onUpdate(task.id, p)} onNotify={props.onNotify} />
 
-      <div className="grid-2 inspector-section" style={{ gap: 10 }}>
-        <label className="small">狀態<select className="select" disabled={!editable} value={task.status} onChange={(e) => props.onUpdate(task.id, { status: e.target.value as TaskStatus, expected_updated_at: task.updated_at })}><option value="todo">待辦</option><option value="in_progress">進行中</option><option value="review">待審核</option><option value="done">已完成</option></select></label>
-        <label className="small">優先級<select className="select" disabled={!editable} value={task.priority} onChange={(e) => props.onUpdate(task.id, { priority: e.target.value as TaskPriority, expected_updated_at: task.updated_at })}><option value="high">高 (high)</option><option value="medium">中 (medium)</option><option value="low">低 (low)</option></select></label>
-      </div>
-
-      <div className="subcard stack" style={{ gap: 6 }}>
+      <div className="inspector-section stack" style={{ gap: 10 }}>
+        <div className="eyebrow">執行進度與指派</div>
+        <div className="grid-2" style={{ gap: 10 }}>
+          <label className="small">狀態<select className="select" disabled={!editable} value={task.status} onChange={(e) => props.onUpdate(task.id, { status: e.target.value as TaskStatus, expected_updated_at: task.updated_at })}><option value="todo">待辦</option><option value="in_progress">進行中</option><option value="review">待審核</option><option value="done">已完成</option></select></label>
+          <label className="small">優先級<select className="select" disabled={!editable} value={task.priority} onChange={(e) => props.onUpdate(task.id, { priority: e.target.value as TaskPriority, expected_updated_at: task.updated_at })}><option value="high">高 (high)</option><option value="medium">中 (medium)</option><option value="low">低 (low)</option></select></label>
+        </div>
         <label className="small">關聯專題階段（與甘特圖雙向連動）<select className="select" disabled={!editable} value={task.phase_id ?? ""} onChange={(e) => props.onUpdate(task.id, { phase_id: e.target.value || null, expected_updated_at: task.updated_at })}><option value="">未指定階段</option>{props.phases.map((ph) => <option key={ph.id} value={ph.id}>{ph.title}</option>)}</select></label>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="small" style={{ fontWeight: 600 }}>指派負責人</div>
+          <div className="row" style={{ gap: 6 }}>{props.members.filter((m) => m.role !== "advisor").map((m) => <button key={m.email} type="button" disabled={!canAssign} className={`btn btn-sm ${task.assignees.includes(m.email) ? "btn-primary" : "btn-ghost"}`} onClick={() => toggleAssignee(m.email)}>{m.nickname}</button>)}</div>
+        </div>
+        <label className="row small"><input type="checkbox" checked={task.blocked} disabled={!editable} onChange={(e) => props.onUpdate(task.id, { blocked: e.target.checked, expected_updated_at: task.updated_at })} /><span>標記此任務為卡關（自動彙整進日報/週報警示）</span></label>
       </div>
 
-      <div className="subcard stack" style={{ gap: 6 }}>
-        <div className="small" style={{ fontWeight: 600 }}>指派負責人</div>
-        <div className="row" style={{ gap: 6 }}>{props.members.filter((m) => m.role !== "advisor").map((m) => <button key={m.email} type="button" disabled={!canAssign} className={`btn btn-sm ${task.assignees.includes(m.email) ? "btn-primary" : "btn-ghost"}`} onClick={() => toggleAssignee(m.email)}>{m.nickname}</button>)}</div>
+      <div className="inspector-section stack" style={{ gap: 8 }}>
+        <div className="eyebrow">依賴與子任務</div>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="small" style={{ fontWeight: 600 }}>前置依賴任務（Blocked by）</div>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{props.allTasks.filter((other) => other.id !== task.id).slice(0, 6).map((other) => <button key={other.id} type="button" disabled={!editable} className={`btn btn-sm ${(task.blocked_by_task_ids ?? []).includes(other.id) ? "btn-primary" : "btn-ghost"}`} onClick={() => toggleDependency(other.id)}>{other.title.slice(0, 14)}{other.status === "done" ? " (已完成)" : ""}</button>)}</div>
+        </div>
+        <TaskSubtasksBox task={task} editable={editable} onUpdate={(p) => props.onUpdate(task.id, p)} />
       </div>
 
-      <label className="row small"><input type="checkbox" checked={task.blocked} disabled={!editable} onChange={(e) => props.onUpdate(task.id, { blocked: e.target.checked, expected_updated_at: task.updated_at })} /><span>標記此任務為卡關（自動彙整進日報/週報警示）</span></label>
-
-      <div className="subcard stack" style={{ gap: 6 }}>
-        <div className="small" style={{ fontWeight: 600 }}>前置依賴任務（Blocked by）</div>
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{props.allTasks.filter((other) => other.id !== task.id).slice(0, 6).map((other) => <button key={other.id} type="button" disabled={!editable} className={`btn btn-sm ${(task.blocked_by_task_ids ?? []).includes(other.id) ? "btn-primary" : "btn-ghost"}`} onClick={() => toggleDependency(other.id)}>{other.title.slice(0, 14)}{other.status === "done" ? " (已完成)" : ""}</button>)}</div>
+      <div className="inspector-section stack" style={{ gap: 8 }}>
+        <div className="eyebrow">留言討論</div>
+        <TaskCommentsBox comments={props.comments} members={props.members} onAddComment={(b, att) => props.onAddComment(task.id, b, att)} />
       </div>
-
-      <TaskSubtasksBox task={task} editable={editable} onUpdate={(p) => props.onUpdate(task.id, p)} />
-      <TaskCommentsBox comments={props.comments} members={props.members} onAddComment={(b, att) => props.onAddComment(task.id, b, att)} />
       <ConfirmDialog open={confirmArchive} title="確認封存移除任務" message={`確定要移除任務「${task.title}」嗎？`} detailNote="系統不會永久刪除資料，而是於資料庫標記 archived_at/archived_by 歸檔封存並於介面隱藏，同時寫入不可竄改 Audit Log。" confirmLabel="確認封存移除" onCancel={() => setConfirmArchive(false)} onConfirm={() => { props.onDelete(task.id); setConfirmArchive(false); }} />
     </div>
   );

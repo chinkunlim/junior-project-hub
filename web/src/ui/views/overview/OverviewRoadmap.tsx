@@ -58,9 +58,9 @@ export function OverviewRoadmap(props: {
                     {state.code === "early_started" && phase.started_by ? ` · ${phase.started_by} 提前啟動` : ""}
                   </div>
                 </div>
-                <div className="row" style={{ gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  <span className="meta-text">{disc.label}</span>
                   <span className={`pill-tag ${state.pillTone}`}>{state.label}</span>
-                  <span className={`pill-tag ${disc.tone}`}>{disc.label}</span>
                 </div>
               </li>
             );
@@ -74,11 +74,11 @@ export function OverviewRoadmap(props: {
             <div className="eyebrow">防竄改即時追蹤</div>
             <div className="h2">最近組員操作紀錄</div>
           </div>
-          <button type="button" className="pill-tag" onClick={props.onGoAudit}>檢視全部</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onGoAudit}>檢視全部</button>
         </div>
-        <div className="stack" style={{ gap: 10, fontSize: 13 }}>
+        <div className="stack" style={{ gap: 2, fontSize: 13 }}>
           {props.logs.slice(0, 5).map((entry) => (
-            <div key={entry.id} className="subcard">
+            <div key={entry.id} className="flat-row">
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <strong>{entry.actor_name}</strong>
                 <span className="mono muted" style={{ fontSize: 12 }}>

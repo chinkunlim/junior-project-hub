@@ -161,7 +161,7 @@ function ActiveWorkspaceView(ctx: {
       />
     );
   }
-  if (app.activeView === "audit" && hasPermission(user, "audit.view_all")) {
+  if (app.activeView === "audit" && user.role === "admin" && hasPermission(user, "audit.view_all")) {
     return <AuditView dataset={ds} user={user} />;
   }
   if (app.activeView === "admin" && (hasPermission(user, "settings.manage") || hasPermission(user, "team.manage_permissions"))) {
@@ -331,7 +331,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
         <DockNav activeView={app.activeView} user={session.user} avatarId={app.activePrefs.avatar_id} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded} onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }} onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))} />
         <main className="main">
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
-          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} unreadChatCount={teamChat.unreadCount} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenChat={() => setChatOpen((prev) => !prev)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
+          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
             <BundleUndoBanner bundleResult={lastBundleUndo} onUndo={(b) => void undoImportedBundle(app, b, () => setLastBundleUndo(null))} onDismiss={() => setLastBundleUndo(null)} />
@@ -339,7 +339,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
           </div>
         </main>
       </div>
-      <TeamChatDrawer open={chatOpen} user={session.user} avatarId={app.activePrefs.avatar_id} projectTitle={ds.project_settings.title} peers={presence.peers} messages={teamChat.messages} customPassphrase={teamChat.customPassphrase} onUpdatePassphrase={teamChat.updatePassphrase} onSendMessage={teamChat.sendMessage} onSelectAvatar={(avatarId) => void app.runAction(() => app.repo.updateUserPreferences({ avatar_id: avatarId }), "已更換我的小怪獸頭像")} onClose={() => setChatOpen(false)} />
+      <TeamChatDrawer open={chatOpen} onToggleOpen={() => setChatOpen((prev) => !prev)} user={session.user} avatarId={app.activePrefs.avatar_id} projectTitle={ds.project_settings.title} members={ds.member_profiles} peers={presence.peers} rooms={teamChat.rooms} activeRoomId={teamChat.activeRoomId} unreadCount={teamChat.unreadCount} messages={teamChat.messages} customPassphrase={teamChat.customPassphrase} onSelectRoom={teamChat.setActiveRoomId} onCreateRoom={teamChat.createOrOpenRoom} onAddMemberToRoom={teamChat.addMemberToActiveRoom} onUpdatePassphrase={teamChat.updatePassphrase} onSendMessage={teamChat.sendMessage} onSelectAvatar={(avatarId) => void app.runAction(() => app.repo.updateUserPreferences({ avatar_id: avatarId }), "已更換我的小怪獸頭像")} />
       <ShellModals app={app} notifOpen={notifOpen} searchOpen={searchOpen} bundleOpen={bundleOpen} setNotifOpen={setNotifOpen} setSearchOpen={setSearchOpen} setBundleOpen={setBundleOpen} onBundleImported={setLastBundleUndo} notifications={notifications} />
     </div>
   );

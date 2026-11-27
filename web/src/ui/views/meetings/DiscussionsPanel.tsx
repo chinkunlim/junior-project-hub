@@ -116,11 +116,11 @@ export function DiscussionsPanel(props: {
                   onClick={() => setSelectedId(disc.id)}
                 >
                   <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>
-                    <div className="row" style={{ gap: 6 }}>
+                    <div className="row" style={{ gap: 8 }}>
                       <span className={`pill-tag ${disc.status === "resolved" ? "good" : "warn"}`}>
                         {disc.status === "resolved" ? "已解決" : "待解決（討論中）"}
                       </span>
-                      {linkedPhase ? <span className="pill-tag">{linkedPhase.title.split("：")[0]}</span> : null}
+                      {linkedPhase ? <span className="meta-text">{linkedPhase.title.split("：")[0]}</span> : null}
                     </div>
                     <span className="mono small muted">{disc.items.length} 項議題 · {disc.replies.length} 則回覆</span>
                   </div>

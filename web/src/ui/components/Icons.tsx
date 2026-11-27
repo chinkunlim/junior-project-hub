@@ -26,7 +26,8 @@ export type IconName =
   | "refresh"
   | "bell"
   | "search"
-  | "link";
+  | "link"
+  | "chat";
 
 const ICON_PATHS: Record<IconName, readonly string[]> = {
   overview: [
@@ -53,6 +54,9 @@ const ICON_PATHS: Record<IconName, readonly string[]> = {
   ],
   resources: [
     "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
+  ],
+  chat: [
+    "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   ],
   audit: [
     "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",

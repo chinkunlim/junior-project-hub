@@ -26,8 +26,8 @@ function ReviewQueueRow(props: {
   return (
     <div className="subcard stack" style={{ gap: 8, fontSize: 13 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <div className="row" style={{ gap: 6 }}>
-          <span className="pill-tag">{props.badge}</span>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="eyebrow">{props.badge}</span>
           <strong>{props.title}</strong>
         </div>
         <span className={`pill-tag ${tone}`}>{label}</span>

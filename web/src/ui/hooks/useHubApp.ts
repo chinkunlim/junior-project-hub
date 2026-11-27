@@ -6,6 +6,7 @@ import { createHubRepository } from "../../adapters/createRepository.ts";
 import type { LoginInput } from "../../adapters/repository.ts";
 import { DEFAULT_USER_PREFS } from "../../adapters/seedBuilder.ts";
 import { createLogger } from "../../config/logger.ts";
+import { resolveFontStack } from "../../domain/fonts.ts";
 import type { AuthSession, HubDataset, UserPreferences } from "../../domain/types.ts";
 import type { ViewId } from "../components/DockNav.tsx";
 
@@ -43,6 +44,9 @@ function applyThemeTokens(prefs: UserPreferences): void {
   }
   root.dataset.style = prefs.style;
   root.dataset.glass = prefs.glass ? "on" : "off";
+  const fontStack = resolveFontStack(prefs.style, prefs.zh_font, prefs.en_font);
+  root.style.setProperty("--font-body", fontStack);
+  root.style.setProperty("--font-head", fontStack);
 }
 
 /**

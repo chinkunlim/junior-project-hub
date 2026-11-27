@@ -8,9 +8,13 @@ import test from "node:test";
 import { createTeamChatController } from "../web/src/adapters/chatAdapter.ts";
 import { MONSTER_AVATARS, resolveMemberAvatar } from "../web/src/domain/avatars.ts";
 import {
+  addMemberToRoom,
   buildChatAiSummaryMarkdown,
   buildChatArchiveMarkdown,
   buildChatMessage,
+  buildChatRoom,
+  canAccessRoom,
+  filterMessagesByRoom,
   formatChatTime,
   mergeChatMessages,
 } from "../web/src/domain/chat.ts";
@@ -41,6 +45,14 @@ test("resolveMemberAvatar assigns unique defaults to all 6 members and supports 
   const switched = resolveMemberAvatar("demo.alt1@example.edu", "bogeyman", "/junior-project-hub/");
   assert.equal(switched.id, "bogeyman");
   assert.equal(switched.url, "/junior-project-hub/avatars/monsters/bogeyman.webp");
+
+  const uploadedDataUrl = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+  const custom = resolveMemberAvatar("demo.alt1@example.edu", uploadedDataUrl);
+  assert.equal(custom.name, "自訂頭像");
+  assert.equal(custom.url, uploadedDataUrl);
+
+  const rejectedXss = resolveMemberAvatar("demo.alt1@example.edu", "data:image/svg+xml;base64,PHN2Zz4=");
+  assert.equal(rejectedXss.id, "plush-monster");
 });
 
 test("AES-GCM chat encryption hides plaintext from storage/admin and only decrypts with matching key", async () => {
@@ -104,9 +116,41 @@ test("createTeamChatController encrypts outgoing messages and refuses decryption
   assert.equal(sent.text, "加密聊天測試內容");
   assert.equal(sent.locked, false);
 
-  const lockedView = await controller.loadInitial(null);
-  const targetLocked = lockedView.find((m) => m.id === "m-enc-1");
+  const lockedSnap = await controller.loadInitial(null);
+  const targetLocked = lockedSnap.messages.find((m) => m.id === "m-enc-1");
   assert.ok(targetLocked);
   assert.equal(targetLocked.locked, true);
   assert.ok(!targetLocked.text.includes("加密聊天測試內容"));
+});
+
+test("Multi-room DM & group invite grants late joiners access to prior room messages", async () => {
+  const key = await deriveAccountBoundChatKey("room-history-test");
+  const controller = createTeamChatController();
+  const room = buildChatRoom({
+    creatorEmail: "demo.alt1@example.edu",
+    memberEmails: ["demo.alt2@example.edu"],
+  });
+  assert.equal(room.kind, "direct");
+  assert.equal(canAccessRoom(room, "demo.alt3@example.edu"), false);
+
+  await controller.saveRoom(room);
+  const priorMsg = buildChatMessage({
+    id: "room-prior-1",
+    room_id: room.id,
+    email: "demo.alt1@example.edu",
+    display_name: "王小明",
+    nickname: "小明",
+    text: "先討論這段，等下再拉小美進來",
+  });
+  assert.ok(priorMsg);
+  await controller.send(priorMsg, key);
+
+  const expanded = addMemberToRoom(room, "demo.alt3@example.edu");
+  assert.equal(expanded.kind, "group");
+  assert.equal(canAccessRoom(expanded, "demo.alt3@example.edu"), true);
+  await controller.saveRoom(expanded);
+
+  const snap = await controller.loadInitial(key);
+  const roomMsgs = filterMessagesByRoom(snap.messages, expanded.id);
+  assert.ok(roomMsgs.some((m) => m.id === "room-prior-1" && m.text === "先討論這段，等下再拉小美進來"));
 });

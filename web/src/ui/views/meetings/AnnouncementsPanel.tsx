@@ -67,7 +67,7 @@ export function AnnouncementsPanel(props: {
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div className="row" style={{ gap: 8 }}>
                 {ann.is_pinned ? <span className="pill-tag good">置頂公告</span> : null}
-                <span className="pill-tag">{ann.category}</span>
+                <span className="meta-text">{ann.category}</span>
               </div>
               <span className="mono small muted">{ann.created_at.slice(0, 10)} · {ann.author_name}</span>
             </div>
