@@ -104,6 +104,7 @@ junior-project-hub/
 │   │   ├── 001-supabase-live-lock-rls-client.md
 │   │   ├── 002-bundle-size-sync-and-modal-a11y.md
 │   │   ├── 003-ios-drive-preview-and-pdfjs-scale.md
+│   │   ├── 004-note-draft-lost-on-save-failure.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
@@ -186,6 +187,7 @@ junior-project-hub/
 │   ├── seed.sql
 │   └── triggers.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
+│   ├── actionResult.test.mjs
 │   ├── chatAndAvatars.test.mjs
 │   ├── comprehensiveChaosSecurity.test.mjs
 │   ├── environmentGuard.test.js
@@ -233,6 +235,7 @@ junior-project-hub/
 │   │   │   ├── env.ts
 │   │   │   └── logger.ts
 │   │   ├── domain/
+│   │   │   ├── actionResult.ts
 │   │   │   ├── archive.ts
 │   │   │   ├── audit.ts
 │   │   │   ├── avatars.ts

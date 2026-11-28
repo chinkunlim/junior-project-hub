@@ -57,6 +57,9 @@ function NoteComposer(props: {
       await props.onSave(input);
       setQuote("");
       setNote("");
+    } catch (err) {
+      logger.warn(`note save failed, keeping draft: ${String(err)}`);
+      props.onToast((err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -107,11 +110,26 @@ function NoteCard(props: {
   };
 
   /**
-   * Persist edited quote and note, then close edit mode.
+   * Persist edited quote and note, then close edit mode; stays in edit mode when the write fails.
    */
   const saveEdit = async () => {
-    await props.onUpdate(props.ann.id, { quote: quoteDraft.trim(), note: noteDraft.trim() });
-    setEditing(false);
+    try {
+      await props.onUpdate(props.ann.id, { quote: quoteDraft.trim(), note: noteDraft.trim() });
+      setEditing(false);
+    } catch (err) {
+      logger.warn(`note update failed, keeping edit draft: ${String(err)}`);
+    }
+  };
+
+  /**
+   * Delete this note; failures are already reported by the app error banner.
+   */
+  const handleDelete = async () => {
+    try {
+      await props.onDelete(props.ann.id);
+    } catch (err) {
+      logger.warn(`note delete failed: ${String(err)}`);
+    }
   };
 
   return (
@@ -140,7 +158,7 @@ function NoteCard(props: {
       {props.canModify && !editing ? (
         <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
           <button type="button" className="btn btn-ghost btn-sm" onClick={startEdit}>編輯</button>
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => void props.onDelete(props.ann.id)}>刪除</button>
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleDelete()}>刪除</button>
         </div>
       ) : null}
     </div>

@@ -24,6 +24,7 @@ import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx
 import { useHubApp } from "./ui/hooks/useHubApp.ts";
 import { usePresence } from "./ui/hooks/usePresence.ts";
 import { useTeamChat } from "./ui/hooks/useTeamChat.ts";
+import { ensureActionSucceeded } from "./domain/actionResult.ts";
 
 // Refs: ISSUE-002 — split heavy view trees (Recharts/Admin/Tables) into lazy route chunks.
 const AdminView = lazy(() => import("./ui/views/admin/AdminView.tsx").then((m) => ({ default: m.AdminView })));
@@ -170,9 +171,9 @@ function ActiveWorkspaceView(ctx: {
         onCreateResource={(inp) => app.runAction(() => app.repo.createResource(inp), "已加入資源庫")}
         onUpdateResource={(id, patch) => app.runAction(() => app.repo.updateResource(id, patch), "已儲存資源備註")}
         onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已歸檔封存資源（資料庫保留、介面隱藏）")}
-        onCreateAnnotation={(inp) => app.runAction(() => app.repo.createResourceAnnotation(inp), "已儲存 PDF 劃記與筆記", "resource_annotations")}
-        onUpdateAnnotation={(id, patch) => app.runAction(() => app.repo.updateResourceAnnotation(id, patch), "已更新筆記內容", "resource_annotations")}
-        onDeleteAnnotation={(id) => app.runAction(() => app.repo.deleteResourceAnnotation(id), "已刪除劃記", "resource_annotations")}
+        onCreateAnnotation={async (inp) => ensureActionSucceeded(await app.tryAction(() => app.repo.createResourceAnnotation(inp), "已儲存筆記到 Supabase", "resource_annotations"), "筆記未能儲存到 Supabase，草稿已保留，請稍後再試")}
+        onUpdateAnnotation={async (id, patch) => ensureActionSucceeded(await app.tryAction(() => app.repo.updateResourceAnnotation(id, patch), "已更新筆記", "resource_annotations"), "筆記更新失敗，修改內容已保留")}
+        onDeleteAnnotation={async (id) => ensureActionSucceeded(await app.tryAction(() => app.repo.deleteResourceAnnotation(id), "已刪除筆記", "resource_annotations"), "筆記刪除失敗")}
         onToast={app.notify}
       />
     );

@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createHubRepository } from "../../adapters/createRepository.ts";
-import type { LoginInput } from "../../adapters/repository.ts";
+import type { HubRepository, LoginInput } from "../../adapters/repository.ts";
 import { DEFAULT_USER_PREFS } from "../../adapters/seedBuilder.ts";
 import { createLogger } from "../../config/logger.ts";
 import { buildCustomPaletteVars, CUSTOM_PALETTE_CSS_KEYS } from "../../domain/customPalette.ts";
@@ -169,6 +169,30 @@ function useHashNavigation() {
 }
 
 /**
+ * Build repository-write runners: `tryAction` reports success as a boolean, `runAction` ignores the result.
+ * @param deps Optional per-table refresher, dataset patcher, full refresh, toast notifier, and error-banner setter.
+ * @returns `tryAction` (resolves true on success, false after showing the error banner) and `runAction` (resolves void).
+ */
+function useActionRunners(deps: {
+  readonly refreshTable: HubRepository["refreshTable"];
+  readonly patchDataset: (table: string) => void;
+  readonly refresh: () => Promise<void>;
+  readonly notify: (msg: string) => void;
+  readonly setErrorMsg: (msg: string | null) => void;
+}) {
+  const { refreshTable: canRefreshTable, patchDataset, refresh, notify, setErrorMsg } = deps;
+  const tryAction = useCallback(async (action: () => Promise<unknown>, successToast?: string, refreshTable?: string): Promise<boolean> => {
+    setErrorMsg(null);
+    try { await action(); if (refreshTable && canRefreshTable) patchDataset(refreshTable); else await refresh(); if (successToast) notify(successToast); return true; }
+    catch (err) { const m = err instanceof Error ? err.message : "操作失敗"; logger.warn("action failed", m); setErrorMsg(m); return false; }
+  }, [notify, patchDataset, refresh, canRefreshTable, setErrorMsg]);
+  const runAction = useCallback(async (action: () => Promise<unknown>, successToast?: string, refreshTable?: string): Promise<void> => {
+    await tryAction(action, successToast, refreshTable);
+  }, [tryAction]);
+  return { tryAction, runAction };
+}
+
+/**
  * Manage workspace session, dataset loading, live sync, deep linking, and repository mutations.
  * @returns Workspace state and wrapped action runner.
  */
@@ -200,12 +224,8 @@ export function useHubApp() {
   }, [repo, refresh]);
   useEffect(() => { void refresh(); }, [refresh]);
   useLiveSync(repo, refresh, patchDataset);
-  const runAction = useCallback(async (action: () => Promise<unknown>, successToast?: string, refreshTable?: string) => {
-    setErrorMsg(null);
-    try { await action(); if (refreshTable && repo.refreshTable) patchDataset(refreshTable); else await refresh(); if (successToast) notify(successToast); }
-    catch (err) { const m = err instanceof Error ? err.message : "操作失敗"; logger.warn("action failed", m); setErrorMsg(m); }
-  }, [notify, patchDataset, refresh, repo.refreshTable, setErrorMsg]);
+  const { tryAction, runAction } = useActionRunners({ refreshTable: repo.refreshTable, patchDataset, refresh, notify, setErrorMsg });
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
   const activePrefs = dataset ? dataset.user_preferences[session?.user.email ?? "s001@example.edu"] ?? DEFAULT_USER_PREFS : DEFAULT_USER_PREFS;
-  return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, login, logout };
+  return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, tryAction, login, logout };
 }

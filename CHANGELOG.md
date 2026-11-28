@@ -42,6 +42,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(resources): fuse accordion preview with selected row and add multi-way collapse (by `@Antigravity`)
 - fix(rwd): fix mobile dock overflow, account menu clipping, and wrapping tablists (by `@Antigravity`)
 - fix(resources): default to native Drive preview, fix PDF.js text-layer alignment, and cache GAS previews (by `@Antigravity`)
+- fix(resources): keep note drafts when Supabase write fails (ISSUE-004) (by `@claude-code`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)
