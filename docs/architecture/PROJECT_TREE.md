@@ -102,6 +102,7 @@ junior-project-hub/
 │   ├── known-issues/                       # [已知問題庫] 一問題一檔案
 │   │   ├── 001-supabase-live-lock-rls-client.md
 │   │   ├── 002-bundle-size-sync-and-modal-a11y.md
+│   │   ├── 003-ios-drive-preview-and-pdfjs-scale.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
