@@ -90,6 +90,7 @@ export function PdfPageCanvas(props: {
       const textHost = textLayerRef.current;
       if (textHost) {
         textHost.innerHTML = "";
+        textHost.style.setProperty("--total-scale-factor", String(viewport.scale));
         const textContent = await page.getTextContent();
         if (cancelled) return;
         const textLayer = new TextLayer({
@@ -139,7 +140,7 @@ export function PdfPageCanvas(props: {
     <div
       ref={pageRef}
       className="pdf-page-frame"
-      style={{ width: dims.w, height: dims.h }}
+      style={{ width: dims.w, height: dims.h, ["--total-scale-factor" as string]: props.scale }}
       onMouseUp={handleCaptureSelection}
       onTouchEnd={() => { setTimeout(handleCaptureSelection, 80); }}
     >

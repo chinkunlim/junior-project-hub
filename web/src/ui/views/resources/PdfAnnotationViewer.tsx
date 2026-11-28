@@ -43,7 +43,7 @@ export function PdfAnnotationViewer(props: {
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [useLegacyIframe, setUseLegacyIframe] = useState(false);
+  const [useLegacyIframe, setUseLegacyIframe] = useState(true);
   const [scale, setScale] = useState(1.1);
   const [activeColor, setActiveColor] = useState<AnnotationColor>("yellow");
   const [pendingSel, setPendingSel] = useState<PendingSelection | null>(null);
@@ -71,7 +71,7 @@ export function PdfAnnotationViewer(props: {
     setPendingSel(null);
     setPendingNote("");
     setShowPageNoteBox(false);
-    setUseLegacyIframe(false);
+    setUseLegacyIframe(true);
     setPdfDoc(null);
     setLoadError(null);
   }, [props.resource.id]);
@@ -235,7 +235,7 @@ export function PdfAnnotationViewer(props: {
             className="btn btn-ghost btn-sm"
             onClick={() => setUseLegacyIframe((v) => !v)}
           >
-            {useLegacyIframe ? "切回 PDF.js" : "Google 原生預覽"}
+            {useLegacyIframe ? "切換 PDF.js 劃記模式" : "切回 Google 原生預覽"}
           </button>
         </div>
       </div>

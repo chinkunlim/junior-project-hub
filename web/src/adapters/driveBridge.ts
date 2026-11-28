@@ -65,8 +65,11 @@ function decodeBase64Bytes(base64: string): Uint8Array {
   return bytes;
 }
 
+const previewMemoryCache = new Map<string, DrivePreviewPayload>();
+
 /**
  * Fetch a Google Drive file's PDF bytes through the deployed GAS Bridge (bypasses iOS third-party cookie limits).
+ * Uses an in-memory cache so re-opening the same PDF is instantaneous.
  * @param settings Project settings containing `gas_bridge_url` and optional token.
  * @param fileId Google Drive file ID.
  * @returns Decoded PDF/binary bytes and metadata.
@@ -75,6 +78,11 @@ export async function fetchDriveFilePreview(
   settings: ProjectSettings,
   fileId: string,
 ): Promise<DrivePreviewPayload> {
+  const cached = previewMemoryCache.get(fileId);
+  if (cached) {
+    logger.info(`serving Drive file preview from memory cache: ${fileId}`);
+    return cached;
+  }
   const endpoint = (settings.gas_bridge_url || "").trim();
   if (!endpoint) {
     throw new Error("尚未於 Admin 設定填寫 GAS Drive Bridge URL。");
@@ -95,12 +103,14 @@ export async function fetchDriveFilePreview(
   if (data.error || !data.file) {
     throw new Error(data.error || "GAS 未回傳預覽檔案內容");
   }
-  return {
+  const payload: DrivePreviewPayload = {
     id: data.file.id,
     name: data.file.name,
     mimeType: data.file.mimeType,
     bytes: decodeBase64Bytes(data.file.base64),
   };
+  previewMemoryCache.set(fileId, payload);
+  return payload;
 }
 
 /**

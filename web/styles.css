@@ -552,7 +552,6 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
 
 .pdf-text-layer {
   z-index: 3;
-  opacity: 0.25;
 }
 
 .pdf-page-badge {
