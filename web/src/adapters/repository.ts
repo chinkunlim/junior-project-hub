@@ -110,9 +110,12 @@ export interface HubRepository {
   addPhaseChecklistItem: (phaseId: string, title: string) => Promise<void>;
   updatePhaseChecklistItem: (phaseId: string, itemId: string, title: string) => Promise<void>;
   deletePhaseChecklistItem: (phaseId: string, itemId: string) => Promise<void>;
+  reorderPhaseChecklist: (phaseId: string, orderedItemIds: readonly string[]) => Promise<void>;
   togglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => Promise<void>;
   togglePhaseEarlyStart: (phaseId: string, started: boolean) => Promise<void>;
   updatePhaseDates: (phaseId: string, startDate: string, endDate: string) => Promise<void>;
+  updatePhaseDetails: (phaseId: string, title: string, deliverables: readonly string[]) => Promise<void>;
+  reorderPhases: (orderedPhaseIds: readonly string[]) => Promise<void>;
   importPublishBundle: (payload: PublishBundlePayload) => Promise<PublishBundleResult>;
   createScheduleEvent: (input: CreateEventInput) => Promise<ScheduleEvent>;
   updateScheduleEvent: (eventId: string, patch: Partial<Omit<ScheduleEvent, "id">>) => Promise<void>;

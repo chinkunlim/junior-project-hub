@@ -17,6 +17,26 @@ import { TaskKanban } from "./TaskKanban.tsx";
 import { TaskTable } from "./TaskTable.tsx";
 
 type TaskMode = "kanban" | "list" | "mine";
+type TaskSortKey = "default" | "due_asc" | "priority_desc" | "status" | "title_asc";
+
+const PRIORITY_RANK: Record<Task["priority"], number> = { high: 0, medium: 1, low: 2 };
+const STATUS_RANK: Record<TaskStatus, number> = { in_progress: 0, todo: 1, review: 2, done: 3 };
+
+/**
+ * Sort filtered tasks according to the selected sort mode.
+ * @param tasks Filtered tasks array.
+ * @param sortBy Selected sort key.
+ * @returns Newly sorted Task array.
+ */
+function sortTasks(tasks: readonly Task[], sortBy: TaskSortKey): Task[] {
+  if (sortBy === "default") return [...tasks];
+  return [...tasks].sort((a, b) => {
+    if (sortBy === "due_asc") return (a.due_date || "9999-12-31").localeCompare(b.due_date || "9999-12-31");
+    if (sortBy === "priority_desc") return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    if (sortBy === "status") return STATUS_RANK[a.status] - STATUS_RANK[b.status];
+    return a.title.localeCompare(b.title, "zh-Hant");
+  });
+}
 
 /**
  * Filter task list by active tab, assignee, priority, overdue flag, and search query.
@@ -63,6 +83,7 @@ export function TasksView(props: {
   readonly onNotify?: (msg: string) => void;
 }) {
   const [mode, setMode] = useState<TaskMode>("kanban");
+  const [sortBy, setSortBy] = useState<TaskSortKey>("default");
   const [assigneeFilter, setAssigneeFilter] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(Boolean(props.initialOverdueOnly));
   const [query, setQuery] = useState("");
@@ -80,7 +101,8 @@ export function TasksView(props: {
     query,
     todayDate,
   });
-  const selectedTask = filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
+  const sorted = sortTasks(filtered, sortBy);
+  const selectedTask = sorted.find((t) => t.id === selectedId) ?? sorted[0] ?? null;
   const comments = selectedTask
     ? props.dataset.task_comments.filter((c) => c.task_id === selectedTask.id)
     : [];
@@ -152,13 +174,26 @@ export function TasksView(props: {
                 ]}
                 onChange={setAssigneeFilter}
               />
+              <CustomSelect
+                ariaLabel="排序方式"
+                style={{ minWidth: 140 }}
+                value={sortBy}
+                options={[
+                  { value: "default", label: "預設排序" },
+                  { value: "due_asc", label: "截止日近→遠" },
+                  { value: "priority_desc", label: "優先級高→低" },
+                  { value: "status", label: "依狀態進度" },
+                  { value: "title_asc", label: "依標題排序" },
+                ]}
+                onChange={(v) => setSortBy(v as TaskSortKey)}
+              />
               <label className="row small">
                 <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
                 只看逾期
               </label>
             </div>
 
-            {!filtered.length ? (
+            {!sorted.length ? (
               <EmptyState
                 title="沒有符合篩選條件的任務"
                 description="試著清除搜尋條件，或建立一項新的任務。"
@@ -171,7 +206,7 @@ export function TasksView(props: {
               />
             ) : mode === "list" ? (
               <TaskTable
-                tasks={filtered}
+                tasks={sorted}
                 selectedTaskId={selectedTask?.id ?? ""}
                 members={props.dataset.member_profiles}
                 onSelect={setSelectedId}
@@ -179,7 +214,7 @@ export function TasksView(props: {
               />
             ) : (
               <TaskKanban
-                tasks={filtered}
+                tasks={sorted}
                 selectedTaskId={selectedTask?.id ?? ""}
                 members={props.dataset.member_profiles}
                 todayDate={todayDate}

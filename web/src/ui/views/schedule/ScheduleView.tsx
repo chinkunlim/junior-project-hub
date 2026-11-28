@@ -46,9 +46,12 @@ export function ScheduleView(props: {
   readonly onAddPhaseChecklist: (phaseId: string, title: string) => void;
   readonly onUpdatePhaseChecklist: (phaseId: string, itemId: string, title: string) => void;
   readonly onDeletePhaseChecklist: (phaseId: string, itemId: string) => void;
+  readonly onReorderPhaseChecklist: (phaseId: string, orderedItemIds: readonly string[]) => void;
   readonly onTogglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onTogglePhaseEarlyStart: (phaseId: string, started: boolean) => void;
   readonly onUpdatePhaseDates: (phaseId: string, startDate: string, endDate: string) => void;
+  readonly onUpdatePhaseDetails: (phaseId: string, title: string, deliverables: readonly string[]) => void;
+  readonly onReorderPhases: (orderedPhaseIds: readonly string[]) => void;
   readonly onOpenTask: (taskId: string) => void;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
@@ -125,6 +128,9 @@ export function ScheduleView(props: {
                 onToggleBlocked={props.onTogglePhaseBlocked}
                 onToggleEarlyStart={props.onTogglePhaseEarlyStart}
                 onUpdateDates={props.onUpdatePhaseDates}
+                onUpdatePhaseDetails={props.onUpdatePhaseDetails}
+                onReorderPhases={props.onReorderPhases}
+                onReorderChecklist={props.onReorderPhaseChecklist}
                 onOpenTask={props.onOpenTask}
                 onCreateDiscussion={props.onCreateDiscussion}
                 onAddDiscussionReply={props.onAddDiscussionReply}

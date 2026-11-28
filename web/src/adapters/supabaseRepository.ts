@@ -199,6 +199,20 @@ export class SupabaseRepository implements HubRepository {
   }
 
   /**
+   * Persist reordered checklist items for a phase in Supabase.
+   * @param _phaseId Parent phase ID.
+   * @param orderedItemIds Checklist item IDs in desired order.
+   */
+  async reorderPhaseChecklist(_phaseId: string, orderedItemIds: readonly string[]): Promise<void> {
+    for (let idx = 0; idx < orderedItemIds.length; idx += 1) {
+      unwrapSupabase(
+        "phase_checklists.reorder",
+        await this.client.from("phase_checklists").update({ order_index: idx }).eq("id", orderedItemIds[idx]),
+      );
+    }
+  }
+
+  /**
    * Mark or revert early execution on a future phase for pre-work.
    * @param phaseId Phase ID.
    * @param started True to mark early-started, false to revert.
@@ -212,6 +226,35 @@ export class SupabaseRepository implements HubRepository {
    * @param endDate YYYY-MM-DD end date.
    */
   async updatePhaseDates(phaseId: string, startDate: string, endDate: string): Promise<void> { await supabaseUpdatePhaseDates(this.client, phaseId, startDate, endDate); }
+
+  /**
+   * Update a phase's title and deliverables array in Supabase.
+   * @param phaseId Target phase ID.
+   * @param title Updated phase title.
+   * @param deliverables Updated deliverables list.
+   */
+  async updatePhaseDetails(phaseId: string, title: string, deliverables: readonly string[]): Promise<void> {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) throw new Error("階段名稱不可為空白");
+    const cleanDeliverables = deliverables.map((d) => d.trim()).filter(Boolean);
+    unwrapSupabase(
+      "phases.update",
+      await this.client.from("phases").update({ title: cleanTitle, deliverables: cleanDeliverables }).eq("id", phaseId),
+    );
+  }
+
+  /**
+   * Persist reordered phases in Supabase by updating `order_index`.
+   * @param orderedPhaseIds Phase IDs in desired display order.
+   */
+  async reorderPhases(orderedPhaseIds: readonly string[]): Promise<void> {
+    for (let idx = 0; idx < orderedPhaseIds.length; idx += 1) {
+      unwrapSupabase(
+        "phases.reorder",
+        await this.client.from("phases").update({ order_index: idx + 1 }).eq("id", orderedPhaseIds[idx]),
+      );
+    }
+  }
 
   /**
    * Batch-import an AI-structured publish bundle in Supabase.

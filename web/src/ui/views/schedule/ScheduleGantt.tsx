@@ -50,7 +50,23 @@ function PhaseRowHeaderActions(props: {
 }
 
 /**
- * Render inline phase date editor (for schedule managers) and clickable linked tasks jumping to TaskInspector.
+ * Compute a new ID order after shifting a target item one slot up or down.
+ * @param items Ordered items containing `id`.
+ * @param id Target item ID to move.
+ * @param delta Direction (`-1` up, `1` down).
+ * @returns Reordered array of item IDs.
+ */
+function moveIdAt<T extends { readonly id: string }>(items: readonly T[], id: string, delta: -1 | 1): string[] {
+  const ids = items.map((x) => x.id);
+  const idx = ids.indexOf(id);
+  const nextIdx = idx + delta;
+  if (idx < 0 || nextIdx < 0 || nextIdx >= ids.length) return ids;
+  [ids[idx], ids[nextIdx]] = [ids[nextIdx], ids[idx]];
+  return ids;
+}
+
+/**
+ * Render inline phase date, title, deliverables editor (for schedule managers) and clickable linked tasks.
  * @param props Phase record, linked tasks, edit permission flag, and callbacks.
  * @returns Phase date & task links bar JSX.
  */
@@ -59,11 +75,22 @@ function PhaseScheduleLinksBar(props: {
   readonly linkedTasks: readonly Task[];
   readonly canManageDates: boolean;
   readonly onUpdateDates: (startDate: string, endDate: string) => void;
+  readonly onUpdatePhaseDetails: (title: string, deliverables: readonly string[]) => void;
   readonly onOpenTask: (taskId: string) => void;
 }) {
   const [startDate, setStartDate] = useState(props.phase.start_date);
   const [endDate, setEndDate] = useState(props.phase.end_date);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(props.phase.title);
+  const [delivDraft, setDelivDraft] = useState(props.phase.deliverables.join("\n"));
   const linkedDone = props.linkedTasks.filter((t) => t.status === "done").length;
+
+  useEffect(() => {
+    setStartDate(props.phase.start_date);
+    setEndDate(props.phase.end_date);
+    setTitleDraft(props.phase.title);
+    setDelivDraft(props.phase.deliverables.join("\n"));
+  }, [props.phase.id, props.phase.start_date, props.phase.end_date, props.phase.title, props.phase.deliverables]);
 
   return (
     <div className="stack" style={{ gap: 6 }}>
@@ -78,12 +105,42 @@ function PhaseScheduleLinksBar(props: {
         </div>
       ) : null}
       {props.canManageDates ? (
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <span className="small muted">調整階段時程：</span>
-          <input type="date" className="input" style={{ maxWidth: 150 }} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <span className="small muted">~</span>
-          <input type="date" className="input" style={{ maxWidth: 150 }} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-          <button type="button" className="btn btn-soft btn-sm" onClick={() => props.onUpdateDates(startDate, endDate)}>儲存時程</button>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <span className="small muted">調整階段時程：</span>
+            <input type="date" className="input" style={{ maxWidth: 150 }} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <span className="small muted">~</span>
+            <input type="date" className="input" style={{ maxWidth: 150 }} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <button type="button" className="btn btn-soft btn-sm" onClick={() => props.onUpdateDates(startDate, endDate)}>儲存時程</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingDetails((v) => !v)}>
+              {editingDetails ? "取消編輯階段" : "編輯階段名稱 / 交付物"}
+            </button>
+          </div>
+          {editingDetails ? (
+            <form
+              className="subcard stack"
+              style={{ gap: 6 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!titleDraft.trim()) return;
+                props.onUpdatePhaseDetails(titleDraft.trim(), delivDraft.split("\n").map((s) => s.trim()).filter(Boolean));
+                setEditingDetails(false);
+              }}
+            >
+              <input className="input" placeholder="階段名稱" value={titleDraft} onChange={(e) => setTitleDraft(e.target.value)} required />
+              <textarea
+                className="textarea"
+                style={{ minHeight: 58 }}
+                placeholder="交付項目（每行一項）"
+                value={delivDraft}
+                onChange={(e) => setDelivDraft(e.target.value)}
+              />
+              <div className="row" style={{ gap: 6 }}>
+                <button type="submit" className="btn btn-primary btn-sm">儲存階段設定</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingDetails(false)}>取消</button>
+              </div>
+            </form>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -109,9 +166,11 @@ function PhaseExpandedBody(props: {
   readonly onAddChecklist: (title: string) => void;
   readonly onUpdateChecklist: (itemId: string, title: string) => void;
   readonly onDeleteChecklist: (itemId: string) => void;
+  readonly onReorderChecklist: (orderedItemIds: readonly string[]) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
   readonly onRevertEarly: () => void;
   readonly onUpdateDates: (startDate: string, endDate: string) => void;
+  readonly onUpdatePhaseDetails: (title: string, deliverables: readonly string[]) => void;
   readonly onOpenTask: (taskId: string) => void;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
@@ -126,7 +185,14 @@ function PhaseExpandedBody(props: {
   return (
     <div className="stack" style={{ gap: 8, paddingTop: 6, borderTop: "1px solid var(--line)" }}>
       <EditingConflictNotice peers={props.onlinePeers} targetId={props.phase.id} selfEmail={props.userEmail} />
-      <PhaseScheduleLinksBar phase={props.phase} linkedTasks={props.linkedTasks} canManageDates={props.canManageDates} onUpdateDates={props.onUpdateDates} onOpenTask={props.onOpenTask} />
+      <PhaseScheduleLinksBar
+        phase={props.phase}
+        linkedTasks={props.linkedTasks}
+        canManageDates={props.canManageDates}
+        onUpdateDates={props.onUpdateDates}
+        onUpdatePhaseDetails={props.onUpdatePhaseDetails}
+        onOpenTask={props.onOpenTask}
+      />
       {props.state.code === "early_started" ? (
         <div className="row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
           <span className="muted">
@@ -140,7 +206,7 @@ function PhaseExpandedBody(props: {
         </div>
       ) : null}
 
-      {props.phase.checklist.map((item) => (
+      {props.phase.checklist.map((item, idx) => (
         <div key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13, gap: 8, flexWrap: "wrap" }}>
           {editingItemId === item.id ? (
             <form
@@ -168,6 +234,24 @@ function PhaseExpandedBody(props: {
                 </span>
                 {props.canManageDates ? (
                   <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={idx === 0}
+                      title="上移細項"
+                      onClick={() => props.onReorderChecklist(moveIdAt(props.phase.checklist, item.id, -1))}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={idx === props.phase.checklist.length - 1}
+                      title="下移細項"
+                      onClick={() => props.onReorderChecklist(moveIdAt(props.phase.checklist, item.id, 1))}
+                    >
+                      ↓
+                    </button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -250,14 +334,19 @@ function PhaseGanttRow(props: {
   readonly canManageDates: boolean;
   readonly canResolveDiscussion: boolean;
   readonly expanded: boolean;
+  readonly canMoveUp: boolean;
+  readonly canMoveDown: boolean;
+  readonly onMovePhase: (delta: -1 | 1) => void;
   readonly onToggleExpand: () => void;
   readonly onToggleChecklist: (itemId: string) => void;
   readonly onAddChecklist: (title: string) => void;
   readonly onUpdateChecklist: (itemId: string, title: string) => void;
   readonly onDeleteChecklist: (itemId: string) => void;
+  readonly onReorderChecklist: (orderedItemIds: readonly string[]) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
   readonly onToggleEarlyStart: (started: boolean) => void;
   readonly onUpdateDates: (startDate: string, endDate: string) => void;
+  readonly onUpdatePhaseDetails: (title: string, deliverables: readonly string[]) => void;
   readonly onOpenTask: (taskId: string) => void;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
@@ -283,13 +372,37 @@ function PhaseGanttRow(props: {
             {props.phase.start_date} ~ {props.phase.end_date} · 細項 {bar.doneCount}/{bar.totalCount} ({bar.completionPct}%)
           </div>
         </div>
-        <PhaseRowHeaderActions
-          state={state}
-          discSummary={discSummary}
-          canStartEarly={props.canStartEarly}
-          expanded={props.expanded}
-          onStartEarly={() => props.onToggleEarlyStart(true)}
-        />
+        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          {props.canManageDates ? (
+            <div className="row" style={{ gap: 2 }} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!props.canMoveUp}
+                title="上移階段"
+                onClick={() => props.onMovePhase(-1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!props.canMoveDown}
+                title="下移階段"
+                onClick={() => props.onMovePhase(1)}
+              >
+                ↓
+              </button>
+            </div>
+          ) : null}
+          <PhaseRowHeaderActions
+            state={state}
+            discSummary={discSummary}
+            canStartEarly={props.canStartEarly}
+            expanded={props.expanded}
+            onStartEarly={() => props.onToggleEarlyStart(true)}
+          />
+        </div>
       </div>
 
       <div className="gantt-track" title={`時間位置 ${bar.leftPct}% ~ ${(bar.leftPct + bar.widthPct).toFixed(1)}% · 完成度 ${bar.completionPct}%`}>
@@ -318,9 +431,11 @@ function PhaseGanttRow(props: {
           onAddChecklist={props.onAddChecklist}
           onUpdateChecklist={props.onUpdateChecklist}
           onDeleteChecklist={props.onDeleteChecklist}
+          onReorderChecklist={props.onReorderChecklist}
           onToggleBlocked={props.onToggleBlocked}
           onRevertEarly={() => props.onToggleEarlyStart(false)}
           onUpdateDates={props.onUpdateDates}
+          onUpdatePhaseDetails={props.onUpdatePhaseDetails}
           onOpenTask={props.onOpenTask}
           onCreateDiscussion={props.onCreateDiscussion}
           onAddDiscussionReply={props.onAddDiscussionReply}
@@ -353,9 +468,12 @@ export function ScheduleGanttPanel(props: {
   readonly onAddChecklist: (phaseId: string, title: string) => void;
   readonly onUpdateChecklist: (phaseId: string, itemId: string, title: string) => void;
   readonly onDeleteChecklist: (phaseId: string, itemId: string) => void;
+  readonly onReorderChecklist: (phaseId: string, orderedItemIds: readonly string[]) => void;
   readonly onToggleBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onToggleEarlyStart: (phaseId: string, started: boolean) => void;
   readonly onUpdateDates: (phaseId: string, startDate: string, endDate: string) => void;
+  readonly onUpdatePhaseDetails: (phaseId: string, title: string, deliverables: readonly string[]) => void;
+  readonly onReorderPhases: (orderedPhaseIds: readonly string[]) => void;
   readonly onOpenTask: (taskId: string) => void;
   readonly onCreateDiscussion: (title: string, items: readonly string[], phaseId?: string | null) => Promise<void>;
   readonly onAddDiscussionReply: (discussionId: string, body: string) => Promise<void>;
@@ -400,7 +518,7 @@ export function ScheduleGanttPanel(props: {
       </div>
 
       <div className="timeline-list">
-      {props.phases.map((phase) => (
+      {props.phases.map((phase, idx) => (
         <PhaseGanttRow
           key={phase.id}
           phase={phase}
@@ -414,17 +532,22 @@ export function ScheduleGanttPanel(props: {
           canManageDates={props.canManageDates}
           canResolveDiscussion={props.canResolveDiscussion}
           expanded={expandedId === phase.id}
+          canMoveUp={idx > 0}
+          canMoveDown={idx < props.phases.length - 1}
+          onMovePhase={(delta) => props.onReorderPhases(moveIdAt(props.phases, phase.id, delta))}
           onToggleExpand={() => setExpandedId(expandedId === phase.id ? "" : phase.id)}
           onToggleChecklist={(itemId) => props.onToggleChecklist(phase.id, itemId)}
           onAddChecklist={(title) => props.onAddChecklist(phase.id, title)}
           onUpdateChecklist={(itemId, title) => props.onUpdateChecklist(phase.id, itemId, title)}
           onDeleteChecklist={(itemId) => props.onDeleteChecklist(phase.id, itemId)}
+          onReorderChecklist={(ids) => props.onReorderChecklist(phase.id, ids)}
           onToggleBlocked={(blocked, reason) => props.onToggleBlocked(phase.id, blocked, reason)}
           onToggleEarlyStart={(started) => {
             props.onToggleEarlyStart(phase.id, started);
             if (started) setExpandedId(phase.id);
           }}
           onUpdateDates={(s, e) => props.onUpdateDates(phase.id, s, e)}
+          onUpdatePhaseDetails={(t, d) => props.onUpdatePhaseDetails(phase.id, t, d)}
           onOpenTask={props.onOpenTask}
           onCreateDiscussion={props.onCreateDiscussion}
           onAddDiscussionReply={props.onAddDiscussionReply}

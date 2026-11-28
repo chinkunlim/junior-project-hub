@@ -113,6 +113,7 @@ export interface PhaseChecklistItem {
   readonly completed: boolean;
   readonly completed_by: string | null;
   readonly completed_at: string | null;
+  readonly order_index?: number;
 }
 
 export interface Phase {

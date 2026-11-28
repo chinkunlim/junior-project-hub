@@ -121,9 +121,12 @@ function ActiveWorkspaceView(ctx: {
         onAddPhaseChecklist={(pId, t) => void app.runAction(() => app.repo.addPhaseChecklistItem(pId, t), "已新增階段細項", "phases")}
         onUpdatePhaseChecklist={(pId, iId, t) => void app.runAction(() => app.repo.updatePhaseChecklistItem(pId, iId, t), "已更新階段細項內容", "phases")}
         onDeletePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.deletePhaseChecklistItem(pId, iId), "已刪除階段細項", "phases")}
+        onReorderPhaseChecklist={(pId, ids) => void app.runAction(() => app.repo.reorderPhaseChecklist(pId, ids), "已調整階段細項排序", "phases")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態", "phases")}
         onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段", "phases")}
         onUpdatePhaseDates={(pId, s, e) => void app.runAction(() => app.repo.updatePhaseDates(pId, s, e), "已更新專題階段時程", "phases")}
+        onUpdatePhaseDetails={(pId, t, d) => void app.runAction(() => app.repo.updatePhaseDetails(pId, t, d), "已更新階段名稱與交付項目", "phases")}
+        onReorderPhases={(ids) => void app.runAction(() => app.repo.reorderPhases(ids), "已調整專案階段排序", "phases")}
         onOpenTask={(taskId) => app.navigateTo("tasks", taskId)}
         onCreateDiscussion={(t, items, pId) => app.runAction(() => app.repo.createDiscussion(t, items, pId), "已開啟階段討論串", "discussions")}
         onAddDiscussionReply={(dId, b) => app.runAction(() => app.repo.addDiscussionReply(dId, b), "已送出階段討論回覆", "discussions")}

@@ -48,18 +48,22 @@ function buildPhasesFromRows(
   phaseRows: Array<Record<string, unknown>>,
   checkRows: Array<Record<string, unknown>>,
 ): Phase[] {
-  return phaseRows.map((p) => ({
-    id: String(p.id), order: Number(p.order_index || 1), title: String(p.title),
-    start_date: String(p.start_date), end_date: String(p.end_date),
-    deliverables: (p.deliverables as string[]) ?? [], blocked: Boolean(p.blocked),
-    blocked_reason: String(p.blocked_reason || ""),
-    started_early: Boolean(p.started_early),
-    started_by: p.started_by ? String(p.started_by) : null,
-    started_at: p.started_at ? String(p.started_at) : null,
-    advisor_review_status: (p.advisor_review_status as Phase["advisor_review_status"]) ?? "pending",
-    advisor_review_note: String(p.advisor_review_note || ""),
-    checklist: checkRows.filter((c) => c.phase_id === p.id) as unknown as Phase["checklist"],
-  }));
+  return [...phaseRows]
+    .sort((a, b) => Number(a.order_index || 1) - Number(b.order_index || 1))
+    .map((p) => ({
+      id: String(p.id), order: Number(p.order_index || 1), title: String(p.title),
+      start_date: String(p.start_date), end_date: String(p.end_date),
+      deliverables: (p.deliverables as string[]) ?? [], blocked: Boolean(p.blocked),
+      blocked_reason: String(p.blocked_reason || ""),
+      started_early: Boolean(p.started_early),
+      started_by: p.started_by ? String(p.started_by) : null,
+      started_at: p.started_at ? String(p.started_at) : null,
+      advisor_review_status: (p.advisor_review_status as Phase["advisor_review_status"]) ?? "pending",
+      advisor_review_note: String(p.advisor_review_note || ""),
+      checklist: checkRows
+        .filter((c) => c.phase_id === p.id)
+        .sort((a, b) => Number(a.order_index ?? 0) - Number(b.order_index ?? 0)) as unknown as Phase["checklist"],
+    }));
 }
 
 /**

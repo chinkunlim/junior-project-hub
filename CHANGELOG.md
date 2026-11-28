@@ -19,6 +19,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(resources): detect PDF via mime/filename, enlarge Drive preview, and add inline resource comment (by `@Antigravity`)
 - feat(resources): replace side preview pane with animated inline accordion preview (by `@Antigravity`)
 - feat(schedule): allow admin to add, edit, and delete phase checklist items (by `@Antigravity`)
+- feat(schedule,tasks): add edit and sort controls for tasks, phases, events, and checklists (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

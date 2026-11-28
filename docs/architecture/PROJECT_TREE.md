@@ -176,7 +176,8 @@ junior-project-hub/
 │   │   ├── 006_rls_rpc_and_locks.sql
 │   │   ├── 007_atomic_bundle_rpc.sql
 │   │   ├── 008_team_chat_and_avatars.sql
-│   │   └── 009_phase_checklists_manage_rls.sql
+│   │   ├── 009_phase_checklists_manage_rls.sql
+│   │   └── 010_phase_checklists_order.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql

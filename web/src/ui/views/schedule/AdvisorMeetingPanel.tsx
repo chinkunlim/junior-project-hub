@@ -120,6 +120,22 @@ function toLocalDateTimeInput(iso: string): string {
   return formatLocalDateTime(iso).replace(" ", "T");
 }
 
+type EventSortKey = "time_asc" | "time_desc" | "type";
+
+/**
+ * Sort schedule events by start time or event type for the inspector dropdown.
+ * @param events Unordered schedule events.
+ * @param sortBy Selected sort key.
+ * @returns Newly sorted ScheduleEvent array.
+ */
+function sortScheduleEvents(events: readonly ScheduleEvent[], sortBy: EventSortKey): ScheduleEvent[] {
+  return [...events].sort((a, b) => {
+    if (sortBy === "time_desc") return b.start_at.localeCompare(a.start_at);
+    if (sortBy === "type") return a.event_type.localeCompare(b.event_type) || a.start_at.localeCompare(b.start_at);
+    return a.start_at.localeCompare(b.start_at);
+  });
+}
+
 /**
  * Render the Advisor Meeting preparation ordered list, feedback editor, and Google Calendar link.
  * @param props Events list, selected event ID, and mutation callbacks.
@@ -135,8 +151,10 @@ export function AdvisorMeetingPanel(props: {
   readonly onUpdateEvent?: (eventId: string, patch: Partial<Omit<ScheduleEvent, "id">>) => void;
   readonly onDeleteEvent?: (eventId: string) => void;
 }) {
-  const advisorEvents = props.events.filter((e) => e.event_type === "advisor_meeting");
-  const active = props.events.find((e) => e.id === props.selectedEventId) ?? advisorEvents[0] ?? props.events[0] ?? null;
+  const [sortBy, setSortBy] = useState<EventSortKey>("time_asc");
+  const sortedEvents = sortScheduleEvents(props.events, sortBy);
+  const advisorEvents = sortedEvents.filter((e) => e.event_type === "advisor_meeting");
+  const active = sortedEvents.find((e) => e.id === props.selectedEventId) ?? advisorEvents[0] ?? sortedEvents[0] ?? null;
   const [feedbackDraft, setFeedbackDraft] = useState(active?.feedback ?? "");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -205,17 +223,30 @@ export function AdvisorMeetingPanel(props: {
 
   return (
     <div className="card stack">
-      <div className="eyebrow">行程與 Meeting 檢查面板</div>
+      <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+        <div className="eyebrow">行程與 Meeting 檢查面板</div>
+        <CustomSelect
+          ariaLabel="行程排序"
+          style={{ minWidth: 120 }}
+          value={sortBy}
+          options={[
+            { value: "time_asc", label: "時間近→遠" },
+            { value: "time_desc", label: "時間遠→近" },
+            { value: "type", label: "依類型排序" },
+          ]}
+          onChange={(v) => setSortBy(v as EventSortKey)}
+        />
+      </div>
       <CustomSelect
         ariaLabel="選擇行程或 Meeting"
         value={active.id}
-        options={props.events.map((evt) => ({
+        options={sortedEvents.map((evt) => ({
           value: evt.id,
           label: `[${resolveEventTypeLabel(evt)}] ${evt.title} (${evt.start_at.slice(0, 10)})`,
         }))}
         onChange={(nextId) => {
           props.onSelectEvent(nextId);
-          const next = props.events.find((x) => x.id === nextId);
+          const next = sortedEvents.find((x) => x.id === nextId);
           setFeedbackDraft(next?.feedback ?? "");
         }}
       />

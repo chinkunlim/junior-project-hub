@@ -10,7 +10,7 @@ import type {
   RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
-import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyManagePhaseChecklist, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyManagePhaseChecklist, applyModifyAnnouncement, applyReorderPhaseChecklist, applyReorderPhases, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdatePhaseDetails, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
 import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
@@ -177,6 +177,13 @@ export class DemoRepository implements HubRepository {
   async deletePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> { this.save(applyManagePhaseChecklist(this.dataset, requirePerm(this.actor(), "schedule.manage", "刪除階段細項"), { op: "delete", phaseId, itemId })); }
 
   /**
+   * Reorder checklist items within a phase in Demo Mode.
+   * @param phaseId Target phase ID.
+   * @param orderedItemIds Checklist item IDs in desired order.
+   */
+  async reorderPhaseChecklist(phaseId: string, orderedItemIds: readonly string[]): Promise<void> { this.save(applyReorderPhaseChecklist(this.dataset, requirePerm(this.actor(), "schedule.manage", "調整階段細項排序"), phaseId, orderedItemIds)); }
+
+  /**
    * Mark or clear blocked state on a project phase.
    * @param phaseId Target phase ID.
    * @param blocked New blocked flag.
@@ -198,6 +205,20 @@ export class DemoRepository implements HubRepository {
    * @param endDate YYYY-MM-DD end date.
    */
   async updatePhaseDates(phaseId: string, startDate: string, endDate: string): Promise<void> { this.save(applyUpdatePhaseDates(this.dataset, requirePerm(this.actor(), "schedule.manage", "調整階段日期"), phaseId, startDate, endDate)); }
+
+  /**
+   * Update phase title and deliverables in Demo Mode.
+   * @param phaseId Target phase ID.
+   * @param title Updated phase title.
+   * @param deliverables Updated deliverables list.
+   */
+  async updatePhaseDetails(phaseId: string, title: string, deliverables: readonly string[]): Promise<void> { this.save(applyUpdatePhaseDetails(this.dataset, requirePerm(this.actor(), "schedule.manage", "編輯階段內容"), phaseId, title, deliverables)); }
+
+  /**
+   * Reorder project phases in Demo Mode.
+   * @param orderedPhaseIds Phase IDs in desired order.
+   */
+  async reorderPhases(orderedPhaseIds: readonly string[]): Promise<void> { this.save(applyReorderPhases(this.dataset, requirePerm(this.actor(), "schedule.manage", "調整階段排序"), orderedPhaseIds)); }
 
   /**
    * Batch-import an AI-structured publish bundle in Demo Mode.
