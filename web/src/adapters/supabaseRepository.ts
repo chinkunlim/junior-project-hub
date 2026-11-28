@@ -169,6 +169,36 @@ export class SupabaseRepository implements HubRepository {
   async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> { const s = await this.getSession(); await supabaseTogglePhaseChecklist(this.client, s?.user.display_name ?? null, phaseId, itemId); }
 
   /**
+   * Add a new phase checklist item in Supabase (requires `schedule.manage`).
+   * @param phaseId Parent phase ID.
+   * @param title Checklist item title.
+   */
+  async addPhaseChecklistItem(phaseId: string, title: string): Promise<void> {
+    const s = await this.getSession();
+    const row = { id: `chk-${Date.now()}`, phase_id: phaseId, title: title.trim(), owner_email: s?.user.email ?? "", completed: false };
+    unwrapSupabase("phase_checklists.insert", await this.client.from("phase_checklists").insert(row));
+  }
+
+  /**
+   * Update an existing phase checklist item title in Supabase.
+   * @param _phaseId Parent phase ID.
+   * @param itemId Target checklist item ID.
+   * @param title Updated title text.
+   */
+  async updatePhaseChecklistItem(_phaseId: string, itemId: string, title: string): Promise<void> {
+    unwrapSupabase("phase_checklists.update", await this.client.from("phase_checklists").update({ title: title.trim() }).eq("id", itemId));
+  }
+
+  /**
+   * Delete a phase checklist item from Supabase (requires `schedule.manage`).
+   * @param _phaseId Parent phase ID.
+   * @param itemId Target checklist item ID.
+   */
+  async deletePhaseChecklistItem(_phaseId: string, itemId: string): Promise<void> {
+    unwrapSupabase("phase_checklists.delete", await this.client.from("phase_checklists").delete().eq("id", itemId));
+  }
+
+  /**
    * Mark or revert early execution on a future phase for pre-work.
    * @param phaseId Phase ID.
    * @param started True to mark early-started, false to revert.

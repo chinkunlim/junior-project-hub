@@ -106,6 +106,9 @@ function PhaseExpandedBody(props: {
   readonly canManageDates: boolean;
   readonly canResolveDiscussion: boolean;
   readonly onToggleChecklist: (itemId: string) => void;
+  readonly onAddChecklist: (title: string) => void;
+  readonly onUpdateChecklist: (itemId: string, title: string) => void;
+  readonly onDeleteChecklist: (itemId: string) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
   readonly onRevertEarly: () => void;
   readonly onUpdateDates: (startDate: string, endDate: string) => void;
@@ -116,6 +119,9 @@ function PhaseExpandedBody(props: {
 }) {
   const [reason, setReason] = useState(props.phase.blocked_reason);
   const [confirmRevert, setConfirmRevert] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editItemTitle, setEditItemTitle] = useState("");
+  const [newItemTitle, setNewItemTitle] = useState("");
 
   return (
     <div className="stack" style={{ gap: 8, paddingTop: 6, borderTop: "1px solid var(--line)" }}>
@@ -135,16 +141,70 @@ function PhaseExpandedBody(props: {
       ) : null}
 
       {props.phase.checklist.map((item) => (
-        <label key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13 }}>
-          <span className="row" style={{ gap: 8, flex: 1 }}>
-            <input type="checkbox" checked={item.completed} onChange={() => props.onToggleChecklist(item.id)} />
-            <span style={{ textDecoration: item.completed ? "line-through" : undefined }}>{item.title}</span>
-          </span>
-          <span className="mono muted" style={{ fontSize: 11.5 }}>
-            {item.completed && item.completed_by ? `由 ${item.completed_by} 完成 (${item.completed_at})` : "未完成"}
-          </span>
-        </label>
+        <div key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13, gap: 8, flexWrap: "wrap" }}>
+          {editingItemId === item.id ? (
+            <form
+              className="row"
+              style={{ flex: 1, gap: 6 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (editItemTitle.trim()) props.onUpdateChecklist(item.id, editItemTitle.trim());
+                setEditingItemId(null);
+              }}
+            >
+              <input className="input" style={{ flex: 1, minWidth: 180 }} value={editItemTitle} onChange={(e) => setEditItemTitle(e.target.value)} />
+              <button type="submit" className="btn btn-primary btn-sm">儲存</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingItemId(null)}>取消</button>
+            </form>
+          ) : (
+            <>
+              <label className="row" style={{ gap: 8, flex: 1, cursor: "pointer" }}>
+                <input type="checkbox" checked={item.completed} onChange={() => props.onToggleChecklist(item.id)} />
+                <span style={{ textDecoration: item.completed ? "line-through" : undefined }}>{item.title}</span>
+              </label>
+              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                <span className="mono muted" style={{ fontSize: 11.5 }}>
+                  {item.completed && item.completed_by ? `由 ${item.completed_by} 完成 (${item.completed_at})` : "未完成"}
+                </span>
+                {props.canManageDates ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => { setEditingItemId(item.id); setEditItemTitle(item.title); }}
+                    >
+                      編輯
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => props.onDeleteChecklist(item.id)}
+                    >
+                      刪除
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
       ))}
+
+      {props.canManageDates ? (
+        <form
+          className="row"
+          style={{ gap: 8 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newItemTitle.trim()) return;
+            props.onAddChecklist(newItemTitle.trim());
+            setNewItemTitle("");
+          }}
+        >
+          <input className="input" style={{ maxWidth: 340 }} placeholder="＋ 新增此階段細項..." value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} />
+          <button type="submit" className="btn btn-soft btn-sm">新增細項</button>
+        </form>
+      ) : null}
 
       <div className="row" style={{ gap: 8, paddingTop: 6 }}>
         <input className="input" style={{ maxWidth: 320 }} placeholder="若有卡關請輸入原因說明..." value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -192,6 +252,9 @@ function PhaseGanttRow(props: {
   readonly expanded: boolean;
   readonly onToggleExpand: () => void;
   readonly onToggleChecklist: (itemId: string) => void;
+  readonly onAddChecklist: (title: string) => void;
+  readonly onUpdateChecklist: (itemId: string, title: string) => void;
+  readonly onDeleteChecklist: (itemId: string) => void;
   readonly onToggleBlocked: (blocked: boolean, reason: string) => void;
   readonly onToggleEarlyStart: (started: boolean) => void;
   readonly onUpdateDates: (startDate: string, endDate: string) => void;
@@ -252,6 +315,9 @@ function PhaseGanttRow(props: {
           canManageDates={props.canManageDates}
           canResolveDiscussion={props.canResolveDiscussion}
           onToggleChecklist={props.onToggleChecklist}
+          onAddChecklist={props.onAddChecklist}
+          onUpdateChecklist={props.onUpdateChecklist}
+          onDeleteChecklist={props.onDeleteChecklist}
           onToggleBlocked={props.onToggleBlocked}
           onRevertEarly={() => props.onToggleEarlyStart(false)}
           onUpdateDates={props.onUpdateDates}
@@ -284,6 +350,9 @@ export function ScheduleGanttPanel(props: {
   readonly canManageDates: boolean;
   readonly canResolveDiscussion: boolean;
   readonly onToggleChecklist: (phaseId: string, itemId: string) => void;
+  readonly onAddChecklist: (phaseId: string, title: string) => void;
+  readonly onUpdateChecklist: (phaseId: string, itemId: string, title: string) => void;
+  readonly onDeleteChecklist: (phaseId: string, itemId: string) => void;
   readonly onToggleBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onToggleEarlyStart: (phaseId: string, started: boolean) => void;
   readonly onUpdateDates: (phaseId: string, startDate: string, endDate: string) => void;
@@ -347,6 +416,9 @@ export function ScheduleGanttPanel(props: {
           expanded={expandedId === phase.id}
           onToggleExpand={() => setExpandedId(expandedId === phase.id ? "" : phase.id)}
           onToggleChecklist={(itemId) => props.onToggleChecklist(phase.id, itemId)}
+          onAddChecklist={(title) => props.onAddChecklist(phase.id, title)}
+          onUpdateChecklist={(itemId, title) => props.onUpdateChecklist(phase.id, itemId, title)}
+          onDeleteChecklist={(itemId) => props.onDeleteChecklist(phase.id, itemId)}
           onToggleBlocked={(blocked, reason) => props.onToggleBlocked(phase.id, blocked, reason)}
           onToggleEarlyStart={(started) => {
             props.onToggleEarlyStart(phase.id, started);

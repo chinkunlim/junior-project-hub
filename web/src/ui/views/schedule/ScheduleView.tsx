@@ -43,6 +43,9 @@ export function ScheduleView(props: {
   readonly onFocusEditingTarget: (id: string | null, title: string | null) => void;
   readonly focusTargetId?: string;
   readonly onTogglePhaseChecklist: (phaseId: string, itemId: string) => void;
+  readonly onAddPhaseChecklist: (phaseId: string, title: string) => void;
+  readonly onUpdatePhaseChecklist: (phaseId: string, itemId: string, title: string) => void;
+  readonly onDeletePhaseChecklist: (phaseId: string, itemId: string) => void;
   readonly onTogglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => void;
   readonly onTogglePhaseEarlyStart: (phaseId: string, started: boolean) => void;
   readonly onUpdatePhaseDates: (phaseId: string, startDate: string, endDate: string) => void;
@@ -116,6 +119,9 @@ export function ScheduleView(props: {
                 canManageDates={canManageDates}
                 canResolveDiscussion={canResolveDiscussion}
                 onToggleChecklist={props.onTogglePhaseChecklist}
+                onAddChecklist={props.onAddPhaseChecklist}
+                onUpdateChecklist={props.onUpdatePhaseChecklist}
+                onDeleteChecklist={props.onDeletePhaseChecklist}
                 onToggleBlocked={props.onTogglePhaseBlocked}
                 onToggleEarlyStart={props.onTogglePhaseEarlyStart}
                 onUpdateDates={props.onUpdatePhaseDates}

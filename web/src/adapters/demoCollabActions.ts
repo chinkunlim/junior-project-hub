@@ -402,6 +402,39 @@ export function applyUpdateResource(
   });
 }
 
+export function applyManagePhaseChecklist(
+  dataset: HubDataset,
+  actor: MemberProfile,
+  action: { readonly op: "add"; readonly phaseId: string; readonly title: string }
+    | { readonly op: "edit"; readonly phaseId: string; readonly itemId: string; readonly title: string }
+    | { readonly op: "delete"; readonly phaseId: string; readonly itemId: string },
+): HubDataset {
+  const target = dataset.phases.find((p) => p.id === action.phaseId);
+  if (!target) return dataset;
+  let nextChecklist = [...target.checklist];
+  let summary = "";
+  if (action.op === "add") {
+    const clean = action.title.trim();
+    if (!clean) throw new Error("階段細項不可為空白");
+    nextChecklist.push({ id: nextId("chk"), title: clean, owner_email: actor.email, completed: false, completed_by: null, completed_at: null });
+    summary = `新增階段細項「${clean}」`;
+  } else if (action.op === "edit") {
+    const clean = action.title.trim();
+    if (!clean) throw new Error("階段細項不可為空白");
+    nextChecklist = nextChecklist.map((c) => (c.id === action.itemId ? { ...c, title: clean } : c));
+    summary = `編輯階段細項「${clean}」`;
+  } else {
+    const removed = nextChecklist.find((c) => c.id === action.itemId);
+    nextChecklist = nextChecklist.filter((c) => c.id !== action.itemId);
+    summary = `刪除階段細項「${removed?.title ?? action.itemId}」`;
+  }
+  const phases = dataset.phases.map((p) => (p.id === action.phaseId ? { ...p, checklist: nextChecklist } : p));
+  return appendAudit({ ...dataset, phases }, actor, {
+    module: "phases", action: "update", target_id: target.id, target_title: target.title,
+    before_data: null, after_data: { op: action.op }, summary,
+  });
+}
+
 /**
  * Delete a resource entry with audit logging.
  * @param dataset Current dataset.

@@ -118,6 +118,9 @@ function ActiveWorkspaceView(ctx: {
         onFocusEditingTarget={ctx.onFocusEditingTarget}
         focusTargetId={app.focusTarget?.view === "schedule" ? app.focusTarget.targetId : undefined}
         onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態", "phases")}
+        onAddPhaseChecklist={(pId, t) => void app.runAction(() => app.repo.addPhaseChecklistItem(pId, t), "已新增階段細項", "phases")}
+        onUpdatePhaseChecklist={(pId, iId, t) => void app.runAction(() => app.repo.updatePhaseChecklistItem(pId, iId, t), "已更新階段細項內容", "phases")}
+        onDeletePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.deletePhaseChecklistItem(pId, iId), "已刪除階段細項", "phases")}
         onTogglePhaseBlocked={(pId, blk, rsn) => void app.runAction(() => app.repo.togglePhaseBlocked(pId, blk, rsn), "已更新階段卡關狀態", "phases")}
         onTogglePhaseEarlyStart={(pId, started) => void app.runAction(() => app.repo.togglePhaseEarlyStart(pId, started), started ? "已提前啟動該階段進行前置作業" : "已恢復為未來階段", "phases")}
         onUpdatePhaseDates={(pId, s, e) => void app.runAction(() => app.repo.updatePhaseDates(pId, s, e), "已更新專題階段時程", "phases")}

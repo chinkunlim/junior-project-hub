@@ -10,7 +10,7 @@ import type {
   RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
-import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyManagePhaseChecklist, applyModifyAnnouncement, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
 import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
@@ -172,6 +172,9 @@ export class DemoRepository implements HubRepository {
    * @param itemId Checklist item ID.
    */
   async togglePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> { this.save(applyTogglePhaseItem(this.dataset, this.requireActor(), phaseId, itemId)); }
+  async addPhaseChecklistItem(phaseId: string, title: string): Promise<void> { this.save(applyManagePhaseChecklist(this.dataset, requirePerm(this.actor(), "schedule.manage", "新增階段細項"), { op: "add", phaseId, title })); }
+  async updatePhaseChecklistItem(phaseId: string, itemId: string, title: string): Promise<void> { this.save(applyManagePhaseChecklist(this.dataset, requirePerm(this.actor(), "schedule.manage", "編輯階段細項"), { op: "edit", phaseId, itemId, title })); }
+  async deletePhaseChecklistItem(phaseId: string, itemId: string): Promise<void> { this.save(applyManagePhaseChecklist(this.dataset, requirePerm(this.actor(), "schedule.manage", "刪除階段細項"), { op: "delete", phaseId, itemId })); }
 
   /**
    * Mark or clear blocked state on a project phase.

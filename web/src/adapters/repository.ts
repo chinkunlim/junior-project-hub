@@ -107,6 +107,9 @@ export interface HubRepository {
   deleteTask: (taskId: string) => Promise<void>;
   addTaskComment: (taskId: string, body: string, attachmentUrl?: string) => Promise<TaskComment>;
   togglePhaseChecklistItem: (phaseId: string, itemId: string) => Promise<void>;
+  addPhaseChecklistItem: (phaseId: string, title: string) => Promise<void>;
+  updatePhaseChecklistItem: (phaseId: string, itemId: string, title: string) => Promise<void>;
+  deletePhaseChecklistItem: (phaseId: string, itemId: string) => Promise<void>;
   togglePhaseBlocked: (phaseId: string, blocked: boolean, reason: string) => Promise<void>;
   togglePhaseEarlyStart: (phaseId: string, started: boolean) => Promise<void>;
   updatePhaseDates: (phaseId: string, startDate: string, endDate: string) => Promise<void>;
