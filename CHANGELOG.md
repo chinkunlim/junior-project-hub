@@ -50,6 +50,7 @@ All notable changes to **junior-project-hub** are documented here
 - docs(docs): update docs documentation (ADR-001, ISSUE-001, ISSUE-002, TASK-002, TASK-003, TASK-004, TASK-005, TASK-006) (by `@Antigravity`)
 - docs(docs/issues): update docs/issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) (by `@Antigravity`)
 - docs(issues): update issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) (by `@Antigravity`)
+- docs(docs): update docs documentation (ADR-001, ADR-002, ISSUE-001, ISSUE-002, ISSUE-003, ISSUE-004, ISSUE-005, TASK-006) (by `@claude-code`)
 
 ### Chore
 - chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)

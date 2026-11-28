@@ -5,10 +5,10 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-11-28 13:09 UTC`
-- **最近操作 Agent**: `Antigravity`
+- **最後更新時間**: `2026-11-28 14:01 UTC`
+- **最近操作 Agent**: `claude-code`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `3694cbc docs(docs/issues): update docs/issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) [agent:Antigravity]`
+- **最新 Git Commit**: `867b31d perf(web): speed up mobile first load (on-demand fonts, chunk split fix, lazy charts and PDF.js) (ISSUE-005) [agent:claude-code]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
@@ -17,6 +17,14 @@
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-11-28 14:01 UTC] Session Closeout (結束對話收尾) (by `claude-code`)
+- **檢查結果**: 測試與 Code Review Guard 通過
+- **目標**: Make Drive previews work on phones/tablets, replace PDF highlights with quote + note persisted in Supabase, and speed up mobile first load
+- **錯誤與根因**: ISSUE-004: runAction swallowed errors so note drafts were cleared on failed Supabase writes -> tryAction + ensureActionSucceeded; ISSUE-005: 1.5 MB render-block
+- **下一步**: Test PDF select-to-quote on real iPhone/iPad; verify a logged-in note save appears in Supabase resource_annotations; consider loading admin-only Supabase tables
+- **交接備註**: Quote+note panel and mobile perf fixes shipped; user confirmed mobile is much faster
+- **本機對話紀錄**: `.agents/conversations/2026-11-28-2201-claude-code-summary.md`（只在這台電腦）
 
 ### [2026-11-28 13:09 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
 - **檢查結果**: 測試與 Code Review Guard 通過

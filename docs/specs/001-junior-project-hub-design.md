@@ -117,6 +117,8 @@
 - **Google Apps Script（GAS）Google Drive 橋接**：於使用者 Google 帳號部署一段約 30 行的輕量 Apps Script 網頁應用程式（不需複雜 Google Cloud OAuth 審查），將 GAS URL 與密鑰存於 Admin 資料庫 `project_settings`，網頁即可即時讀取指定 Google Drive 資料夾內的**真實檔案清單（名稱、類型、更新時間、分享連結）**並支援網頁直接上傳檔案至該 Drive 資料夾，同時自動關聯到任務與附件牆。
 - **GitHub 程式碼與模型附件**：支援直接連結 GitHub Repo、PR、Commit 與設計檔案；站內小圖示/截圖亦可選配存於 GitHub 或 Drive。
 - **網頁內嵌預覽（Drive Embed）**：支援於抽屜面板直接預覽 Google Docs / Slides / Sheets / PDF。
+  - 手機／平板（iOS WebKit 封鎖第三方 Cookie）要能看內嵌預覽，Drive 檔案需設為「知道連結的任何人可檢視」（ISSUE-003）。
+  - **引用與筆記（ADR-002）**：每個資源旁都有共用筆記欄（頁碼、引用原文〔選填〕、筆記），全部寫入 Supabase `resource_annotations`（`kind='note'`）；PDF 可切換 PDF.js「選字引用模式」，選取文字後一鍵帶入引用。寫入失敗時保留草稿（ISSUE-004）。
 
 ### 模組 7：操作稽核日誌（Audit Log，防竄改可追蹤）
 - **全面覆蓋**：所有新增、修改、刪除、狀態變更、階段細項勾選、指派變更、留言討論、權限與白名單異動、Email／報表發送，一律寫入 `audit_logs`。
