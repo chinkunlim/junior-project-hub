@@ -7,7 +7,7 @@ import type { HubRepository, LoginInput } from "../../adapters/repository.ts";
 import { DEFAULT_USER_PREFS } from "../../adapters/seedBuilder.ts";
 import { createLogger } from "../../config/logger.ts";
 import { buildCustomPaletteVars, CUSTOM_PALETTE_CSS_KEYS } from "../../domain/customPalette.ts";
-import { resolveFontStack } from "../../domain/fonts.ts";
+import { buildGoogleFontsHref, requiredFontFamilies, resolveFontStack } from "../../domain/fonts.ts";
 import type { AuthSession, HubDataset, UserPreferences } from "../../domain/types.ts";
 import type { ViewId } from "../components/DockNav.tsx";
 
@@ -31,6 +31,21 @@ function parseHashTarget(): FocusTarget | null {
 }
 
 /**
+ * Point the single on-demand Google Fonts `<link>` at the families the active theme needs.
+ * Refs: ISSUE-005 — a static 13-family stylesheet (1.5 MB of CSS) blocked first paint on phones.
+ * @param href Google Fonts css2 stylesheet URL (empty string removes the link).
+ */
+function syncGoogleFontsLink(href: string): void {
+  const existing = document.getElementById("google-fonts-active") as HTMLLinkElement | null;
+  if (!href) { existing?.remove(); return; }
+  if (existing?.href === href) return;
+  const link = existing ?? Object.assign(document.createElement("link"), { id: "google-fonts-active", rel: "stylesheet" });
+  link.href = href;
+  if (!existing) document.head.appendChild(link);
+  logger.info(`loading Google Fonts: ${href.length} chars`);
+}
+
+/**
  * Synchronize NotebookLM Studio theme attributes onto the document root element.
  * @param prefs User preferences object.
  */
@@ -46,6 +61,7 @@ function applyThemeTokens(prefs: UserPreferences): void {
   const fontStack = resolveFontStack(prefs.style, prefs.zh_font, prefs.en_font);
   root.style.setProperty("--font-body", fontStack);
   root.style.setProperty("--font-head", fontStack);
+  syncGoogleFontsLink(buildGoogleFontsHref(requiredFontFamilies(prefs.style, prefs.zh_font, prefs.en_font)));
   const custom = prefs.active_custom_palette_id
     ? (prefs.custom_palettes ?? []).find((p) => p.id === prefs.active_custom_palette_id)
     : undefined;

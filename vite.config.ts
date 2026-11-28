@@ -27,13 +27,15 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Refs: ISSUE-002 — isolate heavy third-party charts and Supabase SDK into cacheable vendor chunks.
-        manualChunks(id) {
-          if (id.includes("node_modules/recharts") || id.includes("node_modules/d3-") || id.includes("node_modules/victory-vendor")) {
-            return "vendor-charts";
-          }
-          if (id.includes("node_modules/@supabase")) return "vendor-supabase";
-          if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "vendor-react";
-          return undefined;
+        // Refs: ISSUE-005 — Rolldown groups also capture each matched package's dependencies, so React must be
+        // claimed first (highest priority); otherwise React lands in vendor-charts and the 460 KB chart chunk
+        // becomes part of every first page load.
+        codeSplitting: {
+          groups: [
+            { name: "vendor-react", test: /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(?:react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: "vendor-supabase", test: /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?@supabase[\\/]/, priority: 20 },
+            { name: "vendor-charts", test: /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(?:recharts|d3-[^\\/]+|victory-vendor)[\\/]/, priority: 10 },
+          ],
         },
       },
     },

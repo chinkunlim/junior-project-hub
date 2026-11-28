@@ -26,6 +26,7 @@ All notable changes to **junior-project-hub** are documented here
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)
+- perf(web): speed up mobile first load (on-demand fonts, chunk split fix, lazy charts and PDF.js) (ISSUE-005) (by `@claude-code`)
 
 ### Fixed
 - fix(live): resolve `ISSUE-001` and `ISSUE-002` (Supabase optimistic lock, RLS RPC `006`, shared auth client in presence adapter, incremental single-table + audit sync, Vite code splitting, `ModalShell` Esc/backdrop/focus trap) (by `@antigravity`)

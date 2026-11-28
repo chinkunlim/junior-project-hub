@@ -17,3 +17,4 @@
 | [ISSUE-002](002-bundle-size-sync-and-modal-a11y.md) | 🟢 已根治 (Resolved) | 單一 JS Bundle 過大、Realtime 全表重抓與 Modal 鍵盤無障礙缺口 | Vite 建置單一 JS chunk 達 1,152 kB；useLiveSync 每次 Realtime 事件重抓全部 19 張表；ModalShell 缺少 Escape 關閉、遮罩點擊與 Focus Trap。 | `vite.config.ts`、`App.tsx`、`UiStates.tsx`、`supabaseLoader.ts`、`test/issueFixes.test.mjs` |
 | [ISSUE-003](003-ios-drive-preview-and-pdfjs-scale.md) | 🟢 已根治 (Resolved) | iOS/iPadOS Google Drive 內嵌預覽第三方 Cookie 阻擋與 PDF.js TextLayer 縮放對齊 | iPad/iPhone Chrome 顯示「無法存取你的 Google 帳戶」且 PDF.js Highlight 偏移文字 | `DriveBridge.gs`、`driveBridge.ts`、`PdfPageCanvas.tsx`、`011_resource_annotations.sql`、`test/pdfAnnotations.test.mjs` |
 | [ISSUE-004](004-note-draft-lost-on-save-failure.md) | 🟢 已根治 (Resolved) | 筆記寫入 Supabase 失敗時草稿被清空 | - | useHubApp.tryAction、actionResult.ts、ResourceNotesPanel.tsx |
+| [ISSUE-005](005-slow-mobile-first-load.md) | 🟢 已根治 (Resolved) | 手機首次開啟很慢：字型 CSS 阻塞與大型套件進入首屏 | - | fonts.ts、vite.config.ts、OverviewView、PdfJsQuotePane、App.tsx |

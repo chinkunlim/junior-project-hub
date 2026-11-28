@@ -323,12 +323,36 @@ function BundleUndoBanner(props: {
 }
 
 /**
+ * Prefetch the other view chunks once the browser is idle, skipping data-saver and 2G/3G connections.
+ * Refs: ISSUE-005 — prefetching 200 ms after login competed with the first render on phones.
+ * @returns Cleanup function that cancels a pending prefetch.
+ */
+function schedulePrefetchViews(): () => void {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || /(^|-)2g$|^3g$/.test(conn?.effectiveType ?? "")) return () => undefined;
+  /**
+   * Start background downloads of the main view chunks.
+   */
+  const run = () => {
+    void import("./ui/views/tasks/TasksView.tsx");
+    void import("./ui/views/schedule/ScheduleView.tsx");
+    void import("./ui/views/meetings/MeetingsView.tsx");
+    void import("./ui/views/resources/ResourcesView.tsx");
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(run, { timeout: 4000 });
+    return () => window.cancelIdleCallback?.(id);
+  }
+  const timer = window.setTimeout(run, 2500);
+  return () => window.clearTimeout(timer);
+}
+
+/**
  * Render authenticated NotebookLM Studio shell with Dock, Topbar, and active view.
- * @param props App hook instance.
+ * @param app App hook instance (destructured from props).
  * @returns Authenticated workspace JSX.
  */
-function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> }) {
-  const { app } = props;
+function AuthenticatedShell({ app }: { readonly app: ReturnType<typeof useHubApp> }) {
   const [overdueFilter, setOverdueFilter] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -337,16 +361,7 @@ function AuthenticatedShell(props: { readonly app: ReturnType<typeof useHubApp> 
   const [chatOpen, setChatOpen] = useState(false);
   const [lastBundleUndo, setLastBundleUndo] = useState<PublishBundleResult | null>(null);
   useSearchShortcut(() => setSearchOpen((prev) => !prev));
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void import("./ui/views/tasks/TasksView.tsx");
-      void import("./ui/views/schedule/ScheduleView.tsx");
-      void import("./ui/views/meetings/MeetingsView.tsx");
-      void import("./ui/views/resources/ResourcesView.tsx");
-      void import("./ui/views/customize/CustomizeView.tsx");
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, []);
+  useEffect(() => schedulePrefetchViews(), []);
   const ds = app.dataset!;
   const session = app.session!;
   const presence = usePresence(session.user, app.activeView, app.repo.getClient?.(), app.activePrefs.avatar_id);

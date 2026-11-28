@@ -105,6 +105,7 @@ junior-project-hub/
 │   │   ├── 002-bundle-size-sync-and-modal-a11y.md
 │   │   ├── 003-ios-drive-preview-and-pdfjs-scale.md
 │   │   ├── 004-note-draft-lost-on-save-failure.md
+│   │   ├── 005-slow-mobile-first-load.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
@@ -191,6 +192,7 @@ junior-project-hub/
 │   ├── chatAndAvatars.test.mjs
 │   ├── comprehensiveChaosSecurity.test.mjs
 │   ├── environmentGuard.test.js
+│   ├── googleFonts.test.mjs
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
@@ -315,6 +317,7 @@ junior-project-hub/
 │   │   │       │   ├── OverviewRoadmap.tsx
 │   │   │       │   └── OverviewView.tsx
 │   │   │       ├── resources/
+│   │   │       │   ├── PdfJsQuotePane.tsx
 │   │   │       │   ├── PdfPageCanvas.tsx
 │   │   │       │   ├── PdfQuoteViewer.tsx
 │   │   │       │   ├── ResourceNotesPanel.tsx

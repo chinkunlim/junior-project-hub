@@ -115,6 +115,7 @@ function DrivePreviewPanel(props: {
       <div className="pdf-split-layout">
         {effectiveCategory === "pdf" ? (
           <PdfQuoteViewer
+            key={props.resource.id}
             resource={props.resource}
             settings={props.settings}
             onQuote={(sel) => setQuoteRequest({ quote: sel.quote, pageNumber: sel.pageNumber, nonce: Date.now() })}

@@ -1,7 +1,7 @@
 /**
  * @file Overview Dashboard view: Advisor Meeting banner, 3-col rhythm, Recharts, and Brainie roadmap.
  */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { buildGoogleCalendarUrl } from "../../../domain/calendar.ts";
 import type { HubDataset, MemberProfile } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
@@ -9,9 +9,11 @@ import type { ViewId } from "../../components/DockNav.tsx";
 import { AdvisorReviewCard } from "./AdvisorReviewCard.tsx";
 import { MyFocusCard } from "./MyFocusCard.tsx";
 import { OnboardingCard } from "./OnboardingCard.tsx";
-import { OverviewCharts } from "./OverviewCharts.tsx";
 import { OverviewHeatmapCard, OverviewMasteryCard } from "./OverviewHeatmap.tsx";
 import { OverviewRoadmap } from "./OverviewRoadmap.tsx";
+
+// Refs: ISSUE-005 — Recharts (~450 KB) only downloads when the user expands the stats section.
+const OverviewCharts = lazy(() => import("./OverviewCharts.tsx").then((m) => ({ default: m.OverviewCharts })));
 
 /**
  * Render the Dashboard & Analytics view (the sole 3-column rhythm view in the app).
@@ -89,7 +91,9 @@ export function OverviewView(props: {
       </div>
       {showDetails ? (
         <>
-          <OverviewCharts tasks={props.dataset.tasks} members={props.dataset.member_profiles} logs={props.dataset.audit_logs} todayDate={todayDate} />
+          <Suspense fallback={<div className="subcard small muted" style={{ padding: 16 }}>載入統計圖表中...</div>}>
+            <OverviewCharts tasks={props.dataset.tasks} members={props.dataset.member_profiles} logs={props.dataset.audit_logs} todayDate={todayDate} />
+          </Suspense>
           <OverviewRoadmap phases={props.dataset.phases} discussions={props.dataset.discussions} settings={props.dataset.project_settings} todayDate={todayDate} logs={props.dataset.audit_logs} onGoSchedule={() => props.onNavigate("schedule")} onGoAudit={() => props.onNavigate("audit")} />
         </>
       ) : null}
