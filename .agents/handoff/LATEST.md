@@ -5,10 +5,10 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-11-28 13:08 UTC`
+- **最後更新時間**: `2026-11-28 13:09 UTC`
 - **最近操作 Agent**: `Antigravity`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `48b7afc fix(resources): default to native Drive preview, fix PDF.js text-layer alignment, and cache GAS previews [agent:Antigravity]`
+- **最新 Git Commit**: `3694cbc docs(docs/issues): update docs/issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) [agent:Antigravity]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
@@ -17,6 +17,14 @@
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-11-28 13:09 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
+- **檢查結果**: 測試與 Code Review Guard 通過
+- **目標**: Add GAS PDF preview proxy, PDF.js highlight/note workspace with DB persistence, fix TextLayer alignment, and default to native Drive preview with mode toggle
+- **錯誤與根因**: ISSUE-003: iOS/iPadOS WebKit third-party cookie block on restricted Drive iframes and missing --total-scale-factor on pdfjs-dist v6 TextLayer
+- **下一步**: Test PDF.js highlight mode alignment and annotation persistence on iPad/iPhone; decide if GitHub handouts sync or Supabase Private Storage is needed for >15MB f
+- **交接備註**: GAS PDF proxy, PDF.js highlight/notes (011_resource_annotations), alignment fix, and native-default toggle deployed
+- **本機對話紀錄**: `.agents/conversations/2026-11-28-2109-Antigravity-summary.md`（只在這台電腦）
 
 ### [2026-11-28 13:08 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
 - **檢查結果**: 測試與 Code Review Guard 通過

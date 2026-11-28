@@ -46,6 +46,7 @@ All notable changes to **junior-project-hub** are documented here
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)
 - docs(docs): update docs documentation (ADR-001, ISSUE-001, ISSUE-002, TASK-002, TASK-003, TASK-004, TASK-005, TASK-006) (by `@Antigravity`)
 - docs(docs/issues): update docs/issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) (by `@Antigravity`)
+- docs(issues): update issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) (by `@Antigravity`)
 
 ### Chore
 - chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)
