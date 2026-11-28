@@ -272,6 +272,7 @@ junior-project-hub/
 │   │   │   │   ├── PresenceBar.tsx
 │   │   │   │   ├── ResizableSplit.tsx
 │   │   │   │   ├── SegmentedControl.tsx
+│   │   │   │   ├── SketchPad.tsx
 │   │   │   │   ├── TeamChatDrawer.tsx
 │   │   │   │   ├── TopbarGreeting.tsx
 │   │   │   │   └── UiStates.tsx

@@ -43,6 +43,7 @@ function KanbanCard(props: {
   readonly members: readonly MemberProfile[];
   readonly todayDate: string;
   readonly onSelect: (taskId: string) => void;
+  readonly onPointerDragStart: (taskId: string, e: React.PointerEvent<HTMLSpanElement>) => void;
 }) {
   const isOverdue = props.task.status !== "done" && Boolean(props.task.due_date) && (props.task.due_date as string) < props.todayDate;
   const doneSubs = props.task.subtasks.filter((s) => s.done).length;
@@ -61,6 +62,14 @@ function KanbanCard(props: {
     >
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
         <div className="row" style={{ gap: 6 }}>
+          <span
+            className="k-drag-handle"
+            title="拖曳移動欄位（支援 Apple Pencil / 觸控）"
+            onPointerDown={(e) => props.onPointerDragStart(props.task.id, e)}
+            onClick={(e) => e.stopPropagation()}
+          >
+            ⠿
+          </span>
           <span className={`status-dot ${props.task.blocked || isOverdue ? "blocked" : props.task.status}`} />
           <span className={`pill-tag ${props.task.blocked || isOverdue ? "danger" : props.task.priority === "high" ? "warn" : ""}`}>
             {props.task.blocked ? "卡關" : isOverdue ? "已逾期" : props.task.priority}
@@ -79,7 +88,20 @@ function KanbanCard(props: {
 }
 
 /**
- * Render the 4-column Kanban board supporting drag-and-drop status transitions.
+ * Find the Kanban column status under a given viewport coordinate.
+ * @param clientX Pointer clientX coordinate.
+ * @param clientY Pointer clientY coordinate.
+ * @returns Matching TaskStatus or null.
+ */
+function findColumnAtPoint(clientX: number, clientY: number): TaskStatus | null {
+  if (typeof document === "undefined") return null;
+  const hit = document.elementsFromPoint(clientX, clientY).find((el) => el.hasAttribute("data-kanban-col"));
+  const status = hit?.getAttribute("data-kanban-col");
+  return status === "todo" || status === "in_progress" || status === "review" || status === "done" ? status : null;
+}
+
+/**
+ * Render the 4-column Kanban board supporting desktop drag-and-drop and Apple Pencil/touch pointer dragging.
  * @param props Filtered tasks, selected ID, member profiles, and callbacks.
  * @returns Kanban board JSX.
  */
@@ -92,6 +114,40 @@ export function TaskKanban(props: {
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
   const [dragCol, setDragCol] = useState<TaskStatus | null>(null);
+  const [pointerDragId, setPointerDragId] = useState<string | null>(null);
+
+  /**
+   * Start pointer-based card dragging from the card's touch/Apple Pencil grip handle.
+   * @param taskId Task ID being dragged.
+   * @param e PointerDown event from the grip handle.
+   */
+  const startPointerDrag = (taskId: string, e: React.PointerEvent<HTMLSpanElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPointerDragId(taskId);
+    /**
+     * Track column under pointer during drag.
+     * @param ev Window PointerEvent.
+     */
+    const onMove = (ev: PointerEvent) => setDragCol(findColumnAtPoint(ev.clientX, ev.clientY));
+    /**
+     * Finalize column drop on pointer release or cancel.
+     * @param ev Window PointerEvent.
+     */
+    const onUp = (ev: PointerEvent) => {
+      const targetCol = findColumnAtPoint(ev.clientX, ev.clientY);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      setDragCol(null);
+      setPointerDragId(null);
+      if (targetCol) props.onMoveStatus(taskId, targetCol);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
   return (
     <div className="kanban-4">
       {COLUMNS.map((col) => {
@@ -99,6 +155,7 @@ export function TaskKanban(props: {
         return (
           <div
             key={col.status}
+            data-kanban-col={col.status}
             className="k-col"
             style={{ outline: dragCol === col.status ? "2px dashed var(--accent)" : undefined }}
             onDragOver={(e) => { e.preventDefault(); setDragCol(col.status); }}
@@ -114,6 +171,7 @@ export function TaskKanban(props: {
               <span className="row" style={{ gap: 6 }}>
                 <span className={`status-dot ${col.status}`} />
                 {col.label}
+                {pointerDragId ? <span className="small muted">（拖放至此）</span> : null}
               </span>
               <span className="mono muted">{items.length}</span>
             </div>
@@ -126,6 +184,7 @@ export function TaskKanban(props: {
                 members={props.members}
                 todayDate={props.todayDate}
                 onSelect={props.onSelect}
+                onPointerDragStart={startPointerDrag}
               />
             ))}
           </div>

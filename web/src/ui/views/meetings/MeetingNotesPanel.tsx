@@ -7,6 +7,7 @@ import { hasPermission } from "../../../domain/permissions.ts";
 import type { MeetingNote, MeetingType, MemberProfile, Task } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
+import { SketchPad } from "../../components/SketchPad.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
 
 /**
@@ -180,6 +181,8 @@ export function MeetingNotesPanel(props: {
   const [selectedId, setSelectedId] = useState(props.focusId || props.notes[0]?.id || "");
   useEffect(() => { if (props.focusId && props.notes.some((n) => n.id === props.focusId)) setSelectedId(props.focusId); }, [props.focusId, props.notes]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [sketchOpen, setSketchOpen] = useState(false);
+  const [sketchPreview, setSketchPreview] = useState<string | null>(null);
   const selected = props.notes.find((n) => n.id === selectedId) ?? props.notes[0] ?? null;
   const statusLabel: Record<Task["status"], string> = { todo: "待辦", in_progress: "進行中", review: "待審核", done: "已完成" };
 
@@ -229,18 +232,32 @@ export function MeetingNotesPanel(props: {
           selected ? (
             <div className="card stack">
               <div className="eyebrow">會議決議與待辦轉換</div>
-              <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                 <div className="h2">{selected.title}</div>
-                <button
-                  type="button"
-                  disabled={(selected.acknowledged_by ?? []).includes(props.user.email)}
-                  className={`btn btn-sm ${(selected.acknowledged_by ?? []).includes(props.user.email) ? "btn-ghost" : "btn-soft"}`}
-                  onClick={() => void props.onAcknowledge(selected.id)}
-                >
-                  <Icon name="check" />
-                  {(selected.acknowledged_by ?? []).includes(props.user.email) ? "已詳閱" : "我已詳閱確認"} ({(selected.acknowledged_by ?? []).length}/{props.members.filter((m) => m.is_active).length})
-                </button>
+                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => setSketchOpen(true)}>
+                    Apple Pencil 白板筆記
+                  </button>
+                  <button
+                    type="button"
+                    disabled={(selected.acknowledged_by ?? []).includes(props.user.email)}
+                    className={`btn btn-sm ${(selected.acknowledged_by ?? []).includes(props.user.email) ? "btn-ghost" : "btn-soft"}`}
+                    onClick={() => void props.onAcknowledge(selected.id)}
+                  >
+                    <Icon name="check" />
+                    {(selected.acknowledged_by ?? []).includes(props.user.email) ? "已詳閱" : "我已詳閱確認"} ({(selected.acknowledged_by ?? []).length}/{props.members.filter((m) => m.is_active).length})
+                  </button>
+                </div>
               </div>
+              {sketchPreview ? (
+                <div className="subcard stack" style={{ gap: 6 }}>
+                  <div className="row" style={{ justifyContent: "space-between" }}>
+                    <span className="eyebrow">本次會議手寫白板（可右鍵或下載儲存）</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSketchPreview(null)}>收合</button>
+                  </div>
+                  <img src={sketchPreview} alt="會議手寫白板" style={{ maxWidth: "100%", borderRadius: 8, border: "1px solid var(--line)" }} />
+                </div>
+              ) : null}
               <div className="small muted">{selected.summary}</div>
               {selected.advisor_feedback ? (
                 <div className="subcard stack" style={{ gap: 4 }}>
@@ -280,6 +297,15 @@ export function MeetingNotesPanel(props: {
         }
       />
       <MeetingCreateModal open={modalOpen} onClose={() => setModalOpen(false)} onCreate={props.onCreateNote} />
+      <ModalShell open={sketchOpen} title="會議手寫白板（Apple Pencil）" onClose={() => setSketchOpen(false)}>
+        <SketchPad
+          saveLabel="暫存至會議面板檢視"
+          onSaveImage={(dataUrl) => {
+            setSketchPreview(dataUrl);
+            setSketchOpen(false);
+          }}
+        />
+      </ModalShell>
     </>
   );
 }

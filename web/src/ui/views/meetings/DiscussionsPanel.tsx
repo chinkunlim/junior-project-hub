@@ -10,7 +10,37 @@ import { EditingConflictNotice } from "../../components/EditingConflictNotice.ts
 import { Icon } from "../../components/Icons.tsx";
 import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
+import { SketchPad } from "../../components/SketchPad.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
+
+const SAFE_SKETCH_RE = /^!\[手寫筆記\]\((data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+)\)$/;
+
+/**
+ * Render discussion reply text while safely displaying embedded Apple Pencil sketch images.
+ * @param body Raw discussion reply body.
+ * @returns Rendered JSX fragment.
+ */
+function renderReplyBody(body: string) {
+  const lines = body.split("\n");
+  return (
+    <div className="stack" style={{ gap: 6, marginTop: 4 }}>
+      {lines.map((line, idx) => {
+        const match = line.trim().match(SAFE_SKETCH_RE);
+        if (match) {
+          return (
+            <img
+              key={idx}
+              src={match[1]}
+              alt="手寫筆記"
+              style={{ maxWidth: "100%", borderRadius: 8, border: "1px solid var(--line)", background: "#fff" }}
+            />
+          );
+        }
+        return line ? <div key={idx}>{line}</div> : null;
+      })}
+    </div>
+  );
+}
 
 /**
  * Render the Independent Discussions split view with thread replies and task conversion.
@@ -43,6 +73,7 @@ export function DiscussionsPanel(props: {
   const [newItemsText, setNewItemsText] = useState("");
   const [newPhaseId, setNewPhaseId] = useState("");
   const [confirmReopen, setConfirmReopen] = useState(false);
+  const [sketchOpen, setSketchOpen] = useState(false);
   const selected = visibleDiscussions.find((d) => d.id === selectedId) ?? visibleDiscussions[0] ?? null;
   useEffect(() => { props.onFocusEditingTarget(selected?.id ?? null, selected?.title ?? null); }, [selected?.id, selected?.title, props.onFocusEditingTarget]);
   const linkedTasks = selected ? props.tasks.filter((t) => selected.converted_task_ids.includes(t.id)) : [];
@@ -177,12 +208,17 @@ export function DiscussionsPanel(props: {
                     <strong>{rep.author_name}</strong>
                     <span className="mono small muted">{rep.created_at.slice(5, 16).replace("T", " ")}</span>
                   </div>
-                  <div style={{ marginTop: 4 }}>{rep.body}</div>
+                  {renderReplyBody(rep.body)}
                 </div>
               ))}
               <form className="stack" onSubmit={submitReply}>
                 <MentionTextarea placeholder="補充討論觀點或定案結論（輸入 @ 可提及組員）..." members={props.members} value={replyText} onChange={setReplyText} />
-                <button type="submit" className="btn btn-primary btn-sm">送出回覆</button>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <button type="submit" className="btn btn-primary btn-sm">送出回覆</button>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => setSketchOpen(true)}>
+                    Apple Pencil 手寫筆記
+                  </button>
+                </div>
               </form>
             </div>
           ) : (
@@ -227,6 +263,20 @@ export function DiscussionsPanel(props: {
           setConfirmReopen(false);
         }}
       />
+
+      <ModalShell open={sketchOpen} title="Apple Pencil 手寫筆記" onClose={() => setSketchOpen(false)}>
+        <SketchPad
+          saveLabel="附加至討論回覆並送出"
+          onSaveImage={(dataUrl) => {
+            if (!selected) return;
+            const nextBody = `${replyText.trim() ? `${replyText.trim()}\n` : ""}![手寫筆記](${dataUrl})`;
+            void props.onAddReply(selected.id, nextBody).then(() => {
+              setReplyText("");
+              setSketchOpen(false);
+            });
+          }}
+        />
+      </ModalShell>
     </>
   );
 }

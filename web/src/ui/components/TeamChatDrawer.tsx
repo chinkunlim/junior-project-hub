@@ -250,7 +250,7 @@ export function TeamChatDrawer(props: {
         </button>
       ) : (
         <aside className="chat-drawer" aria-label="可拖動浮動加密聊天室">
-          <div className="chat-head" style={{ cursor: "grab" }} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={() => onDragEnd(false)}>
+          <div className="chat-head" style={{ cursor: "grab", touchAction: "none" }} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={() => onDragEnd(false)}>
             <div className="row" style={{ gap: 8, minWidth: 0 }}>
               {stage === "room" ? (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setStage("lobby"); setInviteOpen(false); }}>←</button>
