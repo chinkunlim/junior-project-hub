@@ -267,6 +267,30 @@ export interface ResourceItem {
   readonly archived_by?: string | null;
 }
 
+export type AnnotationColor = "yellow" | "mint" | "sky" | "rose";
+
+export interface NormalizedRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+export interface ResourceAnnotation {
+  readonly id: string;
+  readonly resource_id: string;
+  readonly page_number: number;
+  readonly kind: "highlight" | "note";
+  readonly color: AnnotationColor;
+  readonly quote: string;
+  readonly note: string;
+  readonly rects: readonly NormalizedRect[];
+  readonly author_email: string;
+  readonly author_name: string;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
 export interface AuditLogEntry {
   readonly id: string;
   readonly created_at: string;
@@ -364,6 +388,7 @@ export interface HubDataset {
   readonly meeting_notes: readonly MeetingNote[];
   readonly announcements: readonly Announcement[];
   readonly resources: readonly ResourceItem[];
+  readonly resource_annotations: readonly ResourceAnnotation[];
   readonly audit_logs: readonly AuditLogEntry[];
   readonly email_automation_settings: EmailAutomationSettings;
   readonly report_automation_settings: ReportAutomationSettings;

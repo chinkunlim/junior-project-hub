@@ -36,9 +36,36 @@ function collectFolderFiles(folder, prefix, out, depth) {
   }
 }
 
+var MAX_PREVIEW_BYTES = 15 * 1024 * 1024;
+
+function previewFileById(fileId) {
+  if (!fileId) throw new Error("Missing fileId parameter");
+  var file = DriveApp.getFileById(fileId);
+  var mime = file.getMimeType();
+  var isGoogleApp = mime.indexOf("application/vnd.google-apps.") === 0;
+  if (!isGoogleApp && file.getSize() > MAX_PREVIEW_BYTES) {
+    throw new Error("File exceeds 15 MB preview limit");
+  }
+  var blob = isGoogleApp ? file.getAs("application/pdf") : file.getBlob();
+  var bytes = blob.getBytes();
+  if (bytes.length > MAX_PREVIEW_BYTES) {
+    throw new Error("Exported PDF exceeds 15 MB preview limit");
+  }
+  return {
+    id: file.getId(),
+    name: file.getName(),
+    mimeType: blob.getContentType() || "application/pdf",
+    base64: Utilities.base64Encode(bytes)
+  };
+}
+
 function doGet(e) {
   try {
-    assertToken((e && e.parameter && e.parameter.token) || "");
+    var params = (e && e.parameter) || {};
+    assertToken(params.token || "");
+    if (params.action === "preview") {
+      return jsonResponse({ file: previewFileById(params.fileId || "") });
+    }
     var folderId = PropertiesService.getScriptProperties().getProperty("FOLDER_ID");
     var folder = DriveApp.getFolderById(folderId);
     var files = [];

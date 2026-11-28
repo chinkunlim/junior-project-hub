@@ -44,6 +44,65 @@ export async function listDriveFolderFiles(settings: ProjectSettings): Promise<C
   }));
 }
 
+export interface DrivePreviewPayload {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * Decode a base64 string into a Uint8Array without Node-only Buffer dependency.
+ * @param base64 Base64-encoded binary payload.
+ * @returns Decoded byte array.
+ */
+function decodeBase64Bytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Fetch a Google Drive file's PDF bytes through the deployed GAS Bridge (bypasses iOS third-party cookie limits).
+ * @param settings Project settings containing `gas_bridge_url` and optional token.
+ * @param fileId Google Drive file ID.
+ * @returns Decoded PDF/binary bytes and metadata.
+ */
+export async function fetchDriveFilePreview(
+  settings: ProjectSettings,
+  fileId: string,
+): Promise<DrivePreviewPayload> {
+  const endpoint = (settings.gas_bridge_url || "").trim();
+  if (!endpoint) {
+    throw new Error("尚未於 Admin 設定填寫 GAS Drive Bridge URL。");
+  }
+  const url = new URL(endpoint);
+  url.searchParams.set("action", "preview");
+  url.searchParams.set("fileId", fileId);
+  if (settings.gas_bridge_token) url.searchParams.set("token", settings.gas_bridge_token);
+  logger.info(`fetching Drive file preview via GAS bridge: ${fileId}`);
+  const res = await fetch(url.toString(), { method: "GET" });
+  if (!res.ok) {
+    throw new Error(`GAS 預覽代理回應錯誤 (${res.status})`);
+  }
+  const data = (await res.json()) as {
+    file?: { id: string; name: string; mimeType: string; base64: string };
+    error?: string;
+  };
+  if (data.error || !data.file) {
+    throw new Error(data.error || "GAS 未回傳預覽檔案內容");
+  }
+  return {
+    id: data.file.id,
+    name: data.file.name,
+    mimeType: data.file.mimeType,
+    bytes: decodeBase64Bytes(data.file.base64),
+  };
+}
+
 /**
  * Upload a browser File (base64 encoded) to the configured Google Drive folder via GAS.
  * @param settings Project settings containing `gas_bridge_url` and token.

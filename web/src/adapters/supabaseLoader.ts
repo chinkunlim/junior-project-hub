@@ -15,6 +15,7 @@ import type {
   Phase,
   ProjectSettings,
   ReportAutomationSettings,
+  ResourceAnnotation,
   ResourceItem,
   RoleTemplate,
   ScheduleEvent,
@@ -103,6 +104,7 @@ function queryAllTables(client: SupabaseClient) {
     client.from("email_outbox").select("*").order("created_at", { ascending: false }).limit(100),
     client.from("weekly_reports").select("*").order("created_at", { ascending: false }).limit(30),
     client.from("user_preferences").select("*"),
+    client.from("resource_annotations").select("*").order("page_number").order("created_at"),
   ]);
 }
 
@@ -113,7 +115,7 @@ function queryAllTables(client: SupabaseClient) {
  * @returns Complete HubDataset snapshot.
  */
 export async function fetchAllSupabaseTables(client: SupabaseClient, defaults: HubDataset): Promise<HubDataset> {
-  const [s, a, mp, rt, ph, chk, tk, cm, ds, ev, mn, an, rs, au, ea, ra, ob, wr, pf] = await queryAllTables(client);
+  const [s, a, mp, rt, ph, chk, tk, cm, ds, ev, mn, an, rs, au, ea, ra, ob, wr, pf, ann] = await queryAllTables(client);
   return {
     schema_version: 1,
     project_settings: (s.data as ProjectSettings | null) ?? defaults.project_settings,
@@ -125,6 +127,7 @@ export async function fetchAllSupabaseTables(client: SupabaseClient, defaults: H
     discussions: (ds.data as Discussion[] | null) ?? [], schedule_events: (ev.data as ScheduleEvent[] | null) ?? [],
     meeting_notes: (mn.data as MeetingNote[] | null) ?? [], announcements: (an.data as Announcement[] | null) ?? [],
     resources: (rs.data as ResourceItem[] | null) ?? [],
+    resource_annotations: (ann.data as ResourceAnnotation[] | null) ?? [],
     audit_logs: unwrapSupabase("audit_logs", au) as HubDataset["audit_logs"],
     email_automation_settings: (ea.data as EmailAutomationSettings | null) ?? defaults.email_automation_settings,
     report_automation_settings: (ra.data as ReportAutomationSettings | null) ?? defaults.report_automation_settings,
@@ -170,6 +173,10 @@ export async function fetchSingleSupabaseTable(
   if (table === "phases") {
     const [ph, chk, au] = await Promise.all([client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*"), auditRes]);
     return { ...current, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>), audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
+  }
+  if (table === "resource_annotations") {
+    const ann = await client.from("resource_annotations").select("*").order("page_number").order("created_at");
+    return { ...current, resource_annotations: (ann.data as ResourceAnnotation[] | null) ?? current.resource_annotations };
   }
   return fetchAllSupabaseTables(client, defaults);
 }

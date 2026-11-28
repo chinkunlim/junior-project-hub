@@ -87,6 +87,7 @@ export function migrateHubDataset(raw: unknown, defaults: HubDataset): HubDatase
     meeting_notes: Array.isArray(src.meeting_notes) ? src.meeting_notes : defaults.meeting_notes,
     announcements: Array.isArray(src.announcements) ? src.announcements : defaults.announcements,
     resources: Array.isArray(src.resources) ? src.resources : defaults.resources,
+    resource_annotations: Array.isArray(src.resource_annotations) ? src.resource_annotations : defaults.resource_annotations,
     audit_logs: Array.isArray(src.audit_logs) ? src.audit_logs : defaults.audit_logs,
     email_automation_settings: { ...defaults.email_automation_settings, ...(src.email_automation_settings ?? {}) },
     report_automation_settings: mergeReportSettings(src.report_automation_settings, defaults.report_automation_settings),

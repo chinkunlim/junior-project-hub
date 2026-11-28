@@ -196,6 +196,7 @@ export function buildInitialDemoDataset(rawSeed: Record<string, unknown>): HubDa
     phases: arrays.phases, tasks: [...DEMO_TASKS_FIXTURE], task_comments: [...DEMO_COMMENTS_FIXTURE],
     discussions: arrays.discussions, schedule_events: arrays.events, meeting_notes: [...DEMO_MEETINGS_FIXTURE],
     announcements: [...DEMO_ANNOUNCEMENTS_FIXTURE], resources: [...DEMO_RESOURCES_FIXTURE],
+    resource_annotations: [],
     audit_logs: buildDemoAuditLogs(memberProfiles),
     email_automation_settings: emailAuto, report_automation_settings: reportAuto,
     email_outbox: [{

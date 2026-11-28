@@ -170,6 +170,9 @@ function ActiveWorkspaceView(ctx: {
         onCreateResource={(inp) => app.runAction(() => app.repo.createResource(inp), "已加入資源庫")}
         onUpdateResource={(id, patch) => app.runAction(() => app.repo.updateResource(id, patch), "已儲存資源備註")}
         onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已歸檔封存資源（資料庫保留、介面隱藏）")}
+        onCreateAnnotation={(inp) => app.runAction(() => app.repo.createResourceAnnotation(inp), "已儲存 PDF 劃記與筆記", "resource_annotations")}
+        onUpdateAnnotation={(id, patch) => app.runAction(() => app.repo.updateResourceAnnotation(id, patch), "已更新筆記內容", "resource_annotations")}
+        onDeleteAnnotation={(id) => app.runAction(() => app.repo.deleteResourceAnnotation(id), "已刪除劃記", "resource_annotations")}
         onToast={app.notify}
       />
     );

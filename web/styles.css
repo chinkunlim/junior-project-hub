@@ -441,3 +441,165 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
 .resource-accordion.is-open > .resource-accordion-inner {
   padding: 12px 14px 14px;
 }
+
+/* PDF.js Annotation Viewer & Study Digest */
+.pdf-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.pdf-color-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pdf-color-chip.is-active {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.pdf-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.pdf-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .pdf-split-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pdf-canvas-scroller {
+  max-height: clamp(360px, 64dvh, 740px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-alt, rgba(0, 0, 0, 0.04));
+}
+
+.pdf-pages-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pdf-page-frame {
+  position: relative;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pdf-page-canvas {
+  display: block;
+}
+
+.pdf-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pdf-highlight-rect {
+  position: absolute;
+  border: none;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.pdf-highlight-rect.is-focused {
+  outline: 2px solid var(--primary);
+}
+
+.pdf-text-layer {
+  z-index: 3;
+  opacity: 0.25;
+}
+
+.pdf-page-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  pointer-events: none;
+}
+
+.pdf-notes-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: clamp(240px, 64dvh, 740px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.pdf-note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s, 8px);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.pdf-note-card.is-active {
+  border-color: var(--primary);
+}
+
+.pdf-note-quote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}

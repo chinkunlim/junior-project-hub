@@ -3,15 +3,26 @@
  */
 import { useEffect, useState } from "react";
 import { listDriveFolderFiles, uploadDriveFile } from "../../../adapters/driveBridge.ts";
-import type { CreateResourceInput } from "../../../adapters/repository.ts";
+import type {
+  CreateResourceAnnotationInput,
+  CreateResourceInput,
+  UpdateResourceAnnotationInput,
+} from "../../../adapters/repository.ts";
 import { detectResourceCategory, toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
-import type { HubDataset, MemberProfile, ResourceCategory } from "../../../domain/types.ts";
+import type {
+  HubDataset,
+  MemberProfile,
+  ProjectSettings,
+  ResourceAnnotation,
+  ResourceCategory,
+} from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { CustomSelect } from "../../components/CustomSelect.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
+import { PdfAnnotationViewer } from "./PdfAnnotationViewer.tsx";
 
 type CatFilter = "all" | ResourceCategory;
 
@@ -43,9 +54,16 @@ function resolveResourceCategory(res: HubDataset["resources"][number]): Resource
  */
 function DrivePreviewPanel(props: {
   readonly resource: HubDataset["resources"][number] | null;
+  readonly settings: ProjectSettings;
+  readonly user: MemberProfile;
+  readonly annotations: readonly ResourceAnnotation[];
   readonly canManage: boolean;
   readonly onCollapse: () => void;
   readonly onSaveComment: (id: string, description: string) => Promise<void>;
+  readonly onCreateAnnotation: (input: CreateResourceAnnotationInput) => Promise<void>;
+  readonly onUpdateAnnotation: (id: string, patch: UpdateResourceAnnotationInput) => Promise<void>;
+  readonly onDeleteAnnotation: (id: string) => Promise<void>;
+  readonly onToast: (msg: string) => void;
 }) {
   const [commentDraft, setCommentDraft] = useState(props.resource?.description ?? "");
   const [saving, setSaving] = useState(false);
@@ -55,6 +73,7 @@ function DrivePreviewPanel(props: {
   }, [props.resource?.id, props.resource?.description]);
 
   if (!props.resource) return null;
+  const effectiveCategory = resolveResourceCategory(props.resource);
   const embedUrl = toDriveEmbedUrl(props.resource.url);
   const isEmbeddable = embedUrl.includes("docs.google.com/") || embedUrl.includes("drive.google.com/file/");
 
@@ -87,7 +106,18 @@ function DrivePreviewPanel(props: {
           </button>
         </div>
       </div>
-      {isEmbeddable ? (
+      {effectiveCategory === "pdf" ? (
+        <PdfAnnotationViewer
+          resource={props.resource}
+          settings={props.settings}
+          user={props.user}
+          annotations={props.annotations}
+          onCreateAnnotation={props.onCreateAnnotation}
+          onUpdateAnnotation={props.onUpdateAnnotation}
+          onDeleteAnnotation={props.onDeleteAnnotation}
+          onToast={props.onToast}
+        />
+      ) : isEmbeddable ? (
         <div className="stack" style={{ gap: 6 }}>
           <iframe
             title={props.resource.title}
@@ -145,6 +175,9 @@ export function ResourcesView(props: {
   readonly onCreateResource: (input: CreateResourceInput) => Promise<void>;
   readonly onUpdateResource: (id: string, patch: { readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
   readonly onDeleteResource: (id: string) => Promise<void>;
+  readonly onCreateAnnotation: (input: CreateResourceAnnotationInput) => Promise<void>;
+  readonly onUpdateAnnotation: (id: string, patch: UpdateResourceAnnotationInput) => Promise<void>;
+  readonly onDeleteAnnotation: (id: string) => Promise<void>;
   readonly onToast: (msg: string) => void;
 }) {
   const [cat, setCat] = useState<CatFilter>("all");
@@ -350,9 +383,16 @@ export function ResourcesView(props: {
                   {isExpanded ? (
                     <DrivePreviewPanel
                       resource={res}
+                      settings={props.dataset.project_settings}
+                      user={props.user}
+                      annotations={props.dataset.resource_annotations ?? []}
                       canManage={canManage}
                       onCollapse={() => setExpandedId("")}
                       onSaveComment={(id, description) => props.onUpdateResource(id, { description })}
+                      onCreateAnnotation={props.onCreateAnnotation}
+                      onUpdateAnnotation={props.onUpdateAnnotation}
+                      onDeleteAnnotation={props.onDeleteAnnotation}
+                      onToast={props.onToast}
                     />
                   ) : null}
                 </div>

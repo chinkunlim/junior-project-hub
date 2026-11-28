@@ -39,6 +39,25 @@ export function isSafeHttpUrl(rawUrl: string): boolean {
 }
 
 /**
+ * Extract the Google Drive or Google Docs file ID from a URL.
+ * @param rawUrl Original Drive/Docs sharing or edit URL.
+ * @returns File ID string, or empty string when not a recognized Drive/Docs URL.
+ */
+export function extractDriveFileId(rawUrl: string): string {
+  const url = (rawUrl || "").trim();
+  if (!url) return "";
+  const googleDocMatch = url.match(
+    /^https:\/\/docs\.google\.com\/(?:document|presentation|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/,
+  );
+  if (googleDocMatch) return googleDocMatch[1];
+  const driveFileMatch = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveFileMatch) return driveFileMatch[1];
+  const driveOpenMatch = url.match(/^https:\/\/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+  if (driveOpenMatch) return driveOpenMatch[1];
+  return "";
+}
+
+/**
  * Convert a Google Docs, Slides, Sheets, or Drive file URL into an embeddable `/preview` URL.
  * @param rawUrl Original sharing or edit URL.
  * @returns Embeddable preview URL when convertible, else original URL.

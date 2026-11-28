@@ -13,8 +13,8 @@ import type {
   RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
 } from "../domain/types.ts";
 import type {
-  CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput, CreateTaskInput,
-  HubRepository, LoginInput,
+  CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceAnnotationInput, CreateResourceInput, CreateTaskInput,
+  HubRepository, LoginInput, UpdateResourceAnnotationInput,
 } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 import {
@@ -450,6 +450,59 @@ export class SupabaseRepository implements HubRepository {
    */
   async updateResource(resourceId: string, patch: { readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> {
     unwrapSupabase("resources.update", await this.client.from("resources").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", resourceId));
+  }
+
+  /**
+   * Create a PDF highlight or note annotation in Supabase `resource_annotations`.
+   * @param input Annotation payload.
+   * @returns Created ResourceAnnotation record.
+   */
+  async createResourceAnnotation(input: CreateResourceAnnotationInput): Promise<HubDataset["resource_annotations"][number]> {
+    const s = await this.getSession();
+    return unwrapSupabase(
+      "resource_annotations.insert",
+      await this.client
+        .from("resource_annotations")
+        .insert({
+          resource_id: input.resource_id,
+          page_number: Math.max(1, Math.floor(input.page_number)),
+          kind: input.kind,
+          color: input.color,
+          quote: (input.quote ?? "").trim(),
+          note: (input.note ?? "").trim(),
+          rects: input.rects ?? [],
+          author_email: s?.user.email ?? "",
+          author_name: s?.user.display_name || s?.user.nickname || s?.user.email || "",
+        })
+        .select("*")
+        .single(),
+    ) as HubDataset["resource_annotations"][number];
+  }
+
+  /**
+   * Update a PDF annotation's note or highlight color in Supabase.
+   * @param annotationId Target annotation ID.
+   * @param patch Updated note or color fields.
+   */
+  async updateResourceAnnotation(annotationId: string, patch: UpdateResourceAnnotationInput): Promise<void> {
+    unwrapSupabase(
+      "resource_annotations.update",
+      await this.client
+        .from("resource_annotations")
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("id", annotationId),
+    );
+  }
+
+  /**
+   * Delete a PDF annotation in Supabase.
+   * @param annotationId Target annotation ID.
+   */
+  async deleteResourceAnnotation(annotationId: string): Promise<void> {
+    unwrapSupabase(
+      "resource_annotations.delete",
+      await this.client.from("resource_annotations").delete().eq("id", annotationId),
+    );
   }
 
   /**

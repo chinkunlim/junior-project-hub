@@ -14,7 +14,7 @@ import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, apply
 import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
-import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceInput, CreateTaskInput, HubRepository, LoginInput, StorageLike } from "./repository.ts";
+import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceAnnotationInput, CreateResourceInput, CreateTaskInput, HubRepository, LoginInput, StorageLike, UpdateResourceAnnotationInput } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 
 const logger = createLogger("adapters/demoRepository");
@@ -358,6 +358,65 @@ export class DemoRepository implements HubRepository {
    * @param patch Updated description or category.
    */
   async updateResource(resourceId: string, patch: { readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> { this.save(applyUpdateResource(this.dataset, requirePerm(this.actor(), "resources.manage", "更新資源備註"), resourceId, patch)); }
+
+  /**
+   * Create a PDF highlight or note annotation in Demo mode.
+   * @param input Annotation payload.
+   * @returns Created ResourceAnnotation record.
+   */
+  async createResourceAnnotation(input: CreateResourceAnnotationInput): Promise<HubDataset["resource_annotations"][number]> {
+    const actor = this.requireActor();
+    const now = new Date().toISOString();
+    const item: HubDataset["resource_annotations"][number] = {
+      id: `ann-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      resource_id: input.resource_id,
+      page_number: Math.max(1, Math.floor(input.page_number)),
+      kind: input.kind,
+      color: input.color,
+      quote: (input.quote ?? "").trim(),
+      note: (input.note ?? "").trim(),
+      rects: input.rects ? [...input.rects] : [],
+      author_email: actor.email,
+      author_name: actor.display_name || actor.nickname || actor.email,
+      created_at: now,
+      updated_at: now,
+    };
+    this.save({
+      ...this.dataset,
+      resource_annotations: [...(this.dataset.resource_annotations ?? []), item],
+    });
+    return item;
+  }
+
+  /**
+   * Update a PDF annotation's note or highlight color in Demo mode.
+   * @param annotationId Target annotation ID.
+   * @param patch Updated note or color fields.
+   */
+  async updateResourceAnnotation(annotationId: string, patch: UpdateResourceAnnotationInput): Promise<void> {
+    this.requireActor();
+    const now = new Date().toISOString();
+    this.save({
+      ...this.dataset,
+      resource_annotations: (this.dataset.resource_annotations ?? []).map((ann) =>
+        ann.id === annotationId
+          ? { ...ann, color: patch.color ?? ann.color, note: patch.note ?? ann.note, updated_at: now }
+          : ann,
+      ),
+    });
+  }
+
+  /**
+   * Delete a PDF annotation in Demo mode.
+   * @param annotationId Target annotation ID.
+   */
+  async deleteResourceAnnotation(annotationId: string): Promise<void> {
+    this.requireActor();
+    this.save({
+      ...this.dataset,
+      resource_annotations: (this.dataset.resource_annotations ?? []).filter((ann) => ann.id !== annotationId),
+    });
+  }
 
   /**
    * Restore a soft-deleted task, announcement, or resource back into active views.

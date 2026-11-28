@@ -177,7 +177,8 @@ junior-project-hub/
 │   │   ├── 007_atomic_bundle_rpc.sql
 │   │   ├── 008_team_chat_and_avatars.sql
 │   │   ├── 009_phase_checklists_manage_rls.sql
-│   │   └── 010_phase_checklists_order.sql
+│   │   ├── 010_phase_checklists_order.sql
+│   │   └── 011_resource_annotations.sql
 │   ├── rls.sql
 │   ├── schema.sql
 │   ├── seed.sql
@@ -189,6 +190,7 @@ junior-project-hub/
 │   ├── greeting.test.js
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
+│   ├── pdfAnnotations.test.mjs
 │   ├── publishBundle.test.mjs
 │   ├── publishMeeting.test.js
 │   ├── supabaseRepository.test.js
@@ -245,6 +247,7 @@ junior-project-hub/
 │   │   │   ├── holidays.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── notifications.ts
+│   │   │   ├── pdfAnnotations.ts
 │   │   │   ├── permissions.ts
 │   │   │   ├── phaseDiscussions.ts
 │   │   │   ├── phaseState.ts
@@ -307,6 +310,8 @@ junior-project-hub/
 │   │   │       │   ├── OverviewRoadmap.tsx
 │   │   │       │   └── OverviewView.tsx
 │   │   │       ├── resources/
+│   │   │       │   ├── PdfAnnotationViewer.tsx
+│   │   │       │   ├── PdfPageCanvas.tsx
 │   │   │       │   └── ResourcesView.tsx
 │   │   │       ├── schedule/
 │   │   │       │   ├── AdvisorMeetingPanel.tsx

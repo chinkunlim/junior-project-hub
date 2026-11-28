@@ -4,6 +4,7 @@
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type {
   AllowedEmail,
+  AnnotationColor,
   Announcement,
   AuthSession,
   DailyQuotesConfig,
@@ -16,9 +17,11 @@ import type {
   MeetingActionItem,
   MeetingNote,
   MeetingType,
+  NormalizedRect,
   PermissionMap,
   ProjectSettings,
   ReportAutomationSettings,
+  ResourceAnnotation,
   ResourceCategory,
   ResourceItem,
   RoleTemplate,
@@ -94,6 +97,21 @@ export interface CreateResourceInput {
   readonly source?: "manual" | "gas_drive" | "github";
 }
 
+export interface CreateResourceAnnotationInput {
+  readonly resource_id: string;
+  readonly page_number: number;
+  readonly kind: "highlight" | "note";
+  readonly color: AnnotationColor;
+  readonly quote?: string;
+  readonly note?: string;
+  readonly rects?: readonly NormalizedRect[];
+}
+
+export interface UpdateResourceAnnotationInput {
+  readonly color?: AnnotationColor;
+  readonly note?: string;
+}
+
 export interface HubRepository {
   readonly mode: "demo" | "live";
   getClient?: () => unknown;
@@ -134,6 +152,9 @@ export interface HubRepository {
   createResource: (input: CreateResourceInput) => Promise<ResourceItem>;
   updateResource: (resourceId: string, patch: { readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
   deleteResource: (resourceId: string) => Promise<void>;
+  createResourceAnnotation: (input: CreateResourceAnnotationInput) => Promise<ResourceAnnotation>;
+  updateResourceAnnotation: (annotationId: string, patch: UpdateResourceAnnotationInput) => Promise<void>;
+  deleteResourceAnnotation: (annotationId: string) => Promise<void>;
   restoreArchivedItem: (entity: "tasks" | "announcements" | "resources", id: string) => Promise<void>;
   acknowledgeItem: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
   submitAdvisorReview: (entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string) => Promise<void>;
