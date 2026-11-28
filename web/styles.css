@@ -442,7 +442,16 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   padding: 12px 14px 14px;
 }
 
-/* PDF.js Annotation Viewer & Study Digest */
+/* Resource preview, PDF.js select-to-quote viewer & quote-note sidebar */
+.resource-preview-frame {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 55dvh, 660px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
 .pdf-workspace {
   display: flex;
   flex-direction: column;
@@ -459,20 +468,6 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: var(--surface);
-}
-
-.pdf-color-chip {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1.5px solid transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.pdf-color-chip.is-active {
-  box-shadow: 0 0 0 2px var(--primary);
 }
 
 .pdf-selection-bar {
@@ -530,26 +525,6 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   display: block;
 }
 
-.pdf-highlight-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.pdf-highlight-rect {
-  position: absolute;
-  border: none;
-  padding: 0;
-  pointer-events: auto;
-  cursor: pointer;
-  border-radius: 2px;
-}
-
-.pdf-highlight-rect.is-focused {
-  outline: 2px solid var(--primary);
-}
-
 .pdf-text-layer {
   z-index: 3;
 }
@@ -588,11 +563,6 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   border: 1px solid var(--line);
   border-radius: var(--radius-s, 8px);
   background: var(--bg);
-  cursor: pointer;
-}
-
-.pdf-note-card.is-active {
-  border-color: var(--primary);
 }
 
 .pdf-note-quote {

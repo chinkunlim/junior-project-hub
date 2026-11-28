@@ -11,7 +11,7 @@ iPad / iPhone Chrome 開啟 Google Drive 受限 PDF 內嵌預覽時顯示「無�
 
 - **錯誤訊息**：`無法存取你的 Google 帳戶 — 目前無法存取這項內容。請嘗試登入你的 Google 帳戶或允許使用 Cookie，以便繼續操作。`；另外 GAS 舊版部署曾回傳 `{ files: [...] }` 觸發 `GAS 未回傳預覽檔案內容`。
 - **重現步驟**：在 iPad / iPhone Chrome 開啟非公開權限的 Google Drive PDF `<iframe>` 預覽；或在未設定 `--total-scale-factor` 的 `pdfjs-dist` v6 `TextLayer` 中反白選取文字。
-- **影響範圍**：`gas/DriveBridge.gs`、`web/src/adapters/driveBridge.ts`、`web/src/ui/views/resources/PdfPageCanvas.tsx`、`web/src/ui/views/resources/PdfAnnotationViewer.tsx`。
+- **影響範圍**：`gas/DriveBridge.gs`、`web/src/adapters/driveBridge.ts`、`web/src/ui/views/resources/PdfPageCanvas.tsx`、`web/src/ui/views/resources/PdfQuoteViewer.tsx`（原 `PdfAnnotationViewer.tsx`，見 ADR-002）。
 
 ## 2. 根本原因
 
@@ -25,4 +25,4 @@ iPad / iPhone Chrome 開啟 Google Drive 受限 PDF 內嵌預覽時顯示「無�
 
 ## 4. 防回歸
 
-- `test/pdfAnnotations.test.mjs`：`extractDriveFileId`、`normalizeClientRects`、`buildAnnotationDigestMarkdown`、`DemoRepository` annotation CRUD、以及 `011_resource_annotations.sql` 非破壞性契約測試。
+- `test/pdfAnnotations.test.mjs`：`extractDriveFileId`、`normalizeQuoteText`、`buildQuoteNoteInput`、`buildAnnotationDigestMarkdown`、`DemoRepository` annotation CRUD、以及 `011_resource_annotations.sql` 非破壞性契約測試。

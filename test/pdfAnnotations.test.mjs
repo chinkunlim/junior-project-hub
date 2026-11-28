@@ -1,5 +1,5 @@
 /**
- * @file TDD tests for Drive file ID extraction, PDF annotation helpers, DemoRepository persistence, and SQL migration contract.
+ * @file TDD tests for Drive file ID extraction, quote-note helpers, DemoRepository persistence, and SQL migration contract.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,7 +7,11 @@ import path from "node:path";
 import test from "node:test";
 import { DemoRepository } from "../web/src/adapters/demoRepository.ts";
 import { extractDriveFileId } from "../web/src/domain/driveUrl.ts";
-import { buildAnnotationDigestMarkdown, normalizeClientRects } from "../web/src/domain/pdfAnnotations.ts";
+import {
+  buildAnnotationDigestMarkdown,
+  buildQuoteNoteInput,
+  normalizeQuoteText,
+} from "../web/src/domain/pdfAnnotations.ts";
 
 const SEED = JSON.parse(fs.readFileSync(path.resolve("seed/project-seed.json"), "utf8"));
 
@@ -31,16 +35,27 @@ test("extractDriveFileId extracts file IDs from Drive and Docs URLs", () => {
   assert.equal(extractDriveFileId("https://github.com/example/repo"), "");
 });
 
-test("normalizeClientRects normalizes selection boxes into clamped [0..1] page coordinates", () => {
-  const rects = normalizeClientRects(
-    [
-      { left: 150, top: 200, width: 200, height: 20 },
-      { left: 100, top: 200, width: 0, height: 20 },
-    ],
-    { left: 100, top: 100, width: 500, height: 1000 },
-  );
-  assert.equal(rects.length, 1);
-  assert.deepEqual(rects[0], { x: 0.1, y: 0.1, w: 0.4, h: 0.02 });
+test("normalizeQuoteText collapses PDF.js line breaks and trims long quotes", () => {
+  assert.equal(normalizeQuoteText("  須於大三下\n學期完成\t\t計畫書  "), "須於大三下 學期完成 計畫書");
+  assert.equal(normalizeQuoteText(""), "");
+  const long = normalizeQuoteText("字".repeat(30), 10);
+  assert.equal(long, `${"字".repeat(10)}…`);
+});
+
+test("buildQuoteNoteInput builds a note-kind annotation with optional quote and clamped page", () => {
+  const input = buildQuoteNoteInput({ resourceId: "res-1", pageNumber: 3.7, quote: " 引用\n原文 ", note: " 我的想法 " });
+  assert.deepEqual(input, {
+    resource_id: "res-1",
+    page_number: 3,
+    kind: "note",
+    color: "yellow",
+    quote: "引用 原文",
+    note: "我的想法",
+    rects: [],
+  });
+  assert.equal(buildQuoteNoteInput({ resourceId: "r", pageNumber: Number.NaN, quote: "", note: "只寫筆記" }).page_number, 1);
+  assert.equal(buildQuoteNoteInput({ resourceId: "r", pageNumber: -2, quote: "只引用", note: "" }).page_number, 1);
+  assert.throws(() => buildQuoteNoteInput({ resourceId: "r", pageNumber: 1, quote: "  ", note: "" }), /引用或筆記/);
 });
 
 test("buildAnnotationDigestMarkdown groups highlights and notes by page for study organization", () => {
@@ -74,7 +89,8 @@ test("buildAnnotationDigestMarkdown groups highlights and notes by page for stud
       updated_at: "2026-11-28T06:00:00Z",
     },
   ]);
-  assert.match(md, /# 專題製作修課辦法1113\.pdf — 劃記與筆記整理/);
+  assert.match(md, /# 專題製作修課辦法1113\.pdf — 引用與筆記整理/);
+  assert.doesNotMatch(md, /重點黃|筆記綠/);
   assert.ok(md.indexOf("第 1 頁") < md.indexOf("第 3 頁"));
   assert.match(md, /> 須於大三下學期完成專題計畫書審查/);
   assert.match(md, /重要期限/);
@@ -100,10 +116,11 @@ test("DemoRepository creates, updates, and deletes resource_annotations", async 
   assert.equal(created.page_number, 2);
   assert.equal(created.quote, "測試劃記文字");
 
-  await repo.updateResourceAnnotation(created.id, { note: "更新後的筆記", color: "sky" });
+  await repo.updateResourceAnnotation(created.id, { note: "更新後的筆記", quote: "更新後的引用", color: "sky" });
   const afterUpdate = await repo.getDataset();
   const found = afterUpdate.resource_annotations.find((a) => a.id === created.id);
   assert.equal(found?.note, "更新後的筆記");
+  assert.equal(found?.quote, "更新後的引用");
   assert.equal(found?.color, "sky");
 
   await repo.deleteResourceAnnotation(created.id);

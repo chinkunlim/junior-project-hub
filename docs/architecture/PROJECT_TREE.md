@@ -90,6 +90,7 @@ junior-project-hub/
 ├── docs/                                   # 【工程知識庫】架構、規格、決策、已知問題、維運、規範
 │   ├── adr/                                # [架構決策庫] 一決定一檔案
 │   │   ├── 001-dual-mode-ghpages-supabase.md
+│   │   ├── 002-quote-notes-replace-pdf-highlights.md
 │   │   ├── _TEMPLATE.md                    # ADR 範本 (tracker_cli 會套用)
 │   │   └── DECISIONS.md                    # 架構決策總表
 │   ├── architecture/                       # [系統架構與資料模型]
@@ -311,8 +312,9 @@ junior-project-hub/
 │   │   │       │   ├── OverviewRoadmap.tsx
 │   │   │       │   └── OverviewView.tsx
 │   │   │       ├── resources/
-│   │   │       │   ├── PdfAnnotationViewer.tsx
 │   │   │       │   ├── PdfPageCanvas.tsx
+│   │   │       │   ├── PdfQuoteViewer.tsx
+│   │   │       │   ├── ResourceNotesPanel.tsx
 │   │   │       │   └── ResourcesView.tsx
 │   │   │       ├── schedule/
 │   │   │       │   ├── AdvisorMeetingPanel.tsx

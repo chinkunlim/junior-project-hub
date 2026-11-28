@@ -400,7 +400,7 @@ export class DemoRepository implements HubRepository {
       ...this.dataset,
       resource_annotations: (this.dataset.resource_annotations ?? []).map((ann) =>
         ann.id === annotationId
-          ? { ...ann, color: patch.color ?? ann.color, note: patch.note ?? ann.note, updated_at: now }
+          ? { ...ann, color: patch.color ?? ann.color, quote: patch.quote ?? ann.quote, note: patch.note ?? ann.note, updated_at: now }
           : ann,
       ),
     });

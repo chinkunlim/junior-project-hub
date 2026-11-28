@@ -482,7 +482,7 @@ export class SupabaseRepository implements HubRepository {
   /**
    * Update a PDF annotation's note or highlight color in Supabase.
    * @param annotationId Target annotation ID.
-   * @param patch Updated note or color fields.
+   * @param patch Updated quote, note, or color fields.
    */
   async updateResourceAnnotation(annotationId: string, patch: UpdateResourceAnnotationInput): Promise<void> {
     unwrapSupabase(

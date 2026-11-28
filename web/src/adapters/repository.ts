@@ -109,6 +109,7 @@ export interface CreateResourceAnnotationInput {
 
 export interface UpdateResourceAnnotationInput {
   readonly color?: AnnotationColor;
+  readonly quote?: string;
   readonly note?: string;
 }
 

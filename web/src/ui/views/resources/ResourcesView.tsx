@@ -22,7 +22,8 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { CustomSelect } from "../../components/CustomSelect.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
-import { PdfAnnotationViewer } from "./PdfAnnotationViewer.tsx";
+import { PdfQuoteViewer } from "./PdfQuoteViewer.tsx";
+import { ResourceNotesPanel, type QuoteRequest } from "./ResourceNotesPanel.tsx";
 
 type CatFilter = "all" | ResourceCategory;
 
@@ -48,7 +49,7 @@ function resolveResourceCategory(res: HubDataset["resources"][number]): Resource
 }
 
 /**
- * Render Drive Preview drawer showing /preview iframe, external open button, and inline comment editor.
+ * Render Drive Preview drawer: native /preview iframe (or PDF select-to-quote viewer), quote + note sidebar, and comment editor.
  * @param props Selected resource item, edit permission, and update callback.
  * @returns Preview panel JSX.
  */
@@ -67,10 +68,15 @@ function DrivePreviewPanel(props: {
 }) {
   const [commentDraft, setCommentDraft] = useState(props.resource?.description ?? "");
   const [saving, setSaving] = useState(false);
+  const [quoteRequest, setQuoteRequest] = useState<QuoteRequest | null>(null);
 
   useEffect(() => {
     setCommentDraft(props.resource?.description ?? "");
   }, [props.resource?.id, props.resource?.description]);
+
+  useEffect(() => {
+    setQuoteRequest(null);
+  }, [props.resource?.id]);
 
   if (!props.resource) return null;
   const effectiveCategory = resolveResourceCategory(props.resource);
@@ -106,34 +112,37 @@ function DrivePreviewPanel(props: {
           </button>
         </div>
       </div>
-      {effectiveCategory === "pdf" ? (
-        <PdfAnnotationViewer
+      <div className="pdf-split-layout">
+        {effectiveCategory === "pdf" ? (
+          <PdfQuoteViewer
+            resource={props.resource}
+            settings={props.settings}
+            onQuote={(sel) => setQuoteRequest({ quote: sel.quote, pageNumber: sel.pageNumber, nonce: Date.now() })}
+          />
+        ) : isEmbeddable ? (
+          <div className="stack" style={{ gap: 6 }}>
+            <iframe title={props.resource.title} src={embedUrl} className="resource-preview-frame" />
+            <div className="small muted">
+              想引用文字：從預覽中複製後，貼到右側「引用原文」欄位。若顯示無法存取，請確認檔案已設為「知道連結的任何人可檢視」。
+            </div>
+          </div>
+        ) : (
+          <div className="subcard stack" style={{ minHeight: 160, justifyContent: "center", textAlign: "center" }}>
+            <div style={{ fontWeight: 600 }}>{props.resource.title}</div>
+            <div className="small muted">此類型連結（例如 GitHub Repo）請點擊右上角「另開編輯」檢視完整內容。</div>
+          </div>
+        )}
+        <ResourceNotesPanel
           resource={props.resource}
-          settings={props.settings}
           user={props.user}
           annotations={props.annotations}
+          quoteRequest={quoteRequest}
           onCreateAnnotation={props.onCreateAnnotation}
           onUpdateAnnotation={props.onUpdateAnnotation}
           onDeleteAnnotation={props.onDeleteAnnotation}
           onToast={props.onToast}
         />
-      ) : isEmbeddable ? (
-        <div className="stack" style={{ gap: 6 }}>
-          <iframe
-            title={props.resource.title}
-            src={embedUrl}
-            style={{ width: "100%", height: "clamp(280px, 50dvh, 620px)", border: "1px solid var(--line)", borderRadius: "var(--radius-m)", background: "var(--surface)" }}
-          />
-          <div className="small muted">
-            若手機或無痕模式因第三方 Cookie 限制顯示無法存取，請點右上角「另開編輯」直接於 Google Drive 開啟。
-          </div>
-        </div>
-      ) : (
-        <div className="subcard stack" style={{ minHeight: 160, justifyContent: "center", textAlign: "center" }}>
-          <div style={{ fontWeight: 600 }}>{props.resource.title}</div>
-          <div className="small muted">此類型連結（例如 GitHub Repo）請點擊右上角「另開編輯」檢視完整內容。</div>
-        </div>
-      )}
+      </div>
       {props.canManage ? (
         <form className="subcard stack" style={{ gap: 8 }} onSubmit={handleSaveComment}>
           <div style={{ fontWeight: 600, fontSize: 13 }}>資源備註 / Comment</div>
