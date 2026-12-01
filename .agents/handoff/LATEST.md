@@ -5,18 +5,24 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-11-28 14:01 UTC`
-- **最近操作 Agent**: `claude-code`
+- **最後更新時間**: `2026-12-01 05:59 UTC`
+- **最近操作 Agent**: `system`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `867b31d perf(web): speed up mobile first load (on-demand fonts, chunk split fix, lazy charts and PDF.js) (ISSUE-005) [agent:claude-code]`
+- **最新 Git Commit**: `28e5144 perf(realtime): merge Realtime row payloads in place, publish all collaboration tables, defer admin-only data, trim PDF.js CSS (ISSUE-007) [agent:claude-code]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
-> 目前無進行中或待接手任務。可執行 `python3 scripts/agentctl.py task create "任務名稱" --agent <name>` 建立任務。
+| 任務 | 狀態 | 目前/上一位 Agent | 建議接手 | 相關範圍 | 已完成 | 待辦與卡點 |
+|---|---|---|---|---|---|---|
+| **TASK-007**<br/>Run migration 012_realtime_publication.sql on production Supabase, then verify two-browser realtime sync (ISSUE-007) | ⚪ `open` | `-` | `-` | `supabase/migrations/012_realtime_publication.sql`, `docs/known-issues/007-realtime-sync-gaps.md` | - | - |
 
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-12-01 05:59 UTC] 建立任務 `TASK-007`: Run migration 012_realtime_publication.sql on production Supabase, then verify two-browser realtime sync (ISSUE-007) (by `system`)
+- **狀態**: `open`
+- **相關範圍**: `supabase/migrations/012_realtime_publication.sql, docs/known-issues/007-realtime-sync-gaps.md`
 
 ### [2026-11-28 14:01 UTC] Session Closeout (結束對話收尾) (by `claude-code`)
 - **檢查結果**: 測試與 Code Review Guard 通過

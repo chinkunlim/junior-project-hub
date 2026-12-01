@@ -69,7 +69,9 @@ junior-project-hub/
 │   │   ├── TASK-003-ai-spec-002.json
 │   │   ├── TASK-004-supabase-rls-modal-a11y-issue-00.json
 │   │   ├── TASK-005-spec-002.json
-│   │   └── TASK-006-multi-role-audit-report.json
+│   │   ├── TASK-006-multi-role-audit-report.json
+│   │   ├── TASK-007-checklist.md
+│   │   └── TASK-007-run-migration-012-realtime-publi.json
 │   ├── framework.lock                      # [框架鎖定檔] 框架版本與檔案雜湊，供 update_framework 判斷是否被修改
 │   └── project.toml                        # [專案設定・各專案自訂] 語言、分層、品質門檻、指令、業務規則
 ├── .cursor/                                # [Agent 轉接] Cursor 規則 (自動產生)
