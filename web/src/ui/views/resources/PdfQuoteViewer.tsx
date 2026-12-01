@@ -1,6 +1,6 @@
 /**
  * @file PDF viewer shell: Google native preview by default, with a lazily loaded PDF.js select-to-quote mode.
- * Refs: ISSUE-005 — pdfjs-dist (~450 KB JS + 225 KB CSS) is split out so the Resources page opens fast on phones.
+ * Refs: ISSUE-005 — pdfjs-dist (~450 KB JS; text-layer CSS trimmed to ~3 KB) is split out so the Resources page opens fast on phones.
  */
 import { lazy, Suspense, useState } from "react";
 import { createLogger } from "../../../config/logger.ts";

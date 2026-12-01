@@ -10,6 +10,7 @@ import type { LoginInput } from "./repository.ts";
 import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 import { fetchAllSupabaseTables, fetchSingleSupabaseTable, supabaseAddWhitelist, supabaseSyncWhitelistUpdate, supabaseUpdateMemberPerms, supabaseUpsertPrefs, unwrapSupabase } from "./supabaseLoader.ts";
 import { supabaseSubscribeRealtime } from "./supabaseCollabHelpers.ts";
+import type { RealtimeChange } from "./realtimeMerge.ts";
 
 const logger = createLogger("adapters/supabaseRepositoryCore");
 
@@ -105,7 +106,7 @@ export abstract class SupabaseRepositoryCore {
    * @param onChange Callback invoked on remote change events.
    * @returns Cleanup unsubscribe function.
    */
-  subscribeChanges(onChange: (table?: string) => void): () => void { return supabaseSubscribeRealtime(this.client, onChange); }
+  subscribeChanges(onChange: (table?: string, change?: RealtimeChange) => void): () => void { return supabaseSubscribeRealtime(this.client, onChange); }
 
   /**
    * Add a whitelisted email & profile in Supabase.

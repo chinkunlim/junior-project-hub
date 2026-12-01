@@ -107,6 +107,7 @@ junior-project-hub/
 │   │   ├── 004-note-draft-lost-on-save-failure.md
 │   │   ├── 005-slow-mobile-first-load.md
 │   │   ├── 006-setup-doc-skips-migrations.md
+│   │   ├── 007-realtime-sync-gaps.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
@@ -177,7 +178,8 @@ junior-project-hub/
 │       ├── 008_team_chat_and_avatars.sql
 │       ├── 009_phase_checklists_manage_rls.sql
 │       ├── 010_phase_checklists_order.sql
-│       └── 011_resource_annotations.sql
+│       ├── 011_resource_annotations.sql
+│       └── 012_realtime_publication.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
 │   ├── actionResult.test.mjs
 │   ├── chatAndAvatars.test.mjs
@@ -189,6 +191,7 @@ junior-project-hub/
 │   ├── pdfAnnotations.test.mjs
 │   ├── publishBundle.test.mjs
 │   ├── publishMeeting.test.js
+│   ├── realtimeSync.test.mjs
 │   ├── supabaseRepository.test.js
 │   └── supabaseSqlContract.test.js
 ├── web/
@@ -220,6 +223,7 @@ junior-project-hub/
 │   │   │   ├── demoTaskActions.ts
 │   │   │   ├── driveBridge.ts
 │   │   │   ├── presenceAdapter.ts
+│   │   │   ├── realtimeMerge.ts
 │   │   │   ├── repository.ts
 │   │   │   ├── seedBuilder.ts
 │   │   │   ├── supabaseCollabHelpers.ts
@@ -313,6 +317,7 @@ junior-project-hub/
 │   │   │       │   ├── PdfJsQuotePane.tsx
 │   │   │       │   ├── PdfPageCanvas.tsx
 │   │   │       │   ├── PdfQuoteViewer.tsx
+│   │   │       │   ├── pdfTextLayer.css
 │   │   │       │   ├── ResourceNotesPanel.tsx
 │   │   │       │   └── ResourcesView.tsx
 │   │   │       ├── schedule/

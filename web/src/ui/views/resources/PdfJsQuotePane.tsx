@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from "pdfjs-dist";
-import "pdfjs-dist/web/pdf_viewer.css";
+import "./pdfTextLayer.css";
 import { fetchDriveFilePreview } from "../../../adapters/driveBridge.ts";
 import { createLogger } from "../../../config/logger.ts";
 import { extractDriveFileId } from "../../../domain/driveUrl.ts";

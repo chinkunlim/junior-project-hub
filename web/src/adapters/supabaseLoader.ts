@@ -79,7 +79,7 @@ function buildPrefsMap(rows: Array<{ email: string; preferences: UserPreferences
 }
 
 /**
- * Execute parallel Supabase SELECT queries for all 19 dataset resources.
+ * Execute parallel Supabase SELECT queries for every dataset resource except admin-only extras.
  * @param client Authenticated SupabaseClient.
  * @returns Raw query results tuple.
  */
@@ -101,8 +101,6 @@ function queryAllTables(client: SupabaseClient) {
     client.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
     client.from("email_automation_settings").select("*").limit(1).maybeSingle(),
     client.from("report_automation_settings").select("*").limit(1).maybeSingle(),
-    client.from("email_outbox").select("*").order("created_at", { ascending: false }).limit(100),
-    client.from("weekly_reports").select("*").order("created_at", { ascending: false }).limit(30),
     client.from("user_preferences").select("*"),
     client.from("resource_annotations").select("*").order("page_number").order("created_at"),
   ]);
@@ -115,7 +113,7 @@ function queryAllTables(client: SupabaseClient) {
  * @returns Complete HubDataset snapshot.
  */
 export async function fetchAllSupabaseTables(client: SupabaseClient, defaults: HubDataset): Promise<HubDataset> {
-  const [s, a, mp, rt, ph, chk, tk, cm, ds, ev, mn, an, rs, au, ea, ra, ob, wr, pf, ann] = await queryAllTables(client);
+  const [s, a, mp, rt, ph, chk, tk, cm, ds, ev, mn, an, rs, au, ea, ra, pf, ann] = await queryAllTables(client);
   return {
     schema_version: 1,
     project_settings: (s.data as ProjectSettings | null) ?? defaults.project_settings,
@@ -131,19 +129,100 @@ export async function fetchAllSupabaseTables(client: SupabaseClient, defaults: H
     audit_logs: unwrapSupabase("audit_logs", au) as HubDataset["audit_logs"],
     email_automation_settings: (ea.data as EmailAutomationSettings | null) ?? defaults.email_automation_settings,
     report_automation_settings: (ra.data as ReportAutomationSettings | null) ?? defaults.report_automation_settings,
-    email_outbox: (ob.data as HubDataset["email_outbox"] | null) ?? [],
-    weekly_reports: (wr.data as WeeklyReportArchive[] | null) ?? [],
+    // Admin-only collections load on demand via fetchSingleSupabaseTable(..., "admin_extras").
+    email_outbox: [],
+    weekly_reports: [],
     user_preferences: buildPrefsMap((pf.data ?? []) as Array<{ email: string; preferences: UserPreferences }>),
   };
 }
 
+type Rows = Array<Record<string, unknown>>;
+type TablePatcher = (client: SupabaseClient, current: HubDataset) => Promise<Partial<HubDataset>>;
+
 /**
- * Fetch and merge a single changed Realtime table into an existing HubDataset snapshot.
+ * Build a patcher that re-selects one ordered collection, keeping current data if the query fails.
+ * @param table Table / dataset key.
+ * @param order Column to order by.
+ * @param ascending Sort direction.
+ * @returns TablePatcher.
+ */
+function listPatcher(table: keyof HubDataset & string, order: string, ascending: boolean): TablePatcher {
+  return async (client, current) => {
+    const res = await client.from(table).select("*").order(order, { ascending });
+    return { [table]: (res.data as unknown[] | null) ?? current[table] } as Partial<HubDataset>;
+  };
+}
+
+/**
+ * Re-select phases and checklists and rebuild the nested Phase view.
+ * @param client Authenticated SupabaseClient.
+ * @param current Current dataset (kept on failure).
+ * @returns Partial dataset with `phases`.
+ */
+const phasesPatcher: TablePatcher = async (client, current) => {
+  const [ph, chk] = await Promise.all([client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*")]);
+  if (ph.error || chk.error) return { phases: current.phases };
+  return { phases: buildPhasesFromRows((ph.data ?? []) as Rows, (chk.data ?? []) as Rows) };
+};
+
+/**
+ * Re-select the latest 200 audit log entries.
+ * @param client Authenticated SupabaseClient.
+ * @param current Current dataset (kept on failure).
+ * @returns Partial dataset with `audit_logs`.
+ */
+const auditPatcher: TablePatcher = async (client, current) => {
+  const au = await client.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+  return { audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
+};
+
+/**
+ * Load admin-only email outbox and report archive (deferred until the Admin view opens).
+ * @param client Authenticated SupabaseClient.
+ * @param current Current dataset (kept on failure).
+ * @returns Partial dataset with `email_outbox` and `weekly_reports`.
+ */
+const adminExtrasPatcher: TablePatcher = async (client, current) => {
+  const [ob, wr] = await Promise.all([
+    client.from("email_outbox").select("*").order("created_at", { ascending: false }).limit(100),
+    client.from("weekly_reports").select("*").order("created_at", { ascending: false }).limit(30),
+  ]);
+  return {
+    email_outbox: (ob.data as HubDataset["email_outbox"] | null) ?? current.email_outbox,
+    weekly_reports: (wr.data as WeeklyReportArchive[] | null) ?? current.weekly_reports,
+  };
+};
+
+/** Single-table refetchers; writes through triggers also add audit entries, so `withAudit` refreshes those too. */
+const TABLE_PATCHERS: Readonly<Record<string, { readonly fetch: TablePatcher; readonly withAudit: boolean }>> = {
+  // tasks also reloads phases: a task change can auto-start a phase (supabaseMaybeAutoStartPhase).
+  tasks: { fetch: async (c, cur) => ({ ...(await listPatcher("tasks", "created_at", false)(c, cur)), ...(await phasesPatcher(c, cur)) }), withAudit: true },
+  task_comments: { fetch: listPatcher("task_comments", "created_at", true), withAudit: true },
+  discussions: { fetch: listPatcher("discussions", "created_at", false), withAudit: true },
+  announcements: { fetch: listPatcher("announcements", "created_at", false), withAudit: true },
+  schedule_events: { fetch: listPatcher("schedule_events", "start_at", true), withAudit: true },
+  meeting_notes: { fetch: listPatcher("meeting_notes", "meeting_date", false), withAudit: true },
+  resources: { fetch: listPatcher("resources", "updated_at", false), withAudit: true },
+  phases: { fetch: phasesPatcher, withAudit: true },
+  phase_checklists: { fetch: phasesPatcher, withAudit: true },
+  audit_logs: { fetch: auditPatcher, withAudit: false },
+  admin_extras: { fetch: adminExtrasPatcher, withAudit: false },
+  resource_annotations: {
+    fetch: async (c, cur) => {
+      const ann = await c.from("resource_annotations").select("*").order("page_number").order("created_at");
+      return { resource_annotations: (ann.data as ResourceAnnotation[] | null) ?? cur.resource_annotations };
+    },
+    withAudit: false,
+  },
+};
+
+/**
+ * Fetch and merge a single changed table (or the `admin_extras` group) into an existing HubDataset snapshot.
  * @param client Authenticated SupabaseClient instance.
- * @param table Changed table name emitted by Realtime.
+ * @param table Changed table name emitted by Realtime or an action.
  * @param current Current HubDataset snapshot in UI state.
  * @param defaults Fallback defaults if full refresh is needed.
- * @returns Updated HubDataset with only the changed collection replaced.
+ * @returns Updated HubDataset with only the changed collections replaced.
  */
 export async function fetchSingleSupabaseTable(
   client: SupabaseClient,
@@ -151,34 +230,11 @@ export async function fetchSingleSupabaseTable(
   current: HubDataset,
   defaults: HubDataset,
 ): Promise<HubDataset> {
-  // Refs: ISSUE-002 — incremental single-table refresh instead of re-querying all 19 tables per event.
-  // Also refreshes audit_logs & auto-started phases alongside the changed collection.
-  const auditRes = client.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
-  if (table === "tasks") {
-    const [tk, ph, chk, au] = await Promise.all([client.from("tasks").select("*").order("created_at", { ascending: false }), client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*"), auditRes]);
-    return { ...current, tasks: (tk.data as Task[] | null) ?? current.tasks, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>), audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
-  }
-  if (table === "task_comments") {
-    const [cm, au] = await Promise.all([client.from("task_comments").select("*").order("created_at"), auditRes]);
-    return { ...current, task_comments: (cm.data as TaskComment[] | null) ?? current.task_comments, audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
-  }
-  if (table === "discussions") {
-    const [ds, au] = await Promise.all([client.from("discussions").select("*").order("created_at", { ascending: false }), auditRes]);
-    return { ...current, discussions: (ds.data as Discussion[] | null) ?? current.discussions, audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
-  }
-  if (table === "announcements") {
-    const [an, au] = await Promise.all([client.from("announcements").select("*").order("created_at", { ascending: false }), auditRes]);
-    return { ...current, announcements: (an.data as Announcement[] | null) ?? current.announcements, audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
-  }
-  if (table === "phases") {
-    const [ph, chk, au] = await Promise.all([client.from("phases").select("*").order("order_index"), client.from("phase_checklists").select("*"), auditRes]);
-    return { ...current, phases: buildPhasesFromRows((ph.data ?? []) as Array<Record<string, unknown>>, (chk.data ?? []) as Array<Record<string, unknown>>), audit_logs: (au.data as HubDataset["audit_logs"] | null) ?? current.audit_logs };
-  }
-  if (table === "resource_annotations") {
-    const ann = await client.from("resource_annotations").select("*").order("page_number").order("created_at");
-    return { ...current, resource_annotations: (ann.data as ResourceAnnotation[] | null) ?? current.resource_annotations };
-  }
-  return fetchAllSupabaseTables(client, defaults);
+  // Refs: ISSUE-002 — incremental single-table refresh instead of re-querying all tables per event.
+  const patcher = TABLE_PATCHERS[table];
+  if (!patcher) return fetchAllSupabaseTables(client, defaults);
+  const [main, audit] = await Promise.all([patcher.fetch(client, current), patcher.withAudit ? auditPatcher(client, current) : {}]);
+  return { ...current, ...main, ...audit };
 }
 
 /**

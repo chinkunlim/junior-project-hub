@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type { Task } from "../domain/types.ts";
 import { unwrapSupabase } from "./supabaseLoader.ts";
+import { REALTIME_TABLES, type RealtimeChange } from "./realtimeMerge.ts";
 
 /**
  * Update a task row in Supabase with optional `expected_updated_at` optimistic concurrency guard.
@@ -97,6 +98,25 @@ export async function supabaseSubmitAdvisorReview(
   }).eq("id", id));
 }
 
+/** Raw Supabase `postgres_changes` callback payload (subset we use). */
+interface RealtimePayload {
+  readonly eventType?: string;
+  readonly new?: Record<string, unknown>;
+  readonly old?: Record<string, unknown>;
+}
+
+/**
+ * Normalize a raw Realtime payload into a RealtimeChange.
+ * @param table Subscribed table name.
+ * @param payload Raw callback payload (may be missing in mocks).
+ * @returns RealtimeChange, or undefined when the event type is unknown.
+ */
+function toRealtimeChange(table: string, payload: RealtimePayload | undefined): RealtimeChange | undefined {
+  const evt = payload?.eventType;
+  if (evt !== "INSERT" && evt !== "UPDATE" && evt !== "DELETE") return undefined;
+  return { table, eventType: evt, new: payload?.new ?? {}, old: payload?.old ?? {} };
+}
+
 /**
  * Subscribe to Supabase Realtime PostgreSQL change notifications across key collaboration tables.
  * @param client SupabaseClient instance.
@@ -104,9 +124,9 @@ export async function supabaseSubmitAdvisorReview(
  * Receives changed table name when available.
  * @returns Cleanup function removing the channel subscription.
  */
-export function supabaseSubscribeRealtime(client: SupabaseClient, onChange: (table?: string) => void): () => void {
+export function supabaseSubscribeRealtime(client: SupabaseClient, onChange: (table?: string, change?: RealtimeChange) => void): () => void {
   const maybeClient = client as unknown as {
-    channel?: (name: string) => { on: (evt: string, cfg: Record<string, string>, cb: () => void) => unknown; subscribe: () => unknown };
+    channel?: (name: string) => { on: (evt: string, cfg: Record<string, string>, cb: (payload: RealtimePayload) => void) => unknown; subscribe: () => unknown };
     removeChannel?: (ch: unknown) => void;
     auth?: { onAuthStateChange?: (cb: (event: string) => void) => { data?: { subscription?: { unsubscribe?: () => void } } } };
   };
@@ -122,9 +142,9 @@ export function supabaseSubscribeRealtime(client: SupabaseClient, onChange: (tab
   }
   const ch = maybeClient.channel("jph-collab-live");
   const cfg = { event: "*", schema: "public" };
-  // Refs: ISSUE-002 — emit table name so LiveSync can refetch just the changed collection.
-  for (const tbl of ["tasks", "task_comments", "discussions", "announcements", "phases"]) {
-    ch.on("postgres_changes", { ...cfg, table: tbl }, () => onChange(tbl));
+  // Refs: ISSUE-002 — emit table name + row payload so LiveSync can merge the row (or refetch just that table).
+  for (const tbl of REALTIME_TABLES) {
+    ch.on("postgres_changes", { ...cfg, table: tbl }, (payload) => onChange(tbl, toRealtimeChange(tbl, payload)));
   }
   ch.subscribe();
   return () => {

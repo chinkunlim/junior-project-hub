@@ -34,6 +34,7 @@ import type {
   UserPreferences,
   WeeklyReportArchive,
 } from "../domain/types.ts";
+import type { RealtimeChange } from "./realtimeMerge.ts";
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -159,7 +160,8 @@ export interface HubRepository {
   restoreArchivedItem: (entity: "tasks" | "announcements" | "resources", id: string) => Promise<void>;
   acknowledgeItem: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
   submitAdvisorReview: (entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string) => Promise<void>;
-  subscribeChanges?: (onChange: (table?: string) => void) => () => void;
+  /** Live Mode passes the changed table and, when available, the row payload for in-place merging. */
+  subscribeChanges?: (onChange: (table?: string, change?: RealtimeChange) => void) => () => void;
   addWhitelistEntry: (entry: Omit<AllowedEmail, "student_id"> & { student_id?: string }) => Promise<void>;
   updateWhitelistEntry: (email: string, patch: Partial<AllowedEmail>) => Promise<void>;
   updateRoleTemplate: (role: RoleType, permissions: PermissionMap) => Promise<RoleTemplate>;

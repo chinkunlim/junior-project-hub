@@ -10,7 +10,6 @@ import { buildProgressReportMarkdown } from "./domain/reports.ts";
 import type { PublishBundleResult } from "./domain/publishBundle.ts";
 import { hasPermission } from "./domain/permissions.ts";
 import type { ProjectSettings } from "./domain/types.ts";
-import { AiBundleModal } from "./ui/components/AiBundleModal.tsx";
 import { CommandPalette } from "./ui/components/CommandPalette.tsx";
 import { DockNav } from "./ui/components/DockNav.tsx";
 import { EnvironmentBanner } from "./ui/components/EnvironmentBanner.tsx";
@@ -34,6 +33,8 @@ const MeetingsView = lazy(() => import("./ui/views/meetings/MeetingsView.tsx").t
 const OverviewView = lazy(() => import("./ui/views/overview/OverviewView.tsx").then((m) => ({ default: m.OverviewView })));
 const ResourcesView = lazy(() => import("./ui/views/resources/ResourcesView.tsx").then((m) => ({ default: m.ResourcesView })));
 const ScheduleView = lazy(() => import("./ui/views/schedule/ScheduleView.tsx").then((m) => ({ default: m.ScheduleView })));
+// Refs: ISSUE-005 — the AI bundle importer opens on demand, so keep it out of the first-load chunk.
+const AiBundleModal = lazy(() => import("./ui/components/AiBundleModal.tsx").then((m) => ({ default: m.AiBundleModal })));
 const TasksView = lazy(() => import("./ui/views/tasks/TasksView.tsx").then((m) => ({ default: m.TasksView })));
 
 /**
@@ -282,6 +283,9 @@ function ShellModals(props: {
   readonly notifications: ReturnType<typeof buildUserNotifications>;
 }) {
   const { app } = props;
+  // Mount the lazy bundle importer on first open, then keep it mounted so an unfinished draft survives closing.
+  const [bundleMounted, setBundleMounted] = useState(false);
+  useEffect(() => { if (props.bundleOpen) setBundleMounted(true); }, [props.bundleOpen]);
   return (
     <>
       <NotificationCenter
@@ -290,10 +294,14 @@ function ShellModals(props: {
         onSelectItem={(item) => { markReadIds(app, [item.id]); app.navigateTo(item.targetView, item.targetId, item.subTab); props.setNotifOpen(false); }}
       />
       <CommandPalette open={props.searchOpen} dataset={app.dataset!} onClose={() => props.setSearchOpen(false)} onSelectResult={(r) => app.navigateTo(r.targetView, r.targetId, r.subTab)} />
-      <AiBundleModal
+      {(props.bundleOpen || bundleMounted) && (
+        <Suspense fallback={null}>
+          <AiBundleModal
         open={props.bundleOpen} phases={app.dataset!.phases} members={app.dataset!.member_profiles} onClose={() => props.setBundleOpen(false)}
         onImportBundle={(payload) => app.runAction(async () => { const r = await app.repo.importPublishBundle(payload); if (r.created_ids) props.onBundleImported(r); }, `已完成批次發佈「${payload.bundle_title}」`)}
-      />
+          />
+        </Suspense>
+      )}
       <ToastBar message={app.toastMsg} />
     </>
   );

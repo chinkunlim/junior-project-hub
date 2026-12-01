@@ -1,8 +1,9 @@
 /**
  * @file Central React hook coordinating HubRepository state, theme tokens, live sync, deep links, and toast feedback.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createHubRepository } from "../../adapters/createRepository.ts";
+import { applyRealtimeChange, canMergeRealtimeChange, pickChangedCollections, type RealtimeChange } from "../../adapters/realtimeMerge.ts";
 import type { HubRepository, LoginInput } from "../../adapters/repository.ts";
 import { DEFAULT_USER_PREFS } from "../../adapters/seedBuilder.ts";
 import { createLogger } from "../../config/logger.ts";
@@ -129,29 +130,38 @@ function useAuthCallbacks(params: {
 
 /**
  * Subscribe to cross-tab / Supabase Realtime updates and tab-focus refresh without manual reload.
+ * Row payloads are merged immediately; other changes are batched (every changed table is kept) and refetched.
  * @param repo Repository instance with optional `subscribeChanges`.
- * @param refresh Refresh callback invoked when remote or cross-tab data changes.
- * @param patchDataset Callback applying incremental single-table update when supported.
+ * @param sync Full refresh, single-table patch, and row-merge callbacks from useWorkspaceData.
  */
 function useLiveSync(
   repo: ReturnType<typeof createHubRepository>,
-  refresh: () => Promise<void>,
-  patchDataset: (table: string) => void,
+  sync: { readonly refresh: () => Promise<void>; readonly patchDataset: (table: string) => void; readonly mergeChange: (change: RealtimeChange) => void },
 ) {
+  const { refresh, patchDataset, mergeChange } = sync;
   useEffect(() => {
     let timer: number | null = null;
-    /**
-     * Debounce remote realtime/storage callbacks to avoid redundant fetches.
-     * @param table Optional changed table name.
-     */
-    const schedule = (table?: string) => {
-      if (timer) window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (table && repo.refreshTable) patchDataset(table);
-        else void refresh();
-      }, 400);
+    const pending = new Set<string>();
+    let needsFull = false;
+    /** Flush batched tables (or one full refresh) after the debounce window. */
+    const flush = () => {
+      timer = null;
+      if (needsFull || !repo.refreshTable) void refresh();
+      else for (const t of pending) patchDataset(t);
+      pending.clear(); needsFull = false;
     };
-    const unsub = repo.subscribeChanges ? repo.subscribeChanges(schedule) : () => {};
+    /**
+     * Handle one remote/storage change notification.
+     * @param table Optional changed table name.
+     * @param change Optional Realtime row payload.
+     */
+    const onChange = (table?: string, change?: RealtimeChange) => {
+      if (change && canMergeRealtimeChange(change)) { mergeChange(change); return; }
+      if (table) pending.add(table); else needsFull = true;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(flush, 400);
+    };
+    const unsub = repo.subscribeChanges ? repo.subscribeChanges(onChange) : () => {};
     /** Refresh snapshot when the user switches back to this browser tab. */
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
@@ -160,7 +170,72 @@ function useLiveSync(
       unsub();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [repo, refresh, patchDataset]);
+  }, [repo, refresh, patchDataset, mergeChange]);
+}
+
+/**
+ * Load admin-only collections (email outbox, report archive) the first time the Admin view opens in Live Mode.
+ * @param deps Current view, repository, shared "already loaded" ref, and single-table patcher.
+ */
+function useAdminExtrasOnDemand(deps: {
+  readonly activeView: ViewId;
+  readonly repo: ReturnType<typeof createHubRepository>;
+  readonly adminLoadedRef: { current: boolean };
+  readonly patchDataset: (table: string) => void;
+}) {
+  const { activeView, repo, adminLoadedRef, patchDataset } = deps;
+  useEffect(() => {
+    if (activeView !== "admin" || adminLoadedRef.current || !repo.refreshTable) return;
+    adminLoadedRef.current = true;
+    logger.info("loading admin-only collections on demand");
+    patchDataset("admin_extras");
+  }, [activeView, repo, adminLoadedRef, patchDataset]);
+}
+
+/**
+ * Own the workspace dataset: full refresh, race-safe single-table patches, Realtime row merges,
+ * and on-demand loading of admin-only collections when the Admin view opens.
+ * @param repo Repository instance.
+ * @param setErrorMsg Error banner setter.
+ * @param activeView Current view (Admin triggers admin-only data load).
+ * @returns Loading flag, session, dataset and sync callbacks.
+ */
+function useWorkspaceData(repo: ReturnType<typeof createHubRepository>, setErrorMsg: (msg: string | null) => void, activeView: ViewId) {
+  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [dataset, setDataset] = useState<HubDataset | null>(null);
+  const datasetRef = useRef<HubDataset | null>(null);
+  const adminLoadedRef = useRef(false);
+  useEffect(() => { datasetRef.current = dataset; }, [dataset]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const { sess, ds } = await loadWorkspaceSnapshot(repo);
+      // Refs: admin-only tables are not in the full snapshot; reload them only once the Admin view was opened.
+      const full = ds && adminLoadedRef.current && repo.refreshTable ? await repo.refreshTable("admin_extras", ds) : ds;
+      setSession(sess); setDataset(full);
+    } catch (err) {
+      logger.error("refresh failed", err instanceof Error ? err.message : "資料載入失敗");
+      setErrorMsg(err instanceof Error ? err.message : "資料載入失敗");
+    } finally { setLoading(false); }
+  }, [repo, setErrorMsg]);
+
+  const patchDataset = useCallback((table: string) => {
+    const base = datasetRef.current;
+    if (!repo.refreshTable || !base) { void refresh(); return; }
+    // Spread only the collections this refetch changed over the latest state, so overlapping refreshes never clobber each other.
+    void repo.refreshTable(table, base)
+      .then((next) => setDataset((latest) => (latest ? { ...latest, ...pickChangedCollections(base, next) } : next)))
+      .catch((err) => { logger.warn("table refresh failed; full reload", { table, err: String(err) }); void refresh(); });
+  }, [repo, refresh]);
+
+  const mergeChange = useCallback((change: RealtimeChange) => {
+    setDataset((cur) => (cur ? applyRealtimeChange(cur, change) ?? cur : cur));
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useAdminExtrasOnDemand({ activeView, repo, adminLoadedRef, patchDataset });
+  return { loading, session, setSession, dataset, refresh, patchDataset, mergeChange };
 }
 
 /**
@@ -214,32 +289,10 @@ function useActionRunners(deps: {
  */
 export function useHubApp() {
   const repo = useMemo(() => createHubRepository(), []);
-  const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState<AuthSession | null>(null);
-  const [dataset, setDataset] = useState<HubDataset | null>(null);
   const { activeView, focusTarget, navigateTo } = useHashNavigation();
   const { errorMsg, setErrorMsg, toastMsg, notify } = useFeedbackBanner();
-
-  const refresh = useCallback(async () => {
-    try {
-      const { sess, ds } = await loadWorkspaceSnapshot(repo);
-      setSession(sess); setDataset(ds);
-    } catch (err) {
-      logger.error("refresh failed", err instanceof Error ? err.message : "資料載入失敗");
-      setErrorMsg(err instanceof Error ? err.message : "資料載入失敗");
-    } finally { setLoading(false); }
-  }, [repo, setErrorMsg]);
-
-  const patchDataset = useCallback((table: string) => {
-    if (!repo.refreshTable) { void refresh(); return; }
-    setDataset((cur) => {
-      if (!cur) { void refresh(); return cur; }
-      void repo.refreshTable!(table, cur).then(setDataset).catch(() => void refresh());
-      return cur;
-    });
-  }, [repo, refresh]);
-  useEffect(() => { void refresh(); }, [refresh]);
-  useLiveSync(repo, refresh, patchDataset);
+  const { loading, session, setSession, dataset, refresh, patchDataset, mergeChange } = useWorkspaceData(repo, setErrorMsg, activeView);
+  useLiveSync(repo, { refresh, patchDataset, mergeChange });
   const { tryAction, runAction } = useActionRunners({ refreshTable: repo.refreshTable, patchDataset, refresh, notify, setErrorMsg });
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
   const activePrefs = dataset ? dataset.user_preferences[session?.user.email ?? "s001@example.edu"] ?? DEFAULT_USER_PREFS : DEFAULT_USER_PREFS;
