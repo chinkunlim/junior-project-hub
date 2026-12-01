@@ -154,3 +154,63 @@ test("Multi-room DM & group invite grants late joiners access to prior room mess
   const roomMsgs = filterMessagesByRoom(snap.messages, expanded.id);
   assert.ok(roomMsgs.some((m) => m.id === "room-prior-1" && m.text === "先討論這段，等下再拉小美進來"));
 });
+
+/**
+ * Build a fake Supabase client that records Realtime usage for the Live chat controller.
+ * @returns {{client: object, sent: Array, handlers: Array, inserted: Array}} Client and recorders.
+ */
+function fakeLiveChatClient() {
+  const sent = []; const handlers = []; const inserted = [];
+  const channel = {
+    on: (type, filter, cb) => { handlers.push({ type, filter, cb }); return channel; },
+    subscribe: () => channel,
+    send: async (p) => { sent.push(p); },
+    unsubscribe: async () => {},
+  };
+  const client = {
+    channel: () => channel,
+    from: (table) => ({
+      select: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }),
+      insert: async (row) => { inserted.push({ table, row }); return { error: null }; },
+      upsert: async (row) => { inserted.push({ table, row }); return { error: null }; },
+    }),
+  };
+  return { client, sent, handlers, inserted };
+}
+
+test("Live chat never sends message content over the public broadcast channel; it persists under RLS instead", async () => {
+  const { client, sent, inserted } = fakeLiveChatClient();
+  const controller = createTeamChatController(client);
+  const unsub = controller.subscribe(null, () => {});
+  await controller.send({ id: "m1", room_id: "all", sender_email: "a@x", sender_name: "A", sender_nickname: "A", kind: "general", text: "secret plan", created_at: "2026-12-01T00:00:00Z" }, null);
+  await controller.saveRoom({ id: "dm-1", kind: "dm", name: "DM", members: ["a@x", "b@x"], created_by: "a@x", created_at: "2026-12-01T00:00:00Z" });
+  unsub();
+  assert.equal(sent.length, 0, "no broadcast payloads");
+  assert.deepEqual(inserted.map((i) => i.table), ["chat_messages", "chat_rooms"]);
+});
+
+test("Live chat receives messages and rooms through RLS-filtered postgres_changes", async () => {
+  const { client, handlers } = fakeLiveChatClient();
+  const controller = createTeamChatController(client);
+  const snapshots = [];
+  const unsub = controller.subscribe(null, (s) => snapshots.push(s));
+  const tables = handlers.filter((h) => h.type === "postgres_changes").map((h) => h.filter.table).sort();
+  assert.deepEqual(tables, ["chat_messages", "chat_rooms"]);
+  assert.equal(handlers.some((h) => h.type === "broadcast"), false);
+  const msgHandler = handlers.find((h) => h.filter.table === "chat_messages");
+  msgHandler.cb({ new: { id: "m9", room_id: "all", sender_email: "b@x", sender_name: "B", sender_nickname: "B", kind: "general", text: "hi", created_at: "2026-12-01T00:00:01Z" } });
+  await new Promise((r) => setTimeout(r, 20));
+  unsub();
+  assert.ok(snapshots.at(-1).messages.some((m) => m.id === "m9"));
+});
+
+test("Live presence joins a private Realtime channel so non-members cannot listen to who is online", async () => {
+  const { createSupabasePresenceController } = await import("../web/src/adapters/presenceAdapter.ts");
+  const opened = [];
+  const ch = { on: () => ch, subscribe: () => ch, presenceState: () => ({}), track: async () => {}, untrack: async () => {} };
+  const client = { channel: (name, opts) => { opened.push({ name, opts }); return ch; }, removeChannel: () => {} };
+  const presence = createSupabasePresenceController({ url: "", anonKey: "", sessionId: "s1", client });
+  const stop = presence.subscribe(() => {});
+  stop();
+  assert.equal(opened[0].opts.config.private, true);
+});

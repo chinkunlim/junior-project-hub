@@ -1,16 +1,47 @@
 /**
- * @file Google Apps Script Drive Bridge (~35 lines).
- * Deploy as Web App (Execute as: Me, Who has access: Anyone) after setting FOLDER_ID and BRIDGE_TOKEN
- * in Script Properties (`FOLDER_ID`, optional `BRIDGE_TOKEN`).
+ * @file Google Apps Script Drive Bridge: list, preview and upload files of ONE project folder.
+ * Deploy as Web App (Execute as: Me, Who has access: Anyone) after setting Script Properties
+ * `FOLDER_ID` and `BRIDGE_TOKEN` (required, at least 16 random characters).
+ * Security: the bridge refuses every request when BRIDGE_TOKEN is missing or wrong, and only previews
+ * files that live inside FOLDER_ID (or its sub-folders) — never other files in the deploying account's Drive.
  */
 
 function jsonResponse(payload) {
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
 }
 
+var MIN_TOKEN_LENGTH = 16;
+
+/**
+ * Reject the request unless BRIDGE_TOKEN is configured (fail closed) and matches.
+ * @param {string} token Token sent by the web app.
+ */
 function assertToken(token) {
   var expected = PropertiesService.getScriptProperties().getProperty("BRIDGE_TOKEN") || "";
-  if (expected && token !== expected) throw new Error("Unauthorized Drive Bridge token");
+  if (expected.length < MIN_TOKEN_LENGTH) throw new Error("Drive Bridge disabled: set a BRIDGE_TOKEN of at least 16 characters in Script Properties");
+  if (String(token || "") !== expected) throw new Error("Unauthorized Drive Bridge token");
+}
+
+/**
+ * Check that a file sits inside the project folder tree (walks parents up to MAX_SCAN_DEPTH + 1 levels).
+ * @param {GoogleAppsScript.Drive.File} file Drive file.
+ * @param {string} rootId Project FOLDER_ID.
+ * @returns {boolean} True when the file is inside the project folder.
+ */
+function isInsideProjectFolder(file, rootId) {
+  var frontier = [];
+  var parents = file.getParents();
+  while (parents.hasNext()) frontier.push(parents.next());
+  for (var depth = 0; depth <= MAX_SCAN_DEPTH && frontier.length; depth++) {
+    var next = [];
+    for (var i = 0; i < frontier.length; i++) {
+      if (frontier[i].getId() === rootId) return true;
+      var up = frontier[i].getParents();
+      while (up.hasNext()) next.push(up.next());
+    }
+    frontier = next;
+  }
+  return false;
 }
 
 var MAX_SCAN_DEPTH = 5;
@@ -41,6 +72,8 @@ var MAX_PREVIEW_BYTES = 15 * 1024 * 1024;
 function previewFileById(fileId) {
   if (!fileId) throw new Error("Missing fileId parameter");
   var file = DriveApp.getFileById(fileId);
+  var rootId = PropertiesService.getScriptProperties().getProperty("FOLDER_ID");
+  if (!rootId || !isInsideProjectFolder(file, rootId)) throw new Error("File is outside the project folder");
   var mime = file.getMimeType();
   var isGoogleApp = mime.indexOf("application/vnd.google-apps.") === 0;
   if (!isGoogleApp && file.getSize() > MAX_PREVIEW_BYTES) {

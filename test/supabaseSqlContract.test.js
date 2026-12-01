@@ -144,3 +144,15 @@ test("Supabase migration 007_atomic_bundle_rpc.sql secures atomic import_publish
   assert.match(m007, /REVOKE ALL ON FUNCTION public\.import_publish_bundle\(JSONB\) FROM PUBLIC/i);
   assert.match(m007, /GRANT EXECUTE ON FUNCTION public\.import_publish_bundle\(JSONB\) TO authenticated/i);
 });
+
+test("Supabase migration 013 restricts chat and presence to active whitelisted members", () => {
+  const m013 = readSql("supabase/migrations/013_chat_presence_privacy.sql");
+  assert.doesNotMatch(m013, /DROP\s+TABLE/i);
+  assert.match(m013, /CREATE POLICY "chat_rooms_select_member"[\s\S]*?public\.is_whitelisted_user\(\)/i);
+  assert.match(m013, /CREATE POLICY "chat_messages_select_active"[\s\S]*?public\.is_whitelisted_user\(\)/i);
+  assert.match(m013, /ON realtime\.messages FOR SELECT TO authenticated[\s\S]*?jph-online-presence[\s\S]*?public\.is_whitelisted_user\(\)/i);
+  assert.match(m013, /ON realtime\.messages FOR INSERT TO authenticated[\s\S]*?jph-online-presence[\s\S]*?public\.is_whitelisted_user\(\)/i);
+  assert.match(m013, /'chat_messages'/);
+  assert.match(m013, /'chat_rooms'/);
+  assert.match(m013, /pg_publication_tables/i);
+});

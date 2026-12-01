@@ -3,8 +3,11 @@
  * Scans upcoming/overdue tasks and 24h advisor meetings using DB automation settings,
  * compiles Daily/Weekly reports (always honoring checked sections incl. weekly_todos),
  * sends emails via Resend, and logs to `email_outbox` + `weekly_reports`.
+ * Security: only the service role (daily GitHub Actions cron) or a member holding `settings.manage`
+ * (Admin "run scan now" button) may trigger it; the public anon key is rejected.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authorizeCaller, errorResponse } from "../_shared/callerAuth.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -14,10 +17,9 @@ const CORS_HEADERS = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
   try {
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-    );
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+    await authorizeCaller(req, supabase, { serviceRoleKey: serviceKey, permission: "settings.manage" });
     const body = await req.json().catch(() => ({}));
     const today = String(body.todayDate || new Date().toISOString().slice(0, 10));
     const todayMs = Date.parse(`${today}T00:00:00Z`);
@@ -77,9 +79,6 @@ Deno.serve(async (req) => {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-    });
+    return errorResponse(err, CORS_HEADERS);
   }
 });

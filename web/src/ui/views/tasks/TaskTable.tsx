@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { PRIORITY_LABEL } from "../../../domain/taskLabels.ts";
 
 type SortKey = "title" | "status" | "priority" | "due_date";
 
@@ -78,7 +79,7 @@ export function TaskTable(props: {
                     <option value="done">已完成</option>
                   </select>
                 </td>
-                <td><span className={`pill-tag ${t.priority === "high" ? "warn" : ""}`}>{t.priority}</span></td>
+                <td><span className={`pill-tag ${t.priority === "high" ? "warn" : ""}`}>{PRIORITY_LABEL[t.priority]}</span></td>
                 <td className="mono">{t.due_date || "—"}</td>
               </tr>
             );

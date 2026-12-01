@@ -97,7 +97,7 @@ function ChatLobbyView(props: {
       </div>
 
       <div className="stack" style={{ gap: 6 }}>
-        <div className="eyebrow">我的加密頻道與對話</div>
+        <div className="eyebrow">我的頻道與對話</div>
         {props.rooms.map((room) => (
           <button
             key={room.id}
@@ -108,7 +108,7 @@ function ChatLobbyView(props: {
           >
             <div>
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>{resolveRoomTitle(room, props.members, props.selfEmail)}</div>
-              <div className="small muted">{room.kind === "all" ? "全體成員皆可參與" : `${room.members.length} 人加密房間`}</div>
+              <div className="small muted">{room.kind === "all" ? "全體成員皆可參與" : `${room.members.length} 人私人房間`}</div>
             </div>
             <span className="pill-tag">進入</span>
           </button>
@@ -239,7 +239,7 @@ export function TeamChatDrawer(props: {
         <button
           type="button"
           className={`chat-fab${props.unreadCount > 0 ? " has-unread" : ""}`}
-          aria-label="開啟可拖動小怪獸加密聊天室"
+          aria-label="開啟可拖動小怪獸聊天室"
           title="拖動調整位置 · 點擊選擇聊天對象"
           onPointerDown={onDragStart}
           onPointerMove={onDragMove}
@@ -249,7 +249,7 @@ export function TeamChatDrawer(props: {
           {props.unreadCount > 0 ? <span className="chat-fab-badge">{props.unreadCount}</span> : null}
         </button>
       ) : (
-        <aside className="chat-drawer" aria-label="可拖動浮動加密聊天室">
+        <aside className="chat-drawer" aria-label="可拖動浮動聊天室">
           <div className="chat-head" style={{ cursor: "grab", touchAction: "none" }} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={() => onDragEnd(false)}>
             <div className="row" style={{ gap: 8, minWidth: 0 }}>
               {stage === "room" ? (
@@ -289,7 +289,7 @@ export function TeamChatDrawer(props: {
 
           {keyPanelOpen ? (
             <div className="chat-picker-panel stack" style={{ gap: 6 }}>
-              <div className="small muted">僅已登入房間成員可解密；不在房間的 Admin 與 Audit Log 看不到明文。</div>
+              <div className="small muted">預設由伺服器權限保護：只有白名單內的房間成員讀得到訊息。若要端對端加密（連資料庫管理者也看不到內容），請與房間成員私下約定同一組暗號，每個人都在這裡輸入相同暗號。</div>
               <div className="row" style={{ gap: 6 }}>
                 <input type="password" className="input" value={passInput} onChange={(e) => setPassInput(e.target.value)} placeholder="留空用帳號金鑰，或輸入暗號" />
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => { void props.onUpdatePassphrase(passInput); setKeyPanelOpen(false); }}>套用</button>
@@ -351,10 +351,10 @@ export function TeamChatDrawer(props: {
               <form className="chat-form stack" style={{ gap: 6, alignItems: "stretch" }} onSubmit={(e) => void handleSend(e)}>
                 <label className="row" style={{ gap: 5, cursor: "pointer", fontSize: 11.5 }}>
                   <input type="checkbox" checked={msgKind === "focus"} onChange={(e) => setMsgKind(e.target.checked ? "focus" : "general")} />
-                  <span>標為專案重點（供 AI 整理；未勾選則僅加密保存）</span>
+                  <span>標為專案重點（供 AI 整理；未勾選則僅保存在聊天室）</span>
                 </label>
                 <div className="row" style={{ gap: 8 }}>
-                  <input type="text" className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="輸入加密訊息，按 Enter 傳送…" maxLength={800} />
+                  <input type="text" className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="輸入訊息，按 Enter 傳送…" maxLength={800} />
                   <button type="submit" className="btn btn-primary btn-sm" disabled={sending || !draft.trim()}>傳送</button>
                 </div>
               </form>

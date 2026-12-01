@@ -5,20 +5,25 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-12-01 05:59 UTC`
+- **最後更新時間**: `2026-12-01 06:16 UTC`
 - **最近操作 Agent**: `system`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `28e5144 perf(realtime): merge Realtime row payloads in place, publish all collaboration tables, defer admin-only data, trim PDF.js CSS (ISSUE-007) [agent:claude-code]`
+- **最新 Git Commit**: `ab2f67e chore(tasks): add TASK-007 to run migration 012 on production Supabase and verify realtime sync [agent:claude-code]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
 | 任務 | 狀態 | 目前/上一位 Agent | 建議接手 | 相關範圍 | 已完成 | 待辦與卡點 |
 |---|---|---|---|---|---|---|
 | **TASK-007**<br/>Run migration 012_realtime_publication.sql on production Supabase, then verify two-browser realtime sync (ISSUE-007) | ⚪ `open` | `-` | `-` | `supabase/migrations/012_realtime_publication.sql`, `docs/known-issues/007-realtime-sync-gaps.md` | - | - |
+| **TASK-008**<br/>Deploy ISSUE-008 security fixes: migration 013, redeploy Edge Functions and GAS bridge with BRIDGE_TOKEN, disable Supabase sign-ups | ⚪ `open` | `-` | `-` | `supabase/migrations/013_chat_presence_privacy.sql`, `supabase/functions`, `gas/DriveBridge.gs`, `docs/known-issues/008-backend-access-hardening.md` | - | - |
 
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-12-01 06:16 UTC] 建立任務 `TASK-008`: Deploy ISSUE-008 security fixes: migration 013, redeploy Edge Functions and GAS bridge with BRIDGE_TOKEN, disable Supabase sign-ups (by `system`)
+- **狀態**: `open`
+- **相關範圍**: `supabase/migrations/013_chat_presence_privacy.sql, supabase/functions, gas/DriveBridge.gs, docs/known-issues/008-backend-access-hardening.md`
 
 ### [2026-12-01 05:59 UTC] 建立任務 `TASK-007`: Run migration 012_realtime_publication.sql on production Supabase, then verify two-browser realtime sync (ISSUE-007) (by `system`)
 - **狀態**: `open`
@@ -127,7 +132,3 @@
 - **下一步**: Implement Vite + React + TypeScript web app, Supabase SQL/RLS/Triggers/Edge Functions, GAS Drive bridge, and Antigravity meeting publisher per SPEC-001
 - **交接備註**: 下一位 Agent 請先閱讀上方看板。
 - **本機對話紀錄**: `.agents/conversations/2026-11-27-1319-Antigravity-summary.md`（只在這台電腦）
-
-### [2026-11-27 02:14 UTC] Initial Bootstrap (by `init_project`)
-- **狀態**: 專案已初始化（框架 v3.6.0）。
-- **下一步**: 檢視 `.agents/project.toml`，再用 `agentctl task create` 建立第一個任務。

@@ -86,8 +86,7 @@ async function loadWorkspaceSnapshot(repo: ReturnType<typeof createHubRepository
     return { sess: null, ds: null };
   }
   const ds = await repo.getDataset();
-  const email = sess?.user.email ?? "s001@example.edu";
-  applyThemeTokens(ds.user_preferences[email] ?? DEFAULT_USER_PREFS);
+  applyThemeTokens((sess && ds.user_preferences[sess.user.email]) || DEFAULT_USER_PREFS);
   return { sess, ds };
 }
 
@@ -254,7 +253,20 @@ function useHashNavigation() {
       if (targetId) p.set("id", targetId);
       if (subTab) p.set("tab", subTab);
       window.history.replaceState(null, "", `#${p.toString()}`);
+      // A new page starts at the top (deep links with a target scroll to that element themselves).
+      if (!targetId) window.scrollTo({ top: 0 });
     }
+  }, []);
+  useEffect(() => {
+    /** Follow deep links pasted or clicked while the app is already open. */
+    const onHash = () => {
+      const target = parseHashTarget();
+      if (!target) return;
+      setActiveView(target.view);
+      setFocusTarget(target.targetId || target.subTab ? target : null);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
   return { activeView, focusTarget, navigateTo };
 }
@@ -295,6 +307,6 @@ export function useHubApp() {
   useLiveSync(repo, { refresh, patchDataset, mergeChange });
   const { tryAction, runAction } = useActionRunners({ refreshTable: repo.refreshTable, patchDataset, refresh, notify, setErrorMsg });
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
-  const activePrefs = dataset ? dataset.user_preferences[session?.user.email ?? "s001@example.edu"] ?? DEFAULT_USER_PREFS : DEFAULT_USER_PREFS;
+  const activePrefs = (dataset && session && dataset.user_preferences[session.user.email]) || DEFAULT_USER_PREFS;
   return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, tryAction, login, logout };
 }

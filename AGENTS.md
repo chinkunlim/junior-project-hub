@@ -123,6 +123,7 @@ junior-project-hub/
 │   ├── meetings/
 │   ├── specs/                              # [功能規格書] PRD / API Contract
 │   └── standards/                          # [工程規範] 依任務載入 (Progressive Disclosure)
+├── e2e/
 ├── gas/
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
 ├── seed/

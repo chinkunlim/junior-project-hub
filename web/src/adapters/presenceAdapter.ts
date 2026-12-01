@@ -178,7 +178,8 @@ export function createSupabasePresenceController(options: {
    */
   const subscribe = (listener: (peers: PresenceMember[]) => void) => {
     leave();
-    const ch = client.channel("jph-online-presence", { config: { presence: { key: options.sessionId } } });
+    // Private channel: Realtime Authorization (migration 013, realtime.messages RLS) admits only whitelisted members.
+    const ch = client.channel("jph-online-presence", { config: { private: true, presence: { key: options.sessionId } } });
     channel = ch;
     ch.on("presence", { event: "sync" }, () => {
       listener(flattenRealtimeState(ch.presenceState() as Record<string, unknown[]>));

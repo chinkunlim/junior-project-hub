@@ -45,14 +45,15 @@ export function OverviewView(props: {
 
   return (
     <section className="view-enter">
-      {!props.onboardingDismissed ? (
-        <OnboardingCard onNavigate={props.onNavigate} onOpenSearch={props.onOpenSearch} onOpenBundle={props.onOpenBundle} onDismiss={props.onDismissOnboarding} />
-      ) : null}
       <div className="band-oat stack" style={{ gap: "var(--gap)" }}>
         <MyFocusCard
           dataset={props.dataset} user={props.user} readNotificationIds={props.readNotificationIds} todayDate={todayDate}
           onOpenTask={props.onOpenTask} onOpenTasks={() => props.onNavigate("tasks")} onOpenNotifications={props.onOpenNotifications}
         />
+        {/* My Focus comes first (most important on a phone); the dismissible onboarding follows it. */}
+        {!props.onboardingDismissed ? (
+          <OnboardingCard onNavigate={props.onNavigate} onOpenSearch={props.onOpenSearch} onOpenBundle={props.onOpenBundle} onDismiss={props.onDismissOnboarding} />
+        ) : null}
         {nextAdvisor ? (
           <div className="card continue" style={{ marginBottom: 0 }}>
             <div className="meeting-badge-disc"><Icon name="schedule" large /></div>

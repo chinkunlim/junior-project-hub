@@ -5,6 +5,39 @@
 - **重要原則**：**本文件所有建議項目一律視同「尚未完成（`- [ ]`）」**，須於新對話重新逐條驗證、測試與升級（即使部分項目在程式碼中已有初步實作，亦不得跳過實機檢查）。
 - **關聯文件**：[`SPEC-002`](../specs/002-post-audit-enhancements.md)、[`ISSUE-001`](../known-issues/001-supabase-live-lock-rls-client.md)、[`ISSUE-002`](../known-issues/002-bundle-size-sync-and-modal-a11y.md)、[`TASK-006`](../../.agents/tasks/TASK-006-multi-role-audit-report.json)
 
+
+---
+
+## ★ 2026-12-01 重驗狀態（Claude Code）
+
+> 依本文件「未實測不得打勾」原則，只把**有證據**的項目列為已驗證；下方原始清單保留不改，以此表為準。
+> 證據代號：**T** = `node --test`（84 項）、**E** = `pnpm run test:e2e`（Playwright，Demo 模式 desktop＋phone，10 項）、**B** = Claude 內建瀏覽器實際操作、**C** = 程式碼／SQL 契約測試（未在正式 Supabase 執行）。
+
+| 範圍 | 項目 | 狀態 | 證據 |
+|---|---|---|---|
+| §1.1 | `publish_bundle.mjs`、`AiBundleModal`（含 Demo 模式匯入） | ✅ 已驗證 | T（publishBundle）、E（開啟／Esc 關閉） |
+| §1.1 / §2.2 | 規則 13（FastAPI＋MCP）定位 | ✅ 已決定 | PROJECT_RULES §3、ADR-001 |
+| §1.2-2 | 我的今日焦點收斂、放在最上方 | ✅ 已驗證 | E（焦點在導覽之前）、B |
+| §1.2-4 | 甘特圖階段日期／名稱微調 | ✅ 畫面存在 | B |
+| §1.2-1 / §1.2-6 | 檢查器編修內容、GAS 上傳附件 | 🟡 程式存在，未實測 | C |
+| §1.2-5 | LINE / Discord 推播 | ⏸ 暫緩 | ADR-005 |
+| §1.3-1 | 路由拆包、vendor chunk | ✅ 已驗證 | build（主程式 211 KB，ISSUE-005） |
+| §1.3-2 / §3 | 樂觀鎖、批次原子交易 | 🟡 契約測試 | T（issueFixes、SQL contract）；正式 DB 未測 |
+| §1.3-3 / §2.3 | RLS／RPC 與 001–013 migration 已套用到正式 Supabase | ⬜ 未驗證 | TASK-007、TASK-008 |
+| §1.3-4 | Presence 共用登入 client | ✅（且改為 private channel） | T、ADR-003 |
+| §1.3-5 / §3 | Realtime 單表／逐列更新、audit 與 phases 一致 | ✅ 程式＋測試 | T（realtimeSync）、ISSUE-007；正式環境待 TASK-007 |
+| §1.3-6 | Modal Esc／Focus Trap、真實瀏覽器 E2E | ✅ 已驗證 | E |
+| §2.3 | GAS Bridge 只限專題資料夾、Token 必填 | ✅ 程式＋測試（待重新部署） | T（driveBridgeGas）、ISSUE-008 |
+| §2.3 | audit_logs 不可改刪 | 🟡 契約測試 | T（SQL contract） |
+| §2.4 | 三視口 RWD | 🟡 desktop＋phone 已驗、tablet 未驗 | E |
+| §2.4 | 5 色票 × 亮暗 × 3 風格對比度 | ⬜ 未驗證 | — |
+| §2.5 | 自動化測試全數通過；混沌／資安測試 | ✅ | T（含 comprehensiveChaosSecurity） |
+| §2.5 | Kanban 拖拉、Recharts RWD 的 E2E | ⬜ 未涵蓋 | — |
+| §2.6 | 老師 Magic Link 路徑、組員手機實戰路徑 | ⬜ 需真機＋Live | — |
+| §2.1 | 學期範本複製、非工程組員會議精靈逐條指派 | ⬜ 未實作 | — |
+| §3 | 表單精靈「每張任務各自負責人／截止日」 | ⬜ 未實作（目前整批共用） | — |
+| §1.4 | 平面設計四大扣分點（Pill、品牌、字級、檢查器節奏） | 🟡 部分改善（TASK-005/006），需設計師複審 | B |
+
 ---
 
 ## 0. 核心檢討：為何「平面設計師的設計感」尚未真正實現？

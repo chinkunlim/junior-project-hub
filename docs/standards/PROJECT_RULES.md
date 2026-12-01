@@ -17,6 +17,10 @@
 - **Demo 與 Live 語意一致**：新增或修改資料欄位與操作時，`web/src/domain/types.ts`、`web/src/domain/migration.ts`、Demo adapter（`demo*.ts`）、Supabase adapter（`supabase*.ts`）與新的 `supabase/migrations/NNN_*.sql` 必須一起改，並補測試。
 - **資料庫結構唯一來源**：`supabase/migrations/`。只新增編號遞增的檔案，只能加欄位、加預設值、`CREATE ... IF NOT EXISTS`、`ON CONFLICT DO NOTHING`；禁止 `DROP TABLE`、清空資料或修改已上線的舊 migration。
 - **`audit_logs` 只增不改**：任何程式或 SQL 都不得 UPDATE / DELETE 稽核紀錄（由 RLS + Trigger 強制）。
+- **後端入口一律先驗證呼叫者**（ISSUE-008）：
+  - 新增或修改 Supabase Edge Function 時，第一步呼叫 `supabase/functions/_shared/callerAuth.ts` 的 `authorizeCaller`（anon key 不算授權）；寄信收件人必須經 `filterAllowedRecipients` 限定白名單；錯誤回應不得包含內部訊息。
+  - `gas/DriveBridge.gs` 必須維持「未設定 BRIDGE_TOKEN 就拒絕」與「只碰 FOLDER_ID 樹內檔案」。
+  - 聊天內容不得走 Realtime broadcast；任何新的 Realtime channel 若會帶個資（email、姓名），必須是 `private: true` 並有對應 `realtime.messages` policy（ADR-003）。
 - **前端只能用 anon key**：`service_role` key 只能出現在 `.env` 並由 `scripts/`（本機 CLI）或 Supabase Edge Functions 使用，絕不進 `web/`。
 
 ## 3. 和通用規範不同的例外（要寫理由）

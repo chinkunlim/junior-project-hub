@@ -2,8 +2,11 @@
  * @file Supabase Edge Function: send-notification.
  * Reads `email_automation_settings` from DB, dispatches transactional email via Resend API,
  * and logs results to `email_outbox` and `audit_logs`.
+ * Security: callers must be the service role or an active whitelisted member (the public anon key is rejected);
+ * recipients are limited to active whitelisted addresses; members can only send the templated task notice.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authorizeCaller, errorResponse, filterAllowedRecipients } from "../_shared/callerAuth.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -30,6 +33,7 @@ Deno.serve(async (req) => {
     const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const fromAddr = Deno.env.get("RESEND_FROM_EMAIL") ?? "onboarding@resend.dev";
     const supabase = createClient(supabaseUrl, serviceKey);
+    const caller = await authorizeCaller(req, supabase, { serviceRoleKey: serviceKey });
 
     const payload = await req.json();
     const { data: cfg } = await supabase.from("email_automation_settings").select("*").eq("id", "singleton").single();
@@ -39,17 +43,19 @@ Deno.serve(async (req) => {
       });
     }
 
-    const recipients: string[] = payload.recipients ?? payload.task?.assignees ?? [];
+    const recipients = await filterAllowedRecipients(supabase, payload.recipients ?? payload.task?.assignees ?? []);
     if (!recipients.length) {
       return new Response(JSON.stringify({ skipped: true, reason: "no_recipients" }), {
         headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
       });
     }
 
-    const subject = payload.subject || `${cfg.subject_prefix} 任務通知：${payload.task?.title ?? ""}`;
-    const body = payload.body || renderTemplate(cfg.template_body, {
+    // Only the scheduled job may send free-form text; members get the admin-configured template.
+    const custom = caller.kind === "service";
+    const subject = (custom && payload.subject) || `${cfg.subject_prefix} 任務通知：${String(payload.task?.title ?? "").slice(0, 200)}`;
+    const body = (custom && payload.body) || renderTemplate(cfg.template_body, {
       member_name: recipients.join("、"),
-      task_title: payload.task?.title ?? "",
+      task_title: String(payload.task?.title ?? "").slice(0, 200),
       due_date: payload.task?.due_date ?? "尚未設定",
     });
 
@@ -74,9 +80,6 @@ Deno.serve(async (req) => {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-    });
+    return errorResponse(err, CORS_HEADERS);
   }
 });

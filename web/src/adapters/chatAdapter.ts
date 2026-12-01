@@ -23,9 +23,8 @@ export interface TeamChatController {
 }
 
 interface RealtimeChatChannel {
-  on: (type: string, filter: Record<string, unknown>, cb: (payload: { payload?: unknown }) => void) => RealtimeChatChannel;
+  on: (type: string, filter: Record<string, unknown>, cb: (payload: { new?: Record<string, unknown> }) => void) => RealtimeChatChannel;
   subscribe: (cb?: (status: string) => void) => RealtimeChatChannel;
-  send: (payload: { type: string; event: string; payload: unknown }) => Promise<unknown>;
   unsubscribe: () => Promise<unknown>;
 }
 
@@ -345,18 +344,23 @@ async function fetchSupabaseChatData(client: SupabaseLikeChatClient): Promise<{ 
 type SupabaseChatChannel = ReturnType<SupabaseLikeChatClient["channel"]>;
 
 /**
- * Open (or reuse) the team chat Realtime channel and route broadcasts into state.
+ * Open (or reuse) the team chat Realtime channel. Messages and rooms arrive as RLS-filtered `postgres_changes`
+ * (each client only receives rows its SELECT policy allows), never as public broadcast payloads.
  * @param client Authenticated SupabaseClient instance.
  * @param state Chat state receiving remote messages and rooms.
  * @returns The Realtime channel.
  */
 function joinSupabaseChatChannel(client: SupabaseLikeChatClient, state: ChatState): SupabaseChatChannel {
-  const ch = client.channel(CHAT_CHANNEL_NAME, { config: { broadcast: { self: false } } });
+  const ch = client.channel(CHAT_CHANNEL_NAME);
   const status = (ch as unknown as { state?: string }).state;
   if (status === "joined" || status === "joining") return ch;
   ch
-    .on("broadcast", { event: "chat_message" }, ({ payload }) => { if (payload) void mergeAndEmit(state, { messages: [payload as ChatMessage] }); })
-    .on("broadcast", { event: "chat_room" }, ({ payload }) => { if (payload) void mergeAndEmit(state, { rooms: [payload as ChatRoom] }); })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, ({ new: row }) => {
+      if (row?.id) void mergeAndEmit(state, { messages: [row as unknown as ChatMessage] });
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "chat_rooms" }, ({ new: row }) => {
+      if (row?.id) void mergeAndEmit(state, { rooms: [row as unknown as ChatRoom] });
+    })
     .subscribe((s) => { if (s === "SUBSCRIBED") logger.info("Supabase Realtime team chat subscribed"); });
   return ch;
 }
@@ -387,7 +391,6 @@ async function persistChatRow(client: SupabaseLikeChatClient, table: "chat_messa
  */
 function createSupabaseChatController(client: SupabaseLikeChatClient): TeamChatController {
   const state = createChatState([ALL_TEAM_ROOM], []);
-  let channel: SupabaseChatChannel | null = null;
   return {
     async loadInitial(key) {
       state.activeKey = key;
@@ -399,20 +402,18 @@ function createSupabaseChatController(client: SupabaseLikeChatClient): TeamChatC
       state.activeKey = key;
       const sealed = await sealChatMessage(message, key);
       await mergeAndEmit(state, { messages: [sealed] });
-      if (channel) await channel.send({ type: "broadcast", event: "chat_message", payload: sealed });
+      // Delivery to other members happens through the RLS-protected insert (postgres_changes), not broadcast.
       await persistChatRow(client, "chat_messages", sealed);
       return unsealChatMessage(sealed, key);
     },
     async saveRoom(room) {
       state.rooms = mergeChatRooms(state.rooms, [room]);
-      if (channel) await channel.send({ type: "broadcast", event: "chat_room", payload: room });
       await persistChatRow(client, "chat_rooms", room);
     },
     subscribe(key, listener) {
       addListener(state, key, listener);
       const ch = joinSupabaseChatChannel(client, state);
-      channel = ch;
-      return () => { state.listeners.delete(listener); if (channel === ch) channel = null; void ch.unsubscribe(); };
+      return () => { state.listeners.delete(listener); void ch.unsubscribe(); };
     },
   };
 }

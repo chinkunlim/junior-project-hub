@@ -11,6 +11,8 @@
    - **依檔名順序**執行 [`supabase/migrations/`](../supabase/migrations/) 內的所有檔案：`001_init.sql`（資料表、RLS、Trigger、預設資料）→ `002_*.sql` → … → 最新一號。
    - 已經上線的專案更新時，只要執行比上次多出來的新編號檔案即可；每個 migration 都可重複執行、不會刪除既有資料。
    - `supabase/migrations/` 是資料庫結構的**唯一來源**，不要另外維護 schema 副本。
+   - ⚠️ `013_chat_presence_privacy.sql` 要**在部署新版網頁之前**執行，否則在線成員列會無法連線。
+4. **關閉公開註冊**：Authentication → Sign In / Providers → 關閉「Allow new users to sign up」。成員一律由 Admin 在網頁白名單加入，並由你在 Authentication → Users 邀請或建立帳號。
 3. 所有 `INSERT` 皆使用 `ON CONFLICT DO NOTHING`，重複執行不會覆蓋既有的組員設定與資料。
 
 ### 開啟指導老師（`advisor`）免密碼 Magic Link 與白名單登入
@@ -41,7 +43,8 @@ supabase functions deploy check-due-reminders
 2. 前往 [Google Apps Script](https://script.google.com) 新增專案，貼入 [`gas/DriveBridge.gs`](../gas/DriveBridge.gs) 全部內容。
 3. 至 **專案設定 → 指令碼屬性** 新增：
    - `FOLDER_ID`：貼入 Google Drive 資料夾 ID
-   - `BRIDGE_TOKEN`：自訂一組驗證密鑰（選填，建議填寫）
+   - `BRIDGE_TOKEN`：**必填**，至少 16 個隨機字元（例如密碼產生器產生的字串）。沒有設定時橋接器會拒絕所有請求；同一組值填到網頁「Admin 設定 → 專案設定 → GAS Bridge Token」。
+   - 預覽只允許 `FOLDER_ID` 資料夾（含子資料夾）內的檔案，其他雲端硬碟檔案一律拒絕。
 4. 點擊右上角 **部署 → 新增部署作業 → 網頁應用程式**：
    - 執行身分：**我**
    - 誰可以存取：**所有人**

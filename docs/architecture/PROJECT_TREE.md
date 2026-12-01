@@ -20,6 +20,7 @@ junior-project-hub/
 │   │   ├── update_framework.py
 │   │   └── update_tree.py
 │   ├── handoff/                            # [交接紀錄] 頂部即時狀態看板 + 歷史交接時間軸，開工前必讀
+│   │   ├── ARCHIVE.md                      # [歷史交接歸檔] 超過 20 筆之舊交接紀錄自動歸檔
 │   │   └── LATEST.md                       # [即時交接看板] 目前分支、進行中/待接手任務、已完成與待辦事項
 │   ├── hooks/                              # [版本控管的 git hooks] 由 core.hooksPath 啟用（pre-commit、pre-push）
 │   │   ├── graphify-refresh.sh
@@ -71,7 +72,9 @@ junior-project-hub/
 │   │   ├── TASK-005-spec-002.json
 │   │   ├── TASK-006-multi-role-audit-report.json
 │   │   ├── TASK-007-checklist.md
-│   │   └── TASK-007-run-migration-012-realtime-publi.json
+│   │   ├── TASK-007-run-migration-012-realtime-publi.json
+│   │   ├── TASK-008-checklist.md
+│   │   └── TASK-008-deploy-issue-008-security-fixes-.json
 │   ├── framework.lock                      # [框架鎖定檔] 框架版本與檔案雜湊，供 update_framework 判斷是否被修改
 │   └── project.toml                        # [專案設定・各專案自訂] 語言、分層、品質門檻、指令、業務規則
 ├── .cursor/                                # [Agent 轉接] Cursor 規則 (自動產生)
@@ -93,6 +96,9 @@ junior-project-hub/
 │   ├── adr/                                # [架構決策庫] 一決定一檔案
 │   │   ├── 001-dual-mode-ghpages-supabase.md
 │   │   ├── 002-quote-notes-replace-pdf-highlights.md
+│   │   ├── 003-chat-via-rls-postgres-changes.md
+│   │   ├── 004-playwright-browser-smoke-tests.md
+│   │   ├── 005-line-discord-push-deferred.md
 │   │   ├── _TEMPLATE.md                    # ADR 範本 (tracker_cli 會套用)
 │   │   └── DECISIONS.md                    # 架構決策總表
 │   ├── architecture/                       # [系統架構與資料模型]
@@ -110,6 +116,7 @@ junior-project-hub/
 │   │   ├── 005-slow-mobile-first-load.md
 │   │   ├── 006-setup-doc-skips-migrations.md
 │   │   ├── 007-realtime-sync-gaps.md
+│   │   ├── 008-backend-access-hardening.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
@@ -151,6 +158,8 @@ junior-project-hub/
 │   │   └── TESTING_AND_QUALITY.md          # 測試金字塔與 DoD 驗收清單
 │   ├── SUPABASE_SETUP.md
 │   └── TEMPLATE_FEEDBACK.md
+├── e2e/
+│   └── smoke.spec.ts
 ├── gas/
 │   └── DriveBridge.gs
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
@@ -165,6 +174,8 @@ junior-project-hub/
 │       └── logger.js
 ├── supabase/
 │   ├── functions/
+│   │   ├── _shared/
+│   │   │   └── callerAuth.ts
 │   │   ├── check-due-reminders/
 │   │   │   └── index.ts
 │   │   └── send-notification/
@@ -181,11 +192,14 @@ junior-project-hub/
 │       ├── 009_phase_checklists_manage_rls.sql
 │       ├── 010_phase_checklists_order.sql
 │       ├── 011_resource_annotations.sql
-│       └── 012_realtime_publication.sql
+│       ├── 012_realtime_publication.sql
+│       └── 013_chat_presence_privacy.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
 │   ├── actionResult.test.mjs
 │   ├── chatAndAvatars.test.mjs
 │   ├── comprehensiveChaosSecurity.test.mjs
+│   ├── driveBridgeGas.test.mjs
+│   ├── edgeFunctionAuth.test.mjs
 │   ├── environmentGuard.test.js
 │   ├── googleFonts.test.mjs
 │   ├── hubDomain.test.js
@@ -260,6 +274,7 @@ junior-project-hub/
 │   │   │   ├── presence.ts
 │   │   │   ├── publishBundle.ts
 │   │   │   ├── reports.ts
+│   │   │   ├── taskLabels.ts
 │   │   │   └── types.ts
 │   │   ├── ui/
 │   │   │   ├── components/
@@ -355,6 +370,7 @@ junior-project-hub/
 ├── CLAUDE.md                               # [Agent 轉接檔] Claude Code 入口，匯入 AGENTS.md (自動產生)
 ├── GEMINI.md                               # [Agent 轉接檔] Gemini CLI 入口，指向 AGENTS.md (自動產生)
 ├── package.json                            # [Node 設定] 版本、scripts、packageManager (pnpm 版本)
+├── playwright.config.ts
 ├── README.md                               # [唯一 README] 專案入口、快速開始與文件索引
 ├── tsconfig.json
 └── vite.config.ts

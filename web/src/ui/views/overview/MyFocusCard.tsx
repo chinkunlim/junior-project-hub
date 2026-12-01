@@ -55,13 +55,13 @@ export function MyFocusCard(props: {
               <button
                 key={t.id}
                 type="button"
-                className="subcard stack"
+                className={`subcard stack${overdue ? " focus-overdue" : ""}`}
                 style={{ textAlign: "left", cursor: "pointer", gap: 4 }}
                 onClick={() => props.onOpenTask(t.id)}
               >
                 <div style={{ fontWeight: 700, fontSize: 13.5 }}>{t.title}</div>
                 <div className="small muted mono">
-                  {t.due_date ? `截止 ${t.due_date}` : "未設定截止日"}{overdue ? " · 已逾期" : ""}{t.blocked ? " · 卡關中" : ""}
+                  {t.due_date ? `截止 ${t.due_date}` : "未設定截止日"}{overdue ? <strong className="focus-overdue-tag"> · 已逾期</strong> : ""}{t.blocked ? " · 卡關中" : ""}
                 </div>
               </button>
             );

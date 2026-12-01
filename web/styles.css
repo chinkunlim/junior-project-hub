@@ -232,6 +232,9 @@ html[data-style="editorial"] .h2, html[data-style="editorial"] .brand-title, htm
   .continue { grid-template-columns: minmax(0, 1fr); }
   .big-ring-wrap { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .input, .select, .textarea { font-size: 16px; }
+  /* Phones: keep the greeting compact so My Focus is reachable; 12px floor for small labels. */
+  .monster-roster-strip, .greeting-bar .quote-line { display: none; }
+  .eyebrow { font-size: 12px; }
 }
 @media (pointer: coarse) { button, input, select, textarea, a { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -572,3 +575,10 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   font-size: 12px;
   color: var(--muted);
 }
+
+/* My Focus: overdue tasks stand out like the Kanban's red cards. */
+.focus-overdue { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
+.focus-overdue-tag { color: var(--danger); font-weight: 700; }
+/* Keyboard shortcut hint is meaningless on touch screens. */
+.kbd-hint { margin-left: 4px; font: inherit; opacity: .7; }
+@media (pointer: coarse) { .kbd-hint { display: none; } }

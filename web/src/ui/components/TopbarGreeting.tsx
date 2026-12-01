@@ -106,7 +106,7 @@ export function TopbarGreeting(props: {
         </div>
         <div className="actions">
           <PresenceBar peers={props.onlinePeers} selfEmail={props.user.email} />
-          <button type="button" className="btn btn-ghost btn-sm" aria-label="全域快速搜尋" onClick={props.onOpenSearch}><Icon name="search" />搜尋 ⌘K</button>
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="全域快速搜尋" onClick={props.onOpenSearch}><Icon name="search" />搜尋<kbd className="kbd-hint">⌘K</kbd></button>
           <button type="button" className="btn btn-ghost btn-sm" aria-label="開啟個人通知" onClick={props.onOpenNotifications}>
             <Icon name="bell" />通知{props.unreadNotificationCount > 0 ? <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>{props.unreadNotificationCount}</span> : null}
           </button>
