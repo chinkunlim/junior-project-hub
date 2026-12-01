@@ -8,8 +8,9 @@
 
 1. 前往 [Supabase](https://supabase.com) 建立免費專案（Region 建議選 `ap-northeast-1` 東京或 `ap-southeast-1` 新加坡）。
 2. 打開左側 **SQL Editor → New Query**，依序貼入並執行：
-   - 直接執行完整初始檔：[`supabase/migrations/001_init.sql`](../supabase/migrations/001_init.sql)
-   - 或分別執行 [`schema.sql`](../supabase/schema.sql) → [`rls.sql`](../supabase/rls.sql) → [`triggers.sql`](../supabase/triggers.sql) → [`seed.sql`](../supabase/seed.sql)。
+   - **依檔名順序**執行 [`supabase/migrations/`](../supabase/migrations/) 內的所有檔案：`001_init.sql`（資料表、RLS、Trigger、預設資料）→ `002_*.sql` → … → 最新一號。
+   - 已經上線的專案更新時，只要執行比上次多出來的新編號檔案即可；每個 migration 都可重複執行、不會刪除既有資料。
+   - `supabase/migrations/` 是資料庫結構的**唯一來源**，不要另外維護 schema 副本。
 3. 所有 `INSERT` 皆使用 `ON CONFLICT DO NOTHING`，重複執行不會覆蓋既有的組員設定與資料。
 
 ### 開啟指導老師（`advisor`）免密碼 Magic Link 與白名單登入

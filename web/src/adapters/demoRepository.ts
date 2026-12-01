@@ -2,140 +2,25 @@
  * @file Full offline-capable DemoRepository backed by versioned localStorage and seed/project-seed.json.
  */
 import { createLogger } from "../config/logger.ts";
-import { CURRENT_SCHEMA_VERSION, migrateHubDataset, validateImportPayload } from "../domain/migration.ts";
+import { migrateHubDataset, validateImportPayload } from "../domain/migration.ts";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
-import type {
-  AllowedEmail, Announcement, AuthSession, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates,
-  HubDataset, MeetingNote, MemberProfile, PermissionMap, ProjectSettings, ReportAutomationSettings, ResourceItem,
-  RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive,
-} from "../domain/types.ts";
-import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist, applyWhitelistLogin } from "./demoAdminActions.ts";
-import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyManagePhaseChecklist, applyModifyAnnouncement, applyReorderPhaseChecklist, applyReorderPhases, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdateDiscussion, applyUpdatePhaseDetails, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
+import type { AllowedEmail, Announcement, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates, HubDataset, MeetingNote, PermissionMap, ProjectSettings, ReportAutomationSettings, ResourceItem, RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive } from "../domain/types.ts";
+import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist } from "./demoAdminActions.ts";
+import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyModifyAnnouncement, applyUpdateDiscussion, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
 import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
+import { applyManagePhaseChecklist, applyReorderPhaseChecklist, applyReorderPhases, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdatePhaseDetails } from "./demoPhaseActions.ts";
+import { DemoRepositoryCore } from "./demoRepositoryCore.ts";
 import { applyAddTaskComment, applyCreateTask, applyDeleteTask, applyUpdateTask } from "./demoTaskActions.ts";
-import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceAnnotationInput, CreateResourceInput, CreateTaskInput, HubRepository, LoginInput, StorageLike, UpdateResourceAnnotationInput } from "./repository.ts";
-import { buildInitialDemoDataset, DEFAULT_USER_PREFS } from "./seedBuilder.ts";
+import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceAnnotationInput, CreateResourceInput, CreateTaskInput, HubRepository, UpdateResourceAnnotationInput } from "./repository.ts";
+import { DEFAULT_USER_PREFS } from "./seedBuilder.ts";
 
 const logger = createLogger("adapters/demoRepository");
-const DATA_KEY = "jph_demo_data_v1";
-const SESSION_KEY = "jph_demo_session_v1";
-
-/**
- * Resolve browser localStorage safely when running in Node tests vs browser.
- * @param override Optional injected storage implementation.
- * @returns StorageLike implementation.
- */
-function resolveStorage(override?: StorageLike): StorageLike {
-  if (override) return override;
-  if (typeof localStorage !== "undefined") return localStorage;
-  const mem = new Map<string, string>();
-  return { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) };
-}
 
 /**
  * Complete Demo Mode repository persisting to versioned localStorage without touching code files.
  */
-export class DemoRepository implements HubRepository {
-  readonly mode = "demo" as const;
-  private readonly storage: StorageLike;
-  private readonly defaults: HubDataset;
-  private dataset: HubDataset;
-  private currentUserEmail: string | null;
-  private authMethod: AuthSession["auth_method"];
-
-  /**
-   * Initialize DemoRepository from storage (migrating older schemas non-destructively).
-   * @param options Seed JSON payload and optional StorageLike instance for tests.
-   */
-  constructor(options: { readonly seed: Record<string, unknown>; readonly storage?: StorageLike }) {
-    this.storage = resolveStorage(options.storage);
-    this.defaults = buildInitialDemoDataset(options.seed);
-    this.dataset = this.loadOrInitDataset();
-    this.currentUserEmail = this.storage.getItem(SESSION_KEY);
-    this.authMethod = "demo_switch";
-    logger.info("DemoRepository initialized");
-  }
-
-  /**
-   * Load persisted Demo dataset from storage and apply non-destructive schema migration.
-   * @returns Migrated HubDataset.
-   */
-  private loadOrInitDataset(): HubDataset {
-    const raw = this.storage.getItem(DATA_KEY);
-    if (!raw) {
-      this.storage.setItem(DATA_KEY, JSON.stringify(this.defaults));
-      return this.defaults;
-    }
-    try {
-      const migrated = migrateHubDataset(JSON.parse(raw) as unknown, this.defaults);
-      if (migrated.schema_version !== CURRENT_SCHEMA_VERSION || raw.length < 10) this.storage.setItem(DATA_KEY, JSON.stringify(migrated));
-      return migrated;
-    } catch {
-      logger.warn("failed to parse stored demo dataset; keeping defaults");
-      return this.defaults;
-    }
-  }
-
-  /**
-   * Persist updated dataset snapshot to versioned localStorage.
-   * @param next Next HubDataset state.
-   * @returns Persisted HubDataset.
-   */
-  private save(next: HubDataset): HubDataset {
-    this.dataset = next;
-    this.storage.setItem(DATA_KEY, JSON.stringify(next));
-    return next;
-  }
-
-  /**
-   * Look up currently signed-in active member profile.
-   * @returns Active MemberProfile or null.
-   */
-  private actor(): MemberProfile | null {
-    if (!this.currentUserEmail) return null;
-    return this.dataset.member_profiles.find((m) => m.email.toLowerCase() === this.currentUserEmail?.toLowerCase() && m.is_active) ?? null;
-  }
-
-  /**
-   * Ensure a signed-in active member exists before executing mutations.
-   * @returns Authenticated MemberProfile.
-   */
-  private requireActor(): MemberProfile {
-    const actor = this.actor();
-    if (!actor) throw new Error("請先登入。");
-    return actor;
-  }
-
-  /**
-   * Retrieve active authenticated session if present and still whitelisted.
-   * @returns AuthSession or null.
-   */
-  async getSession(): Promise<AuthSession | null> {
-    const user = this.actor();
-    return user ? { user, mode: "demo", auth_method: this.authMethod } : null;
-  }
-
-  /**
-   * Authenticate against `allowed_emails` whitelist (supporting member & advisor Magic Link).
-   * @param input Login email and optional auth method.
-   * @returns Active AuthSession.
-   */
-  async login(input: LoginInput): Promise<AuthSession> {
-    this.authMethod = input.method ?? "demo_switch"; const { next, profile } = applyWhitelistLogin(this.dataset, input.email, this.authMethod);
-    this.currentUserEmail = profile.email; this.storage.setItem(SESSION_KEY, profile.email); this.save(next);
-    return { user: profile, mode: "demo", auth_method: this.authMethod };
-  }
-
-  /** Sign out current Demo actor. */
-  async logout(): Promise<void> { this.currentUserEmail = null; this.storage.removeItem(SESSION_KEY); }
-
-  /**
-   * Return current dataset snapshot.
-   * @returns HubDataset snapshot.
-   */
-  async getDataset(): Promise<HubDataset> { return this.dataset; }
-
+export class DemoRepository extends DemoRepositoryCore implements HubRepository {
   /**
    * Create a new task, queue assignment email, and append audit log.
    * @param input Task fields.
@@ -442,22 +327,6 @@ export class DemoRepository implements HubRepository {
   async submitAdvisorReview(entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string): Promise<void> { this.save(applyAdvisorReview(this.dataset, this.requireActor(), entity, id, status, note)); }
 
   /**
-   * Subscribe to cross-tab storage updates in Demo Mode.
-   * @param onChange Callback invoked when local storage changes.
-   * @returns Cleanup unsubscribe callback.
-   */
-  subscribeChanges(onChange: () => void): () => void {
-    if (typeof window === "undefined") return () => {};
-    /**
-     * Reload local demo dataset when another browser tab writes to localStorage.
-     * @param e Browser storage change event.
-     */
-    const onStorage = (e: StorageEvent) => { if (e.key === DATA_KEY) { this.dataset = this.loadOrInitDataset(); onChange(); } };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }
-
-  /**
    * Add a whitelisted email & profile.
    * @param entry Whitelist entry fields.
    */
@@ -569,6 +438,7 @@ export class DemoRepository implements HubRepository {
   async importDatasetJson(jsonText: string): Promise<HubDataset> {
     const actor = requirePerm(this.actor(), "settings.manage", "匯入資料備份");
     const migrated = migrateHubDataset(validateImportPayload(jsonText), this.defaults);
+    logger.info("demo dataset import applied", { tasks: migrated.tasks.length });
     return this.save(appendAudit(migrated, actor, { module: "settings", action: "update", target_id: "backup_import", target_title: "JSON 匯入", before_data: null, after_data: { task_count: migrated.tasks.length }, summary: "匯入並套用完整 JSON 專案備份" }));
   }
 
@@ -576,5 +446,5 @@ export class DemoRepository implements HubRepository {
    * Reset Demo storage back to seed baseline.
    * @returns Fresh HubDataset.
    */
-  async resetDemoDataset(): Promise<HubDataset> { return this.save(this.defaults); }
+  async resetDemoDataset(): Promise<HubDataset> { logger.info("demo dataset reset to seed baseline"); return this.save(this.defaults); }
 }

@@ -2,11 +2,11 @@
  * @file Logging shared by every module, built for tracing one run.
  *
  * Every line looks like
- *   2026-10-20T09:15:02.481Z INFO    [3f9a1c2e] services/greeting - greeting user=Ann
+ *   2026-10-20T09:15:02.481Z INFO    [3f9a1c2e] scripts/publish_meeting - publish start
  * Console output goes to stderr (stdout stays for the program's real output). After
  * `setupLogging(config)` with `logToFile`, lines are also appended to `<DATA_DIR>/logs/app.log`
  * and WARNING and above to `errors.log` (outside the project). Uncaught errors are logged too.
- * Each module creates its own logger: `const logger = createLogger("services/greeting");`
+ * Each module creates its own logger: `const logger = createLogger("scripts/publish_meeting");`
  */
 import { appendFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -38,7 +38,7 @@ function write(level, name, message) {
 
 /**
  * Create a module logger.
- * @param {string} name Module name shown on every line, e.g. "services/greeting".
+ * @param {string} name Module name shown on every line, e.g. "scripts/publish_meeting".
  * @returns {{debug: Function, info: Function, warn: Function, error: Function}} Frozen logger.
  */
 export function createLogger(name) {

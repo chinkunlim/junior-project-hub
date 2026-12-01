@@ -10,7 +10,8 @@ import type { HubDataset, MemberProfile, ScheduleEvent } from "../../../domain/t
 import { Icon } from "../../components/Icons.tsx";
 import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SegmentedControl } from "../../components/SegmentedControl.tsx";
-import { AdvisorMeetingPanel, ScheduleCreateModal } from "./AdvisorMeetingPanel.tsx";
+import { AdvisorMeetingPanel } from "./AdvisorMeetingPanel.tsx";
+import { ScheduleCreateModal } from "./ScheduleCreateModal.tsx";
 import { ScheduleGcalPanel, ScheduleMonthlyPanel, ScheduleWeeklyPanel } from "./ScheduleCalendarPanels.tsx";
 import { ScheduleGanttPanel } from "./ScheduleGantt.tsx";
 

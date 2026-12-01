@@ -106,6 +106,7 @@ junior-project-hub/
 │   │   ├── 003-ios-drive-preview-and-pdfjs-scale.md
 │   │   ├── 004-note-draft-lost-on-save-failure.md
 │   │   ├── 005-slow-mobile-first-load.md
+│   │   ├── 006-setup-doc-skips-migrations.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
@@ -156,44 +157,33 @@ junior-project-hub/
 ├── seed/
 │   └── project-seed.json
 ├── src/                                    # 【核心原始碼層】分層與依賴方向定義於 .agents/project.toml
-│   ├── config/                             # [設定層] 唯一允許讀取環境變數的模組、logging 設定
-│   │   ├── index.js
-│   │   └── logger.js
-│   ├── domain/                             # [領域層] 資料型別與領域錯誤，沒有 I/O
-│   │   └── greeting.js
-│   ├── entrypoints/                        # [入口層] CLI、HTTP 路由、排程：驗證輸入、組裝依賴
-│   │   └── cli.js
-│   └── services/                           # [業務層] 業務流程與規則，不直接做 I/O
-│       └── greetingService.js
+│   └── config/                             # [設定層] 唯一允許讀取環境變數的模組、logging 設定
+│       ├── index.js
+│       └── logger.js
 ├── supabase/
 │   ├── functions/
 │   │   ├── check-due-reminders/
 │   │   │   └── index.ts
 │   │   └── send-notification/
 │   │       └── index.ts
-│   ├── migrations/
-│   │   ├── 001_init.sql
-│   │   ├── 002_phase_early_start.sql
-│   │   ├── 003_soft_delete_archive.sql
-│   │   ├── 004_discussion_phase_link.sql
-│   │   ├── 005_collaboration_enhancements.sql
-│   │   ├── 006_rls_rpc_and_locks.sql
-│   │   ├── 007_atomic_bundle_rpc.sql
-│   │   ├── 008_team_chat_and_avatars.sql
-│   │   ├── 009_phase_checklists_manage_rls.sql
-│   │   ├── 010_phase_checklists_order.sql
-│   │   └── 011_resource_annotations.sql
-│   ├── rls.sql
-│   ├── schema.sql
-│   ├── seed.sql
-│   └── triggers.sql
+│   └── migrations/
+│       ├── 001_init.sql
+│       ├── 002_phase_early_start.sql
+│       ├── 003_soft_delete_archive.sql
+│       ├── 004_discussion_phase_link.sql
+│       ├── 005_collaboration_enhancements.sql
+│       ├── 006_rls_rpc_and_locks.sql
+│       ├── 007_atomic_bundle_rpc.sql
+│       ├── 008_team_chat_and_avatars.sql
+│       ├── 009_phase_checklists_manage_rls.sql
+│       ├── 010_phase_checklists_order.sql
+│       └── 011_resource_annotations.sql
 ├── test/                                   # 【測試層】單元、整合、端對端測試與靜態樣本
 │   ├── actionResult.test.mjs
 │   ├── chatAndAvatars.test.mjs
 │   ├── comprehensiveChaosSecurity.test.mjs
 │   ├── environmentGuard.test.js
 │   ├── googleFonts.test.mjs
-│   ├── greeting.test.js
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
 │   ├── pdfAnnotations.test.mjs
@@ -224,7 +214,9 @@ junior-project-hub/
 │   │   │   ├── demoCollabExtras.ts
 │   │   │   ├── demoFixtures.ts
 │   │   │   ├── demoMutations.ts
+│   │   │   ├── demoPhaseActions.ts
 │   │   │   ├── demoRepository.ts
+│   │   │   ├── demoRepositoryCore.ts
 │   │   │   ├── demoTaskActions.ts
 │   │   │   ├── driveBridge.ts
 │   │   │   ├── presenceAdapter.ts
@@ -232,7 +224,8 @@ junior-project-hub/
 │   │   │   ├── seedBuilder.ts
 │   │   │   ├── supabaseCollabHelpers.ts
 │   │   │   ├── supabaseLoader.ts
-│   │   │   └── supabaseRepository.ts
+│   │   │   ├── supabaseRepository.ts
+│   │   │   └── supabaseRepositoryCore.ts
 │   │   ├── config/
 │   │   │   ├── env.ts
 │   │   │   └── logger.ts
@@ -325,7 +318,10 @@ junior-project-hub/
 │   │   │       ├── schedule/
 │   │   │       │   ├── AdvisorMeetingPanel.tsx
 │   │   │       │   ├── PhaseDiscussionBox.tsx
+│   │   │       │   ├── PhaseExpandedBody.tsx
 │   │   │       │   ├── ScheduleCalendarPanels.tsx
+│   │   │       │   ├── ScheduleCreateModal.tsx
+│   │   │       │   ├── scheduleEventTypes.ts
 │   │   │       │   ├── ScheduleGantt.tsx
 │   │   │       │   └── ScheduleView.tsx
 │   │   │       └── tasks/

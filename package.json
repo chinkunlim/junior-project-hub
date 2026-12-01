@@ -14,8 +14,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "publish:meeting": "node scripts/publish_meeting.mjs",
-    "start": "node src/entrypoints/cli.js"
+    "publish:meeting": "node scripts/publish_meeting.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

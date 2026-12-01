@@ -8,3 +8,6 @@
 
 | 日期 | 建議 | 來源（對話 / 任務） | 狀態 |
 |---|---|---|---|
+| 2026-12-01 | 母版 AGENTS.md 新增核心規則 16 時沒有提升 FRAMEWORK_VERSION（仍是 3.6.0），`agentctl update` 只能以「規則漂移」提示、無法自動同步；建議新增/修改核心規則時一併升版，或讓 update 自動補上缺少的規則編號。 | junior-project-hub 合規檢查 | 待決定 |
+| 2026-12-01 | code-review-guard 沒有抓到缺少 JSDoc 的 TS 匯出函式（`demoCollabActions.ts` 的 `applyManagePhaseChecklist`，多行參數簽章）；另外把單行 `const f = (): T => ...` 箭頭函式的長度誤算到下一個函式為止。建議修正 TS 函式偵測。 | junior-project-hub 合規檢查 | 待決定 |
+| 2026-12-01 | `[Surgical]` 刪除註解檢查只看 `git diff HEAD`，把「搬到新檔案（尚未 track）」的註解算成刪除；建議同時計入新增檔案的註解（或 `git add -N` 後比較淨值）。 | junior-project-hub 合規檢查 | 待決定 |

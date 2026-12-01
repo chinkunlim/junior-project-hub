@@ -52,7 +52,7 @@
 ### 2.2 系統程式與數據嚴格分離（無痛更新架構）
 為確保未來更新或擴充網頁程式碼時，**絕對不會覆蓋、重置或遺失既有專案數據**：
 1. **程式碼與資料庫完全解耦**：GitHub 倉庫與 GitHub Pages 僅存放純前端程式與靜態建置產物；正式協作資料、白名單、權限與稽核日誌全數存放在外部獨立的 Supabase PostgreSQL 資料庫，推送新版程式碼不會觸動任何線上資料。
-2. **向後相容增量遷移（Non-destructive Migrations）**：所有資料庫結構升級皆透過 `supabase/migrations/001_init.sql`、`002_*.sql` 增量執行（只許新增欄位或設定安全預設值，禁止 `DROP TABLE` 或清空既有表格）；初始腳本 `seed.sql` 全面加上 `ON CONFLICT DO NOTHING`，重複執行不覆蓋既有管理員設定與資料。
+2. **向後相容增量遷移（Non-destructive Migrations）**：所有資料庫結構升級皆透過 `supabase/migrations/001_init.sql`、`002_*.sql` 增量執行（只許新增欄位或設定安全預設值，禁止 `DROP TABLE` 或清空既有表格）；初始腳本 `001_init.sql` 的 seed 段落全面加上 `ON CONFLICT DO NOTHING`，重複執行不覆蓋既有管理員設定與資料。
 3. **Demo 版資料隔離與自動遷移**：Demo 模式的資料儲存於獨立版本化的 `localStorage` 命名空間（與程式 Bundle 完全分離），程式碼更新時若遇到新增欄位，會由 Schema Migrator 自動補齊預設欄位，不覆蓋使用者在 Demo 中已輸入的任務與設定；同時提供「匯出全部資料 (JSON)」與「匯入還原」按鈕。
 4. **本機開發測試隔離**：所有本機開發測試日誌與暫存樣本統一寫入 `.env` 指定的外部 `DATA_DIR`，不混入專案原始碼目錄。
 
@@ -169,7 +169,7 @@
 
 ### 4.2 隨專案交付的整合腳本與文件（增量遷移不覆蓋既有數據）
 - `supabase/migrations/001_init.sql`（及後續向後相容增量遷移檔 `002_*.sql`，更新程式不破壞既有資料表）。
-- `supabase/schema.sql` / `supabase/rls.sql` / `supabase/triggers.sql` / `supabase/seed.sql`（採 `ON CONFLICT DO NOTHING`）。
+- `supabase/migrations/001_init.sql`（資料表、RLS、Trigger、Seed，採 `ON CONFLICT DO NOTHING`）與後續增量 `NNN_*.sql`。
 - `supabase/functions/send-notification/index.ts` & `supabase/functions/check-due-reminders/index.ts`（涵蓋任務到期、Meeting 提醒與日報／週報自動彙整寄出）。
 - `gas/DriveBridge.gs`：約 30 行的 Google Apps Script，負責讀取指定 Google Drive 資料夾檔案清單與接收網頁上傳。
 - `scripts/publish_meeting.mjs` & `docs/meetings/`：預留給 Antigravity 一鍵發佈開會紀錄（同步寫入資料庫 `meeting_notes`、轉換待辦任務與歸檔 Markdown）。

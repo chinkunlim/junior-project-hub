@@ -5,16 +5,28 @@
 
 ## 1. 領域知識與術語
 
-- （例）「文獻」指學術論文 PDF；「書籍」指教科書 PDF / EPUB。
+- **專題**：東華大學諮臨系大三專題《腦中的小怪獸製造所》，使用者為 6 位組員與指導老師。
+- **角色**：`admin`（管理員）、`member`（組員）、`advisor`（指導老師，Magic Link 免密碼登入、以檢視與回饋為主）。
+- **Demo Mode / Live Mode**：沒有 `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` 時是 Demo Mode（資料存在瀏覽器 `localStorage`，從 `seed/project-seed.json` 初始化）；有金鑰時是 Live Mode（Supabase）。見 ADR-001。
+- **階段 (phase)**、**任務 (task)**、**討論 (discussion)**、**資源 (resource)**、**引用筆記 (resource_annotations)**：對應 `web/src/domain/types.ts` 的型別。
 
 ## 2. 本專案特有的規則
 
-- （例）所有呼叫本機 Ollama 的程式，都要先通過硬體檢查（RAM / 電池）。
+- **程式碼位置**：網頁程式全在 `web/src/`，分層為 `ui`（入口/畫面）→ `adapters` → `domain` → `config`；`ui` 與 `domain` 不可直接建立 Supabase client 或讀環境變數，資料一律經 `HubRepository`（`web/src/adapters/repository.ts`）。
+- **根目錄 `src/`** 只放 Node 腳本共用的 `config/`（`.env` 讀取與 logger），給 `scripts/publish_*.mjs` 使用；不要在這裡放網頁邏輯。
+- **Demo 與 Live 語意一致**：新增或修改資料欄位與操作時，`web/src/domain/types.ts`、`web/src/domain/migration.ts`、Demo adapter（`demo*.ts`）、Supabase adapter（`supabase*.ts`）與新的 `supabase/migrations/NNN_*.sql` 必須一起改，並補測試。
+- **資料庫結構唯一來源**：`supabase/migrations/`。只新增編號遞增的檔案，只能加欄位、加預設值、`CREATE ... IF NOT EXISTS`、`ON CONFLICT DO NOTHING`；禁止 `DROP TABLE`、清空資料或修改已上線的舊 migration。
+- **`audit_logs` 只增不改**：任何程式或 SQL 都不得 UPDATE / DELETE 稽核紀錄（由 RLS + Trigger 強制）。
+- **前端只能用 anon key**：`service_role` key 只能出現在 `.env` 並由 `scripts/`（本機 CLI）或 Supabase Edge Functions 使用，絕不進 `web/`。
 
 ## 3. 和通用規範不同的例外（要寫理由）
 
-- （例）`legacy_parser.py` 暫時允許 900 行：正在依 TASK-012 拆分。
+- **核心規則 13（網頁一律 FastAPI + MCP）不適用**：本專案依 [ADR-001](../adr/001-dual-mode-ghpages-supabase.md) 採 GitHub Pages 純靜態網頁 + Supabase。理由：使用者是學生與老師，需要零伺服器維運、打開網址就能用；後端能力由 Supabase（Postgres + RLS + Edge Functions）提供。若日後要讓 AI 工具操作資料，另開 ADR 評估以 Supabase 的 HTTP API 為基礎加一層 MCP，而不是改成 FastAPI 主機。
+- **核心規則 6（資料放 `DATA_DIR`）**：網頁執行期資料存在 Supabase 或瀏覽器 `localStorage`，不經 `DATA_DIR`；`DATA_DIR` 只用於本機腳本的 log 與輸出。`seed/project-seed.json` 是小型初始樣本，允許放在專案內。
+- **核心規則 14（一鍵安裝）**：本機開發用 `python3 scripts/agentctl.py setup --install`；正式環境的「安裝」是 GitHub Pages 部署 + 依序執行 `supabase/migrations/`（見 `docs/SUPABASE_SETUP.md`），「更新」是重新部署網頁 + 只執行新增的 migration 檔。
 
 ## 4. 禁止事項
 
-- （例）不要修改 `DATA_DIR/input/` 的原始檔（只讀）。
+- 不要修改已經在正式 Supabase 執行過的 migration 檔；要改結構就新增下一號。
+- 不要在 `web/` 硬編碼任何 Supabase URL、金鑰或組員個資以外的真實帳密。
+- 不要把 `dist/`、`graphify-out/`、`.env` 提交進 git。

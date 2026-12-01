@@ -9,6 +9,19 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const readSql = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
+// Refs: supabase/migrations is the single source of truth; 001_init.sql holds schema, RLS, triggers and seed.
+const INIT_SQL = "supabase/migrations/001_init.sql";
+const SEED_MARKER = "-- Junior Project Hub — Idempotent Seed Data";
+/**
+ * Return only the seed section of the initial migration.
+ * @returns {string} SQL text from the seed header to the end of 001_init.sql.
+ */
+const readSeedSection = () => {
+  const sql = readSql(INIT_SQL);
+  const start = sql.indexOf(SEED_MARKER);
+  assert.ok(start >= 0, "001_init.sql must contain the idempotent seed section");
+  return sql.slice(start);
+};
 
 const EXPECTED_TABLES = [
   "project_settings",
@@ -32,16 +45,16 @@ const EXPECTED_TABLES = [
   "weekly_reports",
 ];
 
-test("Supabase schema.sql defines all tables non-destructively with zero DROP TABLE", () => {
-  const schema = readSql("supabase/schema.sql");
+test("Supabase 001_init.sql schema defines all tables non-destructively with zero DROP TABLE", () => {
+  const schema = readSql(INIT_SQL);
   assert.equal(/\bDROP\s+TABLE\b/i.test(schema), false);
   for (const tbl of EXPECTED_TABLES) {
     assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}\\b`), `missing table ${tbl}`);
   }
 });
 
-test("Supabase rls.sql enables RLS on every table and locks audit_logs append-only", () => {
-  const rls = readSql("supabase/rls.sql");
+test("Supabase 001_init.sql RLS enables RLS on every table and locks audit_logs append-only", () => {
+  const rls = readSql(INIT_SQL);
   for (const tbl of EXPECTED_TABLES) {
     assert.match(rls, new RegExp(`ALTER TABLE public\\.${tbl} ENABLE ROW LEVEL SECURITY`), `missing RLS on ${tbl}`);
   }
@@ -49,15 +62,15 @@ test("Supabase rls.sql enables RLS on every table and locks audit_logs append-on
   assert.match(rls, /public\.has_permission\('audit\.view_all'\)/);
 });
 
-test("Supabase triggers.sql enforces immutable audit_logs and whitelist sync", () => {
-  const triggers = readSql("supabase/triggers.sql");
+test("Supabase 001_init.sql triggers enforces immutable audit_logs and whitelist sync", () => {
+  const triggers = readSql(INIT_SQL);
   assert.match(triggers, /BEFORE UPDATE OR DELETE ON public\.audit_logs/);
   assert.match(triggers, /RAISE EXCEPTION/);
   assert.match(triggers, /trg_auth_user_whitelist_sync/);
 });
 
-test("Supabase seed.sql is 100% idempotent (ON CONFLICT DO NOTHING) and includes all 6 NDHU members", () => {
-  const seedSql = readSql("supabase/seed.sql");
+test("Supabase 001_init.sql seed is 100% idempotent (ON CONFLICT DO NOTHING) and includes all 6 NDHU members", () => {
+  const seedSql = readSeedSection();
   const seedJson = JSON.parse(fs.readFileSync(path.join(ROOT, "seed/project-seed.json"), "utf-8"));
   const insertCount = (seedSql.match(/\bINSERT INTO\b/gi) || []).length;
   const conflictCount = (seedSql.match(/ON CONFLICT\s*\([^)]+\)\s*DO NOTHING/gi) || []).length;
@@ -71,7 +84,7 @@ test("Supabase seed.sql is 100% idempotent (ON CONFLICT DO NOTHING) and includes
 });
 
 test("Supabase migration 002_phase_early_start.sql non-destructively adds started_early columns", () => {
-  const schema = readSql("supabase/schema.sql");
+  const schema = readSql(INIT_SQL);
   const m002 = readSql("supabase/migrations/002_phase_early_start.sql");
   assert.match(schema, /started_early\s+BOOLEAN\s+NOT\s+NULL\s+DEFAULT\s+false/i);
   assert.match(m002, /ALTER\s+TABLE\s+public\.phases/i);
@@ -81,7 +94,7 @@ test("Supabase migration 002_phase_early_start.sql non-destructively adds starte
 });
 
 test("Supabase migration 003_soft_delete_archive.sql non-destructively adds archived_at and archived_by columns", () => {
-  const schema = readSql("supabase/schema.sql");
+  const schema = readSql(INIT_SQL);
   const m003 = readSql("supabase/migrations/003_soft_delete_archive.sql");
   for (const tbl of ["tasks", "announcements", "resources"]) {
     assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}[\\s\\S]*?archived_at\\s+TIMESTAMPTZ`, "i"));
@@ -91,7 +104,7 @@ test("Supabase migration 003_soft_delete_archive.sql non-destructively adds arch
 });
 
 test("Supabase migration 004_discussion_phase_link.sql non-destructively adds phase_id and resolved tracking", () => {
-  const schema = readSql("supabase/schema.sql");
+  const schema = readSql(INIT_SQL);
   const m004 = readSql("supabase/migrations/004_discussion_phase_link.sql");
   assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.discussions[\s\S]*?phase_id\s+TEXT/i);
   assert.match(m004, /ALTER TABLE public\.discussions/i);
@@ -101,7 +114,7 @@ test("Supabase migration 004_discussion_phase_link.sql non-destructively adds ph
 });
 
 test("Supabase migration 005_collaboration_enhancements.sql adds dependencies, acks, and advisor review columns", () => {
-  const schema = readSql("supabase/schema.sql");
+  const schema = readSql(INIT_SQL);
   const m005 = readSql("supabase/migrations/005_collaboration_enhancements.sql");
   assert.match(schema, /blocked_by_task_ids\s+TEXT\[\]/i);
   assert.match(schema, /acknowledged_by\s+TEXT\[\]/i);

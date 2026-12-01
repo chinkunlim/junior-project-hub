@@ -212,52 +212,110 @@ async function broadcastSnapshot(
   for (const listener of listeners) listener(snapshot);
 }
 
+/** Mutable chat state shared by the Demo and Live controllers. */
+interface ChatState {
+  rooms: ChatRoom[];
+  sealedList: ChatMessage[];
+  activeKey: CryptoKey | null;
+  readonly listeners: Set<(snapshot: TeamChatSnapshot) => void>;
+}
+
+/**
+ * Create an empty-listener chat state.
+ * @param rooms Initial ChatRoom array.
+ * @param sealedList Initial sealed ChatMessage array.
+ * @returns Fresh ChatState.
+ */
+function createChatState(rooms: ChatRoom[], sealedList: ChatMessage[]): ChatState {
+  return { rooms, sealedList, activeKey: null, listeners: new Set() };
+}
+
+/**
+ * Merge incoming sealed messages and/or rooms into state, then notify every subscriber.
+ * @param state Chat state to update.
+ * @param incoming Messages and rooms to merge (either may be empty).
+ * @returns Promise resolved once subscribers received the new snapshot.
+ */
+function mergeAndEmit(state: ChatState, incoming: { messages?: readonly ChatMessage[]; rooms?: readonly ChatRoom[] }): Promise<void> {
+  if (incoming.messages?.length) state.sealedList = mergeChatMessages(state.sealedList, incoming.messages);
+  if (incoming.rooms?.length) state.rooms = mergeChatRooms(state.rooms, incoming.rooms);
+  return broadcastSnapshot(state.rooms, state.sealedList, state.activeKey, state.listeners);
+}
+
+/**
+ * Register a subscriber and send it the current snapshot immediately.
+ * @param state Chat state.
+ * @param key Account-unlocked CryptoKey or null.
+ * @param listener Subscriber callback.
+ */
+function addListener(state: ChatState, key: CryptoKey | null, listener: (snapshot: TeamChatSnapshot) => void): void {
+  state.activeKey = key;
+  state.listeners.add(listener);
+  void broadcastSnapshot(state.rooms, state.sealedList, key, new Set([listener]));
+}
+
+/**
+ * Build a decrypted snapshot of the current state.
+ * @param state Chat state.
+ * @returns Rooms and decrypted messages.
+ */
+async function readSnapshot(state: ChatState): Promise<TeamChatSnapshot> {
+  return { rooms: [...state.rooms], messages: await unsealList(state.sealedList, state.activeKey) };
+}
+
+/**
+ * Read Demo rooms from localStorage.
+ * @returns Merged ChatRoom array including the all-team room.
+ */
+function readDemoRooms(): ChatRoom[] {
+  return mergeChatRooms([], readStorageArray(ROOMS_STORAGE_KEY, [ALL_TEAM_ROOM]));
+}
+
+/**
+ * Read Demo sealed messages from localStorage.
+ * @returns Sealed ChatMessage array (seeded when empty).
+ */
+function readDemoMessages(): ChatMessage[] {
+  return readStorageArray(CHAT_STORAGE_KEY, buildDemoSeedMessages());
+}
+
 /**
  * Create a Demo Mode encrypted multi-room chat controller backed by localStorage and BroadcastChannel.
  * @returns TeamChatController instance.
  */
 function createDemoChatController(): TeamChatController {
-  let rooms = mergeChatRooms([], readStorageArray(ROOMS_STORAGE_KEY, [ALL_TEAM_ROOM]));
-  let sealedList = readStorageArray(CHAT_STORAGE_KEY, buildDemoSeedMessages());
-  let activeKey: CryptoKey | null = null;
-  const listeners = new Set<(snapshot: TeamChatSnapshot) => void>();
+  const state = createChatState(readDemoRooms(), readDemoMessages());
   let bc: BroadcastChannel | null = null;
   /** Return active BroadcastChannel, lazily opening one if needed. */
   const getChannel = () => (bc ??= openDemoBroadcastChannel());
-
   return {
     async loadInitial(key) {
-      activeKey = key;
-      if (typeof window !== "undefined") {
-        rooms = mergeChatRooms([], readStorageArray(ROOMS_STORAGE_KEY, [ALL_TEAM_ROOM]));
-        sealedList = readStorageArray(CHAT_STORAGE_KEY, buildDemoSeedMessages());
-      }
-      return { rooms: [...rooms], messages: await unsealList(sealedList, key) };
+      state.activeKey = key;
+      if (typeof window !== "undefined") { state.rooms = readDemoRooms(); state.sealedList = readDemoMessages(); }
+      return readSnapshot(state);
     },
     async send(message, key) {
-      activeKey = key;
+      state.activeKey = key;
       const sealed = await sealChatMessage(message, key);
-      sealedList = mergeChatMessages(sealedList, [sealed]);
-      writeStorageArray(CHAT_STORAGE_KEY, sealedList);
-      await broadcastSnapshot(rooms, sealedList, key, listeners);
+      state.sealedList = mergeChatMessages(state.sealedList, [sealed]);
+      writeStorageArray(CHAT_STORAGE_KEY, state.sealedList);
+      await mergeAndEmit(state, {});
       getChannel()?.postMessage({ type: "msg", payload: sealed });
       return unsealChatMessage(sealed, key);
     },
     async saveRoom(room) {
-      rooms = mergeChatRooms(rooms, [room]);
-      writeStorageArray(ROOMS_STORAGE_KEY, rooms);
-      await broadcastSnapshot(rooms, sealedList, activeKey, listeners);
+      state.rooms = mergeChatRooms(state.rooms, [room]);
+      writeStorageArray(ROOMS_STORAGE_KEY, state.rooms);
+      await mergeAndEmit(state, {});
       getChannel()?.postMessage({ type: "room", payload: room });
     },
     subscribe(key, listener) {
-      activeKey = key;
-      listeners.add(listener);
-      void broadcastSnapshot(rooms, sealedList, key, new Set([listener]));
+      addListener(state, key, listener);
       const detach = attachDemoSyncListeners(getChannel(),
-        (inc) => { sealedList = mergeChatMessages(sealedList, inc); void broadcastSnapshot(rooms, sealedList, activeKey, listeners); },
-        (inc) => { rooms = mergeChatRooms(rooms, inc); void broadcastSnapshot(rooms, sealedList, activeKey, listeners); },
+        (messages) => void mergeAndEmit(state, { messages }),
+        (rooms) => void mergeAndEmit(state, { rooms }),
       );
-      return () => { listeners.delete(listener); detach(); if (listeners.size === 0 && bc) { bc.close(); bc = null; } };
+      return () => { state.listeners.delete(listener); detach(); if (state.listeners.size === 0 && bc) { bc.close(); bc = null; } };
     },
   };
 }
@@ -284,62 +342,77 @@ async function fetchSupabaseChatData(client: SupabaseLikeChatClient): Promise<{ 
   }
 }
 
+type SupabaseChatChannel = ReturnType<SupabaseLikeChatClient["channel"]>;
+
+/**
+ * Open (or reuse) the team chat Realtime channel and route broadcasts into state.
+ * @param client Authenticated SupabaseClient instance.
+ * @param state Chat state receiving remote messages and rooms.
+ * @returns The Realtime channel.
+ */
+function joinSupabaseChatChannel(client: SupabaseLikeChatClient, state: ChatState): SupabaseChatChannel {
+  const ch = client.channel(CHAT_CHANNEL_NAME, { config: { broadcast: { self: false } } });
+  const status = (ch as unknown as { state?: string }).state;
+  if (status === "joined" || status === "joining") return ch;
+  ch
+    .on("broadcast", { event: "chat_message" }, ({ payload }) => { if (payload) void mergeAndEmit(state, { messages: [payload as ChatMessage] }); })
+    .on("broadcast", { event: "chat_room" }, ({ payload }) => { if (payload) void mergeAndEmit(state, { rooms: [payload as ChatRoom] }); })
+    .subscribe((s) => { if (s === "SUBSCRIBED") logger.info("Supabase Realtime team chat subscribed"); });
+  return ch;
+}
+
+/**
+ * Persist a chat row to Supabase; failures are logged because Realtime broadcast already delivered it.
+ * Messages are append-only (insert); rooms may be edited (upsert when available).
+ * @param client Authenticated SupabaseClient instance.
+ * @param table Target table name.
+ * @param row Row to write.
+ */
+async function persistChatRow(client: SupabaseLikeChatClient, table: "chat_messages" | "chat_rooms", row: ChatMessage | ChatRoom): Promise<void> {
+  if (typeof client.from !== "function") return;
+  const tbl = client.from(table);
+  const write = table === "chat_rooms" && tbl.upsert ? tbl.upsert(row) : tbl.insert(row);
+  try {
+    const { error } = await write;
+    if (error) logger.warn(`${table} persist rejected`, { err: String((error as { message?: string }).message ?? error) });
+  } catch (err) {
+    logger.warn(`${table} persist failed`, { err: String(err) });
+  }
+}
+
 /**
  * Create a Live Mode encrypted multi-room chat controller backed by Supabase Realtime and tables.
  * @param client Authenticated SupabaseClient instance.
  * @returns TeamChatController instance.
  */
 function createSupabaseChatController(client: SupabaseLikeChatClient): TeamChatController {
-  let rooms: ChatRoom[] = [ALL_TEAM_ROOM];
-  let sealedList: ChatMessage[] = [];
-  const listeners = new Set<(snapshot: TeamChatSnapshot) => void>();
-  let channel: ReturnType<SupabaseLikeChatClient["channel"]> | null = null;
-
+  const state = createChatState([ALL_TEAM_ROOM], []);
+  let channel: SupabaseChatChannel | null = null;
   return {
     async loadInitial(key) {
+      state.activeKey = key;
       const loaded = await fetchSupabaseChatData(client);
-      rooms = mergeChatRooms(rooms, loaded.rooms);
-      if (loaded.messages.length > 0) sealedList = mergeChatMessages(sealedList, loaded.messages);
-      await broadcastSnapshot(rooms, sealedList, key, listeners);
-      return { rooms: [...rooms], messages: await unsealList(sealedList, key) };
+      await mergeAndEmit(state, loaded);
+      return readSnapshot(state);
     },
     async send(message, key) {
+      state.activeKey = key;
       const sealed = await sealChatMessage(message, key);
-      sealedList = mergeChatMessages(sealedList, [sealed]);
-      await broadcastSnapshot(rooms, sealedList, key, listeners);
+      await mergeAndEmit(state, { messages: [sealed] });
       if (channel) await channel.send({ type: "broadcast", event: "chat_message", payload: sealed });
-      if (typeof client.from === "function") await client.from("chat_messages").insert(sealed).catch(() => {});
+      await persistChatRow(client, "chat_messages", sealed);
       return unsealChatMessage(sealed, key);
     },
     async saveRoom(room) {
-      rooms = mergeChatRooms(rooms, [room]);
+      state.rooms = mergeChatRooms(state.rooms, [room]);
       if (channel) await channel.send({ type: "broadcast", event: "chat_room", payload: room });
-      if (typeof client.from === "function") {
-        const tbl = client.from("chat_rooms");
-        await (tbl.upsert ? tbl.upsert(room) : tbl.insert(room)).catch(() => {});
-      }
+      await persistChatRow(client, "chat_rooms", room);
     },
     subscribe(key, listener) {
-      listeners.add(listener);
-      void broadcastSnapshot(rooms, sealedList, key, new Set([listener]));
-      const ch = client.channel(CHAT_CHANNEL_NAME, { config: { broadcast: { self: false } } });
+      addListener(state, key, listener);
+      const ch = joinSupabaseChatChannel(client, state);
       channel = ch;
-      const state = (ch as unknown as { state?: string }).state;
-      if (state !== "joined" && state !== "joining") {
-        ch
-          .on("broadcast", { event: "chat_message" }, ({ payload }) => {
-            if (payload) { sealedList = mergeChatMessages(sealedList, [payload as ChatMessage]); void broadcastSnapshot(rooms, sealedList, key, listeners); }
-          })
-          .on("broadcast", { event: "chat_room" }, ({ payload }) => {
-            if (payload) { rooms = mergeChatRooms(rooms, [payload as ChatRoom]); void broadcastSnapshot(rooms, sealedList, key, listeners); }
-          })
-          .subscribe((status) => { if (status === "SUBSCRIBED") logger.info("Supabase Realtime team chat subscribed"); });
-      }
-      return () => {
-        listeners.delete(listener);
-        if (channel === ch) channel = null;
-        void ch.unsubscribe();
-      };
+      return () => { state.listeners.delete(listener); if (channel === ch) channel = null; void ch.unsubscribe(); };
     },
   };
 }
