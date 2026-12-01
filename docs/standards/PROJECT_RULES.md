@@ -27,9 +27,12 @@
 
 - **核心規則 13（網頁一律 FastAPI + MCP）不適用**：本專案依 [ADR-001](../adr/001-dual-mode-ghpages-supabase.md) 採 GitHub Pages 純靜態網頁 + Supabase。理由：使用者是學生與老師，需要零伺服器維運、打開網址就能用；後端能力由 Supabase（Postgres + RLS + Edge Functions）提供。若日後要讓 AI 工具操作資料，另開 ADR 評估以 Supabase 的 HTTP API 為基礎加一層 MCP，而不是改成 FastAPI 主機。
 - **核心規則 6（資料放 `DATA_DIR`）**：網頁執行期資料存在 Supabase 或瀏覽器 `localStorage`，不經 `DATA_DIR`；`DATA_DIR` 只用於本機腳本的 log 與輸出。`seed/project-seed.json` 是小型初始樣本，允許放在專案內。
+- **`001_init.sql` 的 seed 資料值已匿名化（2026-12-01，使用者決定）**：只改了示範用的姓名、學號與 email，資料表結構完全不變；因為 seed 一律 `ON CONFLICT DO NOTHING`，已上線的 Supabase 不受影響。這是「不改已上線 migration」規則的唯一例外。
 - **核心規則 14（一鍵安裝）**：本機開發用 `python3 scripts/agentctl.py setup --install`；正式環境的「安裝」是 GitHub Pages 部署 + 依序執行 `supabase/migrations/`（見 `docs/SUPABASE_SETUP.md`），「更新」是重新部署網頁 + 只執行新增的 migration 檔。
 
 ## 4. 禁止事項
+
+- **repo 是公開的：不要提交任何真實個資**（組員/老師姓名、學號、email、聯絡方式）。seed、測試與 Demo 資料一律用假名單（王小明 s001@example.edu … 周小晴 s006@example.edu、黃老師 advisor@example.edu）；真實名單只存在正式 Supabase，由 Admin 在網頁白名單維護。
 
 - 不要修改已經在正式 Supabase 執行過的 migration 檔；要改結構就新增下一號。
 - 不要在 `web/` 硬編碼任何 Supabase URL、金鑰或組員個資以外的真實帳密。

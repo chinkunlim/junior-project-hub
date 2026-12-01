@@ -57,6 +57,7 @@ All notable changes to **junior-project-hub** are documented here
 
 ### Chore
 - chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)
+- chore(privacy): replace real member names, student IDs and emails with a fake demo roster in all tracked files (by `@claude-code`)
 
 ## [0.1.0] - 2026-11-27
 ### Added

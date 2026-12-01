@@ -148,7 +148,7 @@
 
 ## 4. 資料庫結構、真實專案資料與 Supabase 交付清單
 
-> 本專案真實初始資料已解析並獨立存於 [`seed/project-seed.json`](../../seed/project-seed.json)（《腦中的小怪獸製造所》，6 位東華諮臨系成員 `學號@gms.ndhu.edu.tw`、指導老師黃老師、6 大階段與細項確認清單、7 個重要里程碑/老師 Meeting 與 8 項待確認討論事項），與系統程式碼完全隔離。
+> 本專案初始示範資料（姓名、學號、email 已於 2026-12-01 匿名化；真實名單只存於正式 Supabase）獨立存於 [`seed/project-seed.json`](../../seed/project-seed.json)（《腦中的小怪獸製造所》，6 位東華諮臨系成員 `學號@gms.ndhu.edu.tw`、指導老師黃老師、6 大階段與細項確認清單、7 個重要里程碑/老師 Meeting 與 8 項待確認討論事項），與系統程式碼完全隔離。
 
 ### 4.1 資料表總覽（PostgreSQL，共 15 張表）
 1. `project_settings`：單例專案設定（名稱、描述、指導老師、`project_start_date`、`project_end_date`、Drive 根目錄 URL、`gas_bridge_url`、Google Calendar Embed URL）。
