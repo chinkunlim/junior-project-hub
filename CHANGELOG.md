@@ -61,6 +61,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(auth): remove placeholder advisor name from public login gate (by `@Antigravity`)
 - fix(ui): align wrapped checklist items with hanging indent (by `@Antigravity`)
 - fix(ui): add padding and drawer border spacing to meeting preview drawer (by `@Antigravity`)
+- fix(ui): keep meeting drawer padding while restoring original background (by `@Antigravity`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)

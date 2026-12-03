@@ -484,12 +484,7 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   padding: 12px 14px 14px;
 }
 .resource-preview-drawer {
-  padding: 14px 16px 16px;
-  border: 1px solid var(--primary);
-  border-top: 1px dashed var(--line);
-  border-radius: 0 0 var(--radius-s) var(--radius-s);
-  background: color-mix(in srgb, var(--accent-soft) 18%, var(--surface));
-  margin-bottom: 10px;
+  padding: 16px 4px 12px;
 }
 
 /* Resource preview, PDF.js select-to-quote viewer & quote-note sidebar */
