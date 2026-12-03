@@ -163,4 +163,10 @@ test("findMatchingTask matches meeting action items with MM/DD prefix and verb/s
   assert.equal(findMatchingTask(tasks, "12/08 繳交第一章（Introduction）")?.id, "t-ch1");
   assert.equal(findMatchingTask(tasks, "12/08 繳交第三章（研究方法）")?.id, "t-ch3");
   assert.equal(findMatchingTask(tasks, "12/08 繳交第五章（研究工具）")?.id, "t-ch5");
+
+  const updated = applyUpdateTask({ ...ds, tasks }, ds.member_profiles[0], "t-ch1", {
+    due_date: "2026-12-06",
+    expected_updated_at: base.updated_at,
+  });
+  assert.equal(updated.task.due_date, "2026-12-06");
 });

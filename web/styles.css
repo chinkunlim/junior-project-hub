@@ -154,6 +154,19 @@ html[data-style="editorial"] .h2, html[data-style="editorial"] .brand-title, htm
 .resizable { --side-pct: 36%; display: grid; align-items: start; grid-template-columns: minmax(320px, 1fr) 16px minmax(280px, var(--side-pct)); column-gap: var(--s2); row-gap: var(--gap); }
 .resizable.side-collapsed { grid-template-columns: minmax(0, 1fr); }
 .resizable.side-collapsed > .side-col, .resizable.side-collapsed > .col-resizer { display: none; }
+@container app (min-width: 961px) {
+  .resizable:not(.side-collapsed) > .main-col,
+  .resizable:not(.side-collapsed) > .side-col {
+    max-height: calc(100dvh - 148px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .resizable:not(.side-collapsed) > .side-col {
+    position: sticky;
+    top: 16px;
+  }
+}
 .col-resizer { position: relative; align-self: stretch; display: flex; justify-content: center; cursor: col-resize; touch-action: none; min-height: 160px; }
 .k-drag-handle { touch-action: none; cursor: grab; padding: 2px 6px; border-radius: 6px; color: var(--muted); user-select: none; }
 .k-drag-handle:active { cursor: grabbing; background: var(--surface-2); }

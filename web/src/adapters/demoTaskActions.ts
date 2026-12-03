@@ -3,7 +3,7 @@
  */
 import { assertSafeHttpUrl } from "../domain/driveUrl.ts";
 import { canEditTask, hasPermission } from "../domain/permissions.ts";
-import { findChecklistItemsToSyncFromTask } from "../domain/workSync.ts";
+import { findChecklistItemsToSyncFromTask, resolveMeetingActionTask } from "../domain/workSync.ts";
 import type { HubDataset, MemberProfile, Phase, Task, TaskComment } from "../domain/types.ts";
 import { appendAudit, enqueueOutbox, extractMentions, maybeEnqueueTaskAssignEmail, nextId } from "./demoMutations.ts";
 import type { CreateTaskInput } from "./repository.ts";
@@ -137,10 +137,19 @@ export function applyUpdateTask(
   const safePatch = cleanPatch.drive_links ? { ...cleanPatch, drive_links: cleanPatch.drive_links.map((u) => assertSafeHttpUrl(u, "任務附件")) } : cleanPatch;
   const updated: Task = { ...existing, ...safePatch, updated_at: new Date().toISOString() };
   const action = patch.status && patch.status !== existing.status ? "status_change" : patch.assignees ? "assign" : "update";
+  const meeting_notes = patch.due_date !== undefined
+    ? dataset.meeting_notes.map((m) => ({
+        ...m,
+        action_items: m.action_items.map((a) => (
+          resolveMeetingActionTask(a, [updated]) ? { ...a, converted_task_id: updated.id, due_date: updated.due_date } : a
+        )),
+      }))
+    : dataset.meeting_notes;
   let next: HubDataset = {
     ...dataset,
     tasks: dataset.tasks.map((t) => (t.id === taskId ? updated : t)),
     phases: syncPhaseEarlyStartFromTask(dataset.phases, updated, actor!),
+    meeting_notes,
   };
   if (patch.assignees && patch.assignees.join(",") !== existing.assignees.join(",")) {
     next = maybeEnqueueTaskAssignEmail(next, updated);

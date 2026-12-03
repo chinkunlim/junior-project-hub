@@ -200,12 +200,13 @@ export function computeWorkReconcilePlan(input: {
   for (const note of input.meeting_notes) {
     const linkedItems: { actionItemId: string; title: string; taskId: string; taskTitle: string }[] = [];
     const nextActionItems = note.action_items.map((item) => {
-      const hasValidLink = Boolean(item.converted_task_id && activeTasks.some((t) => t.id === item.converted_task_id));
-      if (hasValidLink) return item;
-      const matched = findMatchingTask(activeTasks, item.title);
+      const matched = resolveMeetingActionTask(item, activeTasks);
       if (!matched) return item;
+      const needsLink = item.converted_task_id !== matched.id;
+      const needsDueSync = (item.due_date ?? null) !== (matched.due_date ?? null);
+      if (!needsLink && !needsDueSync) return item;
       linkedItems.push({ actionItemId: item.id, title: item.title, taskId: matched.id, taskTitle: matched.title });
-      return { ...item, converted_task_id: matched.id };
+      return { ...item, converted_task_id: matched.id, due_date: matched.due_date };
     });
     if (linkedItems.length > 0) {
       meetingPatches.push({ meetingId: note.id, meetingTitle: note.title, linkedItems, nextActionItems });

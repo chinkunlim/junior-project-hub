@@ -267,6 +267,7 @@ function MeetingExpandedDrawer(props: {
           note.action_items.map((item, idx) => {
             const linked = resolveMeetingActionTask(item, props.tasks);
             const isDone = linked?.status === "done";
+            const displayDue = linked ? linked.due_date : item.due_date;
             return (
               <div key={item.id} className="flat-row row" style={{ justifyContent: "space-between", fontSize: 13, gap: 10 }}>
                 <div className="checklist-label" style={{ flex: "1 1 240px", cursor: "default" }}>
@@ -275,7 +276,7 @@ function MeetingExpandedDrawer(props: {
                   </span>
                   <span>
                     <div style={{ fontWeight: 600, textDecoration: isDone ? "line-through" : undefined }}>{item.title}</div>
-                    <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>
+                    <div className="mono small muted">{item.assignee_email || "未指定"} · {displayDue || "無期限"}</div>
                   </span>
                 </div>
                 {linked ? (
