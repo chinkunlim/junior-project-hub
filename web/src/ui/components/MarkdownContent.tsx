@@ -14,6 +14,7 @@ function InlineMarkdown(props: { readonly text: string }) {
     <>
       {tokens.map((tok, i) => {
         if (tok.type === "bold") return <strong key={i}>{tok.text}</strong>;
+        if (tok.type === "italic") return <em key={i}>{tok.text}</em>;
         if (tok.type === "code") {
           return (
             <code key={i} className="mono" style={{ fontSize: "0.9em", padding: "1px 4px", borderRadius: 4, background: "var(--surface-2)" }}>

@@ -18,6 +18,7 @@ export type MarkdownBlock =
 export type InlineToken =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "bold"; readonly text: string }
+  | { readonly type: "italic"; readonly text: string }
   | { readonly type: "code"; readonly text: string }
   | { readonly type: "link"; readonly text: string; readonly href: string };
 
@@ -88,7 +89,21 @@ function consumeTableBlock(lines: readonly string[], startIdx: number): { readon
 }
 
 /**
- * Consume consecutive list items matching `itemPattern`.
+ * Check whether a trimmed line starts a new Markdown block rather than continuing a list item.
+ * @param trimmed Trimmed line string.
+ * @returns True if the line starts a heading, rule, list item, or table.
+ */
+function isBlockBoundary(trimmed: string): boolean {
+  return !trimmed
+    || /^(?:-{3,}|\*{3,})$/.test(trimmed)
+    || /^#{1,3}\s+/.test(trimmed)
+    || /^[-*]\s+/.test(trimmed)
+    || /^\d+\.\s+/.test(trimmed)
+    || trimmed.startsWith("|");
+}
+
+/**
+ * Consume consecutive list items matching `itemPattern`, merging continuation lines (like Q&A answers) into the item.
  * @param lines Split Markdown lines.
  * @param startIdx Index of first list item.
  * @param itemPattern Regex matching list marker prefix.
@@ -98,8 +113,13 @@ function consumeListItems(lines: readonly string[], startIdx: number, itemPatter
   const items: string[] = [];
   let idx = startIdx;
   while (idx < lines.length && itemPattern.test(lines[idx].trim())) {
-    items.push(lines[idx].trim().replace(itemPattern, ""));
+    let text = lines[idx].trim().replace(itemPattern, "");
     idx += 1;
+    while (idx < lines.length && !isBlockBoundary(lines[idx].trim())) {
+      text = `${text} ${lines[idx].trim()}`;
+      idx += 1;
+    }
+    items.push(text);
   }
   return { items, endIdx: idx - 1 };
 }
@@ -174,7 +194,7 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
   const input = String(text ?? "");
   if (!input) return [];
   const tokens: InlineToken[] = [];
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
   let lastIndex = 0;
 
   for (const match of input.matchAll(pattern)) {
@@ -183,6 +203,8 @@ export function parseInlineMarkdown(text: string): InlineToken[] {
     const raw = match[0];
     if (raw.startsWith("**") && raw.endsWith("**")) {
       tokens.push({ type: "bold", text: raw.slice(2, -2) });
+    } else if (raw.startsWith("*") && raw.endsWith("*")) {
+      tokens.push({ type: "italic", text: raw.slice(1, -1) });
     } else if (raw.startsWith("`") && raw.endsWith("`")) {
       tokens.push({ type: "code", text: raw.slice(1, -1) });
     } else {

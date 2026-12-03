@@ -71,3 +71,19 @@ test("parseMarkdownBlocks preserves explicit ol start numbers after sub-bullets 
   assert.equal(blocks[2].type, "ol");
   assert.equal(blocks[2].start, 2);
 });
+
+test("parseMarkdownBlocks merges continuation answer lines directly onto the preceding list item", () => {
+  const md = [
+    "- **若遇到對不上怎麼辦？**",
+    "  在第一區保留第 7 個萬用選項。",
+    "- **若遇到複合焦慮怎麼辦？**",
+    "  系統採主怪獸聚焦。",
+  ].join("\n");
+  const blocks = parseMarkdownBlocks(md);
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].type, "ul");
+  assert.deepEqual(blocks[0].items, [
+    "**若遇到對不上怎麼辦？** 在第一區保留第 7 個萬用選項。",
+    "**若遇到複合焦慮怎麼辦？** 系統採主怪獸聚焦。",
+  ]);
+});
