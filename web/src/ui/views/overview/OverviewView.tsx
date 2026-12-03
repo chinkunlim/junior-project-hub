@@ -11,6 +11,7 @@ import { MyFocusCard } from "./MyFocusCard.tsx";
 import { OnboardingCard } from "./OnboardingCard.tsx";
 import { OverviewHeatmapCard, OverviewMasteryCard } from "./OverviewHeatmap.tsx";
 import { OverviewRoadmap } from "./OverviewRoadmap.tsx";
+import { TeamResponsibilityCard } from "./TeamResponsibilityCard.tsx";
 
 // Refs: ISSUE-005 — Recharts (~450 KB) only downloads when the user expands the stats section.
 const OverviewCharts = lazy(() => import("./OverviewCharts.tsx").then((m) => ({ default: m.OverviewCharts })));
@@ -81,6 +82,8 @@ export function OverviewView(props: {
             <button type="button" className="btn btn-soft btn-sm" onClick={props.onExportWeekly}><Icon name="download" />一鍵匯出本週進度報告 (Markdown)</button>
           </div>
         </div>
+
+        <TeamResponsibilityCard members={props.dataset.member_profiles} />
       </div>
 
       <div className="band-paper">

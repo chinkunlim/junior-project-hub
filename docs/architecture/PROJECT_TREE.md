@@ -351,7 +351,8 @@ junior-project-hub/
 │   │   │       │   ├── OverviewCharts.tsx
 │   │   │       │   ├── OverviewHeatmap.tsx
 │   │   │       │   ├── OverviewRoadmap.tsx
-│   │   │       │   └── OverviewView.tsx
+│   │   │       │   ├── OverviewView.tsx
+│   │   │       │   └── TeamResponsibilityCard.tsx
 │   │   │       ├── resources/
 │   │   │       │   ├── PdfJsQuotePane.tsx
 │   │   │       │   ├── PdfPageCanvas.tsx
