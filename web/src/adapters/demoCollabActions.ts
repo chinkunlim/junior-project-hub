@@ -281,15 +281,21 @@ export function applyUpdateResource(
   dataset: HubDataset,
   actor: MemberProfile,
   resourceId: string,
-  patch: { readonly description?: string; readonly category?: ResourceItem["category"] },
+  patch: { readonly title?: string; readonly url?: string; readonly description?: string; readonly category?: ResourceItem["category"] },
 ): HubDataset {
   const target = dataset.resources.find((r) => r.id === resourceId);
   if (!target) return dataset;
-  const resources = dataset.resources.map((r) => (r.id === resourceId ? { ...r, ...patch } : r));
+  const safePatch = {
+    ...patch,
+    ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
+    ...(patch.url !== undefined ? { url: assertSafeHttpUrl(patch.url, "資源連結") } : {}),
+    updated_at: new Date().toISOString(),
+  };
+  const resources = dataset.resources.map((r) => (r.id === resourceId ? { ...r, ...safePatch } : r));
   return appendAudit({ ...dataset, resources }, actor, {
-    module: "resources", action: "update", target_id: target.id, target_title: target.title,
-    before_data: { description: target.description }, after_data: patch,
-    summary: `更新資源備註「${target.title}」`,
+    module: "resources", action: "update", target_id: target.id, target_title: safePatch.title ?? target.title,
+    before_data: { title: target.title, description: target.description }, after_data: safePatch,
+    summary: `更新資源「${safePatch.title ?? target.title}」`,
   });
 }
 

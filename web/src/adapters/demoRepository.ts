@@ -242,7 +242,7 @@ export class DemoRepository extends DemoRepositoryCore implements HubRepository 
    * @param resourceId Resource ID.
    * @param patch Updated description or category.
    */
-  async updateResource(resourceId: string, patch: { readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> { this.save(applyUpdateResource(this.dataset, requirePerm(this.actor(), "resources.manage", "更新資源備註"), resourceId, patch)); }
+  async updateResource(resourceId: string, patch: { readonly title?: string; readonly url?: string; readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> { this.save(applyUpdateResource(this.dataset, requirePerm(this.actor(), "resources.manage", "更新資源備註"), resourceId, patch)); }
 
   /**
    * Create a PDF highlight or note annotation in Demo mode.

@@ -152,7 +152,7 @@ export interface HubRepository {
   togglePinAnnouncement: (announcementId: string) => Promise<void>;
   deleteAnnouncement: (announcementId: string) => Promise<void>;
   createResource: (input: CreateResourceInput) => Promise<ResourceItem>;
-  updateResource: (resourceId: string, patch: { readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
+  updateResource: (resourceId: string, patch: { readonly title?: string; readonly url?: string; readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
   deleteResource: (resourceId: string) => Promise<void>;
   createResourceAnnotation: (input: CreateResourceAnnotationInput) => Promise<ResourceAnnotation>;
   updateResourceAnnotation: (annotationId: string, patch: UpdateResourceAnnotationInput) => Promise<void>;

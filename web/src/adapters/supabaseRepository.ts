@@ -354,8 +354,14 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
    * @param resourceId Resource ID.
    * @param patch Updated description or category.
    */
-  async updateResource(resourceId: string, patch: { readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> {
-    unwrapSupabase("resources.update", await this.client.from("resources").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", resourceId));
+  async updateResource(resourceId: string, patch: { readonly title?: string; readonly url?: string; readonly description?: string; readonly category?: ResourceItem["category"] }): Promise<void> {
+    const safePatch = {
+      ...patch,
+      ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
+      ...(patch.url !== undefined ? { url: assertSafeHttpUrl(patch.url, "資源連結") } : {}),
+      updated_at: new Date().toISOString(),
+    };
+    unwrapSupabase("resources.update", await this.client.from("resources").update(safePatch).eq("id", resourceId));
   }
 
   /**

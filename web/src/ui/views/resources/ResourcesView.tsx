@@ -1,13 +1,20 @@
 /**
  * @file Google Drive & GitHub Resources view with GAS Bridge sync/upload and live /preview iframe.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listDriveFolderFiles, uploadDriveFile } from "../../../adapters/driveBridge.ts";
 import type {
   CreateResourceAnnotationInput,
   CreateResourceInput,
   UpdateResourceAnnotationInput,
 } from "../../../adapters/repository.ts";
+import { createLogger } from "../../../config/logger.ts";
+import {
+  computeDriveSyncPlan,
+  formatDriveSyncToast,
+  hasDriveSyncChanges,
+  type DriveSyncPlan,
+} from "../../../domain/driveSync.ts";
 import { detectResourceCategory, toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type {
@@ -26,6 +33,10 @@ import { PdfQuoteViewer } from "./PdfQuoteViewer.tsx";
 import { ResourceNotesPanel, type QuoteRequest } from "./ResourceNotesPanel.tsx";
 
 type CatFilter = "all" | ResourceCategory;
+
+const logger = createLogger("ui/ResourcesView");
+const AUTO_SYNC_COOLDOWN_MS = 15_000;
+const AUTO_SYNC_INTERVAL_MS = 60_000;
 
 /**
  * Split a Drive resource title like `02 專題計劃書 / 檔名.docx` into folder and file name.
@@ -183,8 +194,9 @@ export function ResourcesView(props: {
   readonly dataset: HubDataset;
   readonly user: MemberProfile;
   readonly onCreateResource: (input: CreateResourceInput) => Promise<void>;
-  readonly onUpdateResource: (id: string, patch: { readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
+  readonly onUpdateResource: (id: string, patch: { readonly title?: string; readonly url?: string; readonly description?: string; readonly category?: ResourceCategory }) => Promise<void>;
   readonly onDeleteResource: (id: string) => Promise<void>;
+  readonly onApplyDriveSync: (plan: DriveSyncPlan, toast?: string) => Promise<void>;
   readonly onCreateAnnotation: (input: CreateResourceAnnotationInput) => Promise<void>;
   readonly onUpdateAnnotation: (id: string, patch: UpdateResourceAnnotationInput) => Promise<void>;
   readonly onDeleteAnnotation: (id: string) => Promise<void>;
@@ -198,7 +210,19 @@ export function ResourcesView(props: {
   const [url, setUrl] = useState("");
   const [desc, setDesc] = useState("");
   const [archiveTargetId, setArchiveTargetId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const canManage = hasPermission(props.user, "resources.manage");
+  const hasGasBridge = Boolean(props.dataset.project_settings.gas_bridge_url.trim());
+  const syncInFlightRef = useRef(false);
+  const lastAutoSyncRef = useRef(0);
+  const resourcesRef = useRef(props.dataset.resources);
+  const settingsRef = useRef(props.dataset.project_settings);
+  const onApplyDriveSyncRef = useRef(props.onApplyDriveSync);
+  const onToastRef = useRef(props.onToast);
+  resourcesRef.current = props.dataset.resources;
+  settingsRef.current = props.dataset.project_settings;
+  onApplyDriveSyncRef.current = props.onApplyDriveSync;
+  onToastRef.current = props.onToast;
 
   useEffect(() => {
     if (!expandedId) return undefined;
@@ -221,21 +245,57 @@ export function ResourcesView(props: {
   });
 
   /**
-   * Pull file list from GAS Drive Bridge URL into resources directory.
+   * Reconcile Google Drive files via GAS Bridge (deduplicate, update renamed/modified, archive deleted).
+   * @param silent True for automatic background sync (throttled and quiet when unchanged).
    */
-  const syncGasFolder = async () => {
-    try {
-      const files = await listDriveFolderFiles(props.dataset.project_settings);
-      for (const file of files) {
-        if (!props.dataset.resources.some((r) => r.url === file.url)) {
-          await props.onCreateResource(file);
-        }
-      }
-      props.onToast(`已從 Google Drive 同步 ${files.length} 筆檔案`);
-    } catch (err) {
-      props.onToast(err instanceof Error ? err.message : "GAS 同步失敗");
+  const runDriveSync = useCallback(async (silent: boolean) => {
+    if (syncInFlightRef.current) return;
+    if (silent) {
+      if (!settingsRef.current.gas_bridge_url.trim()) return;
+      if (Date.now() - lastAutoSyncRef.current < AUTO_SYNC_COOLDOWN_MS) return;
     }
-  };
+    syncInFlightRef.current = true;
+    setSyncing(true);
+    try {
+      const files = await listDriveFolderFiles(settingsRef.current);
+      lastAutoSyncRef.current = Date.now();
+      const plan = computeDriveSyncPlan(resourcesRef.current, files);
+      const toast = formatDriveSyncToast(plan, silent);
+      if (hasDriveSyncChanges(plan)) {
+        await onApplyDriveSyncRef.current(plan, toast);
+      } else if (toast) {
+        onToastRef.current(toast);
+      }
+    } catch (err) {
+      if (silent) {
+        logger.warn("auto Drive sync skipped", err instanceof Error ? err.message : String(err));
+      } else {
+        onToastRef.current(err instanceof Error ? err.message : "GAS 同步失敗");
+      }
+    } finally {
+      syncInFlightRef.current = false;
+      setSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!canManage || !hasGasBridge) return undefined;
+    void runDriveSync(true);
+    /**
+     * Trigger silent Drive sync when returning to this browser tab.
+     */
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") void runDriveSync(true);
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    const timer = window.setInterval(() => void runDriveSync(true), AUTO_SYNC_INTERVAL_MS);
+    return () => {
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      window.clearInterval(timer);
+    };
+  }, [canManage, hasGasBridge, runDriveSync]);
 
   /**
    * Read browser file as base64 and upload via GAS Drive Bridge.
@@ -294,9 +354,9 @@ export function ResourcesView(props: {
           </a>
           {canManage ? (
             <>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={syncGasFolder}>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={syncing} onClick={() => void runDriveSync(false)}>
                 <Icon name="refresh" />
-                同步 Drive 清單
+                {syncing ? "同步中…" : "同步 Drive 清單"}
               </button>
               <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer" }}>
                 <Icon name="upload" />

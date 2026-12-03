@@ -131,6 +131,7 @@ junior-project-hub/
 │   │   ├── 001-junior-project-hub-design.md
 │   │   ├── 002-post-audit-enhancements.md
 │   │   ├── 003-whitelist-signup-and-password-reset.md
+│   │   ├── 004-auto-drive-resource-sync.md
 │   │   ├── _TEMPLATE.md                    # 規格範本
 │   │   └── SPECS.md                        # 規格清單
 │   ├── standards/                          # [工程規範] 依任務載入 (Progressive Disclosure)
@@ -209,6 +210,7 @@ junior-project-hub/
 │   ├── comprehensiveChaosSecurity.test.mjs
 │   ├── driveBridgeClient.test.mjs
 │   ├── driveBridgeGas.test.mjs
+│   ├── driveSync.test.mjs
 │   ├── edgeFunctionAuth.test.mjs
 │   ├── environmentGuard.test.js
 │   ├── googleFonts.test.mjs
@@ -270,6 +272,7 @@ junior-project-hub/
 │   │   │   ├── chat.ts
 │   │   │   ├── chatCrypto.ts
 │   │   │   ├── customPalette.ts
+│   │   │   ├── driveSync.ts
 │   │   │   ├── driveUrl.ts
 │   │   │   ├── environmentGuard.ts
 │   │   │   ├── fonts.ts

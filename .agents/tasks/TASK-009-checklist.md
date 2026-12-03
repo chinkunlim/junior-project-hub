@@ -19,7 +19,7 @@
 | # | 事項 | 誰 | 完成標準 |
 |---|---|---|---|
 | 3 | 指導老師路徑 | 👤 | Magic Link 登入 → 審閱階段／會議紀錄 → 回饋出現在時間軸與週報 |
-| 4 | iPhone／iPad | 👤 | PDF 選字引用＋筆記存進 `resource_annotations`；Apple Pencil 畫布；看板拖曳把手 |
+| 4 | iPhone／iPad | 👤 | ✅ 2026-12-03 使用者實機確認 OK（PDF 選字引用＋筆記、浮動操作列不跳動、Apple Pencil 畫布、看板拖曳把手） |
 | 5 | 平板版面與主題 | 👤 或 Agent（瀏覽器） | ✅ 2026-12-03 瀏覽器實測＋修正完成：`820×1024` 全 8 頁 0px 水平溢出、Admin `.seg` 分頁於平板自動換行不裁切；修正 `web/tokens.css`（`forest`／`clay`／`paper` 日暗對比度 + `color-scheme: light/dark`）與 `web/styles.css`（`.chat-fab-badge` 改用 `var(--primary-ink)`），並通過 `pnpm run build`、`node --test`（88/88）、`pnpm run test:e2e`（10/10）、`agentctl check` 與瀏覽器複驗 |
 
 ## 3. 需使用者決定（功能／設計／效能，非 bug）

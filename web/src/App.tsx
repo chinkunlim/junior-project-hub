@@ -173,6 +173,11 @@ function ActiveWorkspaceView(ctx: {
         onCreateResource={(inp) => app.runAction(() => app.repo.createResource(inp), "已加入資源庫")}
         onUpdateResource={(id, patch) => app.runAction(() => app.repo.updateResource(id, patch), "已儲存資源備註")}
         onDeleteResource={(id) => app.runAction(() => app.repo.deleteResource(id), "已歸檔封存資源（資料庫保留、介面隱藏）")}
+        onApplyDriveSync={(plan, toast) => app.runAction(async () => {
+          for (const id of plan.toArchive) await app.repo.deleteResource(id);
+          for (const upd of plan.toUpdate) await app.repo.updateResource(upd.id, upd.patch);
+          for (const item of plan.toCreate) await app.repo.createResource(item);
+        }, toast, "resources")}
         onCreateAnnotation={async (inp) => ensureActionSucceeded(await app.tryAction(() => app.repo.createResourceAnnotation(inp), "已儲存筆記到 Supabase", "resource_annotations"), "筆記未能儲存到 Supabase，草稿已保留，請稍後再試")}
         onUpdateAnnotation={async (id, patch) => ensureActionSucceeded(await app.tryAction(() => app.repo.updateResourceAnnotation(id, patch), "已更新筆記", "resource_annotations"), "筆記更新失敗，修改內容已保留")}
         onDeleteAnnotation={async (id) => ensureActionSucceeded(await app.tryAction(() => app.repo.deleteResourceAnnotation(id), "已刪除筆記", "resource_annotations"), "筆記刪除失敗")}
