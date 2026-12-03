@@ -31,3 +31,7 @@
   4. **多階段甘特圖**：展開階段二勾選細項，畫面自動顯示 `由 王小明 完成` 與日期。
   5. **BDD 場景 3（不可竄改 Audit Log）**：展開 Before → After Diff，確認無任何編輯或刪除按鈕。
   6. **BDD 場景 6（Drive 內嵌預覽 ＋ 三端 RWD）**：新增 Google Slides 連結確認右側顯示 `/preview` iframe 與「另開編輯」；於 `1280x800`、`820x1024`、`390x844` 三種寬度驗證 `scrollWidth <= innerWidth`（零水平溢位）且手機寬度底部 Dock 自動轉橫排。
+
+### [2026-11-27 09:36 UTC] 建立任務 `TASK-003`: AI 全類型批次發佈與任務/甘特圖編輯強化 (SPEC-002) (by `antigravity`)
+- **狀態**: `in_progress`
+- **相關範圍**: `-`
