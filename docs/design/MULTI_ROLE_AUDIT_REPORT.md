@@ -23,7 +23,7 @@
 | §1.2-5 | LINE / Discord 推播 | ⏸ 暫緩 | ADR-005 |
 | §1.3-1 | 路由拆包、vendor chunk | ✅ 已驗證 | build（主程式 211 KB，ISSUE-005） |
 | §1.3-2 / §3 | 樂觀鎖、批次原子交易 | 🟡 契約測試 | T（issueFixes、SQL contract）；正式 DB 未測 |
-| §1.3-3 / §2.3 | RLS／RPC 與 001–013 migration 已套用到正式 Supabase | ⬜ 未驗證 | TASK-007、TASK-008 |
+| §1.3-3 / §2.3 | RLS／RPC 與 001–013 migration 已套用到正式 Supabase | ✅ 已套用（2026-12-03）；RLS 實際行為待兩帳號實測 | `supabase migration list --remote`：001–013 applied |
 | §1.3-4 | Presence 共用登入 client | ✅（且改為 private channel） | T、ADR-003 |
 | §1.3-5 / §3 | Realtime 單表／逐列更新、audit 與 phases 一致 | ✅ 程式＋測試 | T（realtimeSync）、ISSUE-007；正式環境待 TASK-007 |
 | §1.3-6 | Modal Esc／Focus Trap、真實瀏覽器 E2E | ✅ 已驗證 | E |
