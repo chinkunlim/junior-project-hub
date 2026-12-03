@@ -27,7 +27,7 @@
 | # | 事項 | 說明 |
 |---|---|---|
 | 6 | 未實作功能 | 學期範本複製；會議精靈逐條指派；AI 表單精靈「每張任務各自負責人／截止日」（目前整批共用）。要做須先寫規格（核心規則 16：SDD → BDD → TDD） |
-| 7 | 設計後續 | 平面設計二次精修（標籤過多、品牌感、字級、檢查器節奏）；手機底部選單文字標籤（需處理 Dock 動畫指示器量測） |
+| 7 | 設計後續 | ✅ 2026-12-03 完成並三視口實測：`TaskKanban`/`TaskTable` 膠囊減法與純文字元資料、`DiscussionsPanel` 狀態中文化、`.h2` 字級拉開、`TaskInspector` 四大區塊節奏（去 `.subcard` 套娃）、`EmptyState` 統一 `MonsterMark` 徽章、手機底部 Dock 2 字標籤＋`ResizeObserver` 指標復原；`pnpm run build`、`node --test`（89/89）、`pnpm run test:e2e`（10/10）、`agentctl check` 與瀏覽器三視口驗證通過 |
 | 8 | 效能小項 | 依模式只載入 Demo 或 Live 資料層（主程式約省 10 KB gzip）；`select("*")` 改為只抓需要欄位 |
 
 ## 4. 專案外
