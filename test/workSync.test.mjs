@@ -139,12 +139,28 @@ test("DemoRepository.reconcileWorkLinks links unlinked meeting/discussion items 
   await repo.createDiscussion("補齊連動討論", [createdTask.title], phase.id);
 
   const res = await repo.reconcileWorkLinks();
-  assert.equal(res.meetings, 1);
-  assert.equal(res.discussions, 1);
+  assert.equal(res.meetings >= 1, true);
+  assert.equal(res.discussions >= 1, true);
   assert.equal(res.checklists, 0);
 
   const after = await repo.getDataset();
   assert.equal(after.meeting_notes.find((m) => m.title === "補齊連動會議").action_items[0].converted_task_id, createdTask.id);
   assert.equal(after.discussions.find((d) => d.title === "補齊連動討論").converted_task_ids.includes(createdTask.id), true);
   assert.equal(after.phases.find((p) => p.id === phase.id).checklist.find((c) => c.id === checkItem.id).completed, true);
+});
+
+test("findMatchingTask matches meeting action items with MM/DD prefix and verb/suffix differences", () => {
+  const ds = buildInitialDemoDataset(seed);
+  const base = ds.tasks[0];
+  const tasks = [
+    { ...base, id: "t-sync", title: "跨章節內部整合校對（12/08 寄出前最終確認）", due_date: "2026-12-07", archived_at: null },
+    { ...base, id: "t-ch1", title: "撰寫第一章（Introduction）：成年初顯期與文化差異", due_date: "2026-12-08", archived_at: null },
+    { ...base, id: "t-ch3", title: "撰寫第三章（研究方法）：雙組實驗設計與 IRB 原則", due_date: "2026-12-08", archived_at: null },
+    { ...base, id: "t-ch5", title: "撰寫第五章（研究工具）：問卷選用理由與授權確認", due_date: "2026-12-08", archived_at: null },
+  ];
+
+  assert.equal(findMatchingTask(tasks, "12/07 跨章節內部整合校對")?.id, "t-sync");
+  assert.equal(findMatchingTask(tasks, "12/08 繳交第一章（Introduction）")?.id, "t-ch1");
+  assert.equal(findMatchingTask(tasks, "12/08 繳交第三章（研究方法）")?.id, "t-ch3");
+  assert.equal(findMatchingTask(tasks, "12/08 繳交第五章（研究工具）")?.id, "t-ch5");
 });

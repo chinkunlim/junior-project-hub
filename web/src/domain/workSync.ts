@@ -15,13 +15,29 @@ const logger = createLogger("domain/workSync");
 export function normalizeWorkTitle(title: string): string {
   return title
     .trim()
+    .replace(/（/g, "(")
+    .replace(/）/g, ")")
+    .replace(/：/g, ":")
     .replace(/^(\[[ xX]\]|\d+[.)、])\s*/, "")
     .replace(/\s+/g, " ")
     .toLowerCase();
 }
 
 /**
+ * Extract the core topic phrase by stripping leading MM/DD date tags and common action verbs.
+ * @param title Raw or normalized title.
+ * @returns Core phrase for fuzzy containment matching.
+ */
+function extractCoreWorkTitle(title: string): string {
+  return normalizeWorkTitle(title)
+    .replace(/^\d{1,2}\/\d{1,2}\s+/, "")
+    .replace(/^(繳交|撰寫|完成|確認|整理|準備|執行|處理)\s*/, "")
+    .trim();
+}
+
+/**
  * Find an active (non-archived) task matching `title`, optionally scoped to a specific `phaseId`.
+ * Matches exact normalized title first, then falls back to core-phrase containment (>= 4 chars).
  * @param tasks All tasks in the workspace.
  * @param title Target work item title.
  * @param phaseId Optional phase ID to scope the search.
@@ -34,10 +50,16 @@ export function findMatchingTask(
 ): Task | undefined {
   const key = normalizeWorkTitle(title);
   if (!key) return undefined;
-  return tasks.find((t) => {
-    if (t.archived_at) return false;
-    if (phaseId !== undefined && t.phase_id !== phaseId) return false;
-    return normalizeWorkTitle(t.title) === key;
+  const scoped = tasks.filter((t) => !t.archived_at && (phaseId === undefined || t.phase_id === phaseId));
+  const exact = scoped.find((t) => normalizeWorkTitle(t.title) === key);
+  if (exact) return exact;
+
+  const core = extractCoreWorkTitle(title);
+  if (core.length < 4) return undefined;
+  return scoped.find((t) => {
+    const tNorm = normalizeWorkTitle(t.title);
+    const tCore = extractCoreWorkTitle(t.title);
+    return tNorm.includes(core) || (tCore.length >= 4 && key.includes(tCore));
   });
 }
 
