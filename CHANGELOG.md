@@ -47,6 +47,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(resources): keep note drafts when Supabase write fails (ISSUE-004) (by `@claude-code`)
 - refactor: align project with template rules (rule 16, PROJECT_RULES, migrations as single DB source) and split oversized modules (ISSUE-006) (by `@claude-code`)
 - fix(security): require caller auth in Edge Functions, scope GAS bridge, deliver chat via RLS, private presence; UX fixes and Playwright smoke tests (ISSUE-008) (by `@claude-code`)
+- fix(functions): verify service-role tokens via Auth admin API so the scheduled reminder job is accepted (ISSUE-009) (by `@claude-code`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)

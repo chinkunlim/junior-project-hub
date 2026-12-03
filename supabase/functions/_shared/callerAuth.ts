@@ -54,20 +54,56 @@ function bearerToken(req: Request): string {
 }
 
 /**
+ * Read the `role` claim of a JWT without trusting it (verification happens separately).
+ * @param token Bearer token.
+ * @returns Role claim, or empty string when the token is not a JWT.
+ */
+function unverifiedJwtRole(token: string): string {
+  const part = token.split(".")[1];
+  if (!part) return "";
+  try {
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    return String((JSON.parse(json) as { role?: unknown }).role ?? "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Confirm a token is a real service key by calling an admin-only Auth endpoint with it (a forged or
+ * user token gets 401/403 there). Used because the runtime SUPABASE_SERVICE_ROLE_KEY may be a different
+ * key format than the legacy service_role JWT the scheduled job sends (ISSUE-009).
+ * @param supabaseUrl Project URL.
+ * @returns Verifier resolving true only for a working service key.
+ */
+export function adminApiServiceVerifier(supabaseUrl: string): (token: string) => Promise<boolean> {
+  return async (token) => {
+    const res = await fetch(`${supabaseUrl}/auth/v1/admin/users?per_page=1`, {
+      headers: { apikey: token, Authorization: `Bearer ${token}` },
+    });
+    return res.ok;
+  };
+}
+
+/**
  * Authorize the caller of an Edge Function.
  * @param req Incoming request.
  * @param client Service-role Supabase client (used to resolve the JWT and read member_profiles).
- * @param opts Service role key, and an optional permission key the member must hold (e.g. "settings.manage").
+ * @param opts Service role key, optional permission the member must hold (e.g. "settings.manage"), and an
+ *   optional server-side verifier for service tokens that differ from `serviceRoleKey`.
  * @returns Authorized Caller.
  */
 export async function authorizeCaller(
   req: Request,
   client: GuardClient,
-  opts: { readonly serviceRoleKey: string; readonly permission?: string },
+  opts: { readonly serviceRoleKey: string; readonly permission?: string; readonly isServiceToken?: (token: string) => Promise<boolean> },
 ): Promise<Caller> {
   const token = bearerToken(req);
   if (!token) throw new AuthError(401, "missing bearer token");
   if (safeEqual(token, opts.serviceRoleKey)) return { kind: "service" };
+  if (opts.isServiceToken && (unverifiedJwtRole(token) === "service_role" || !token.startsWith("eyJ"))) {
+    if (await opts.isServiceToken(token)) return { kind: "service" };
+  }
   const { data, error } = await client.auth.getUser(token);
   const email = String(data?.user?.email || "").toLowerCase();
   if (error || !email) throw new AuthError(401, "invalid or anonymous session");

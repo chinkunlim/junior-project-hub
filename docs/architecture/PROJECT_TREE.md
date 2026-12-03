@@ -117,6 +117,7 @@ junior-project-hub/
 │   │   ├── 006-setup-doc-skips-migrations.md
 │   │   ├── 007-realtime-sync-gaps.md
 │   │   ├── 008-backend-access-hardening.md
+│   │   ├── 009-service-role-key-mismatch.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/

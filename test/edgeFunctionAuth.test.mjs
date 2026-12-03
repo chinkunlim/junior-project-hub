@@ -73,3 +73,22 @@ test("filterAllowedRecipients keeps only active whitelisted addresses (case-inse
   const out = await filterAllowedRecipients(client, ["A@example.com", "evil@spam.test", "b@example.com", "a@example.com"]);
   assert.deepEqual(out, ["a@example.com", "b@example.com"]);
 });
+
+test("authorizeCaller accepts a service-role token that differs from the env key once the server verifies it", async () => {
+  // Regression: on this project the runtime SUPABASE_SERVICE_ROLE_KEY is not the same string as the legacy
+  // service_role JWT the GitHub Actions cron sends, so string equality alone rejected the cron with 401.
+  const legacyServiceJwt = "legacy-service-jwt";
+  const verified = [];
+  const isServiceToken = async (t) => { verified.push(t); return t === legacyServiceJwt; };
+  const caller = await authorizeCaller(req(legacyServiceJwt), fakeClient(), { serviceRoleKey: "new-format-secret", isServiceToken });
+  assert.equal(caller.kind, "service");
+  assert.deepEqual(verified, [legacyServiceJwt]);
+});
+
+test("authorizeCaller still rejects a token the server does not confirm as service role", async () => {
+  const isServiceToken = async () => false;
+  await assert.rejects(
+    authorizeCaller(req("forged-service-claim"), fakeClient(), { serviceRoleKey: SERVICE_KEY, isServiceToken }),
+    (e) => e instanceof AuthError && e.status === 401,
+  );
+});

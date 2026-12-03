@@ -6,7 +6,7 @@
  * recipients are limited to active whitelisted addresses; members can only send the templated task notice.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { authorizeCaller, errorResponse, filterAllowedRecipients } from "../_shared/callerAuth.ts";
+import { adminApiServiceVerifier, authorizeCaller, errorResponse, filterAllowedRecipients } from "../_shared/callerAuth.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const fromAddr = Deno.env.get("RESEND_FROM_EMAIL") ?? "onboarding@resend.dev";
     const supabase = createClient(supabaseUrl, serviceKey);
-    const caller = await authorizeCaller(req, supabase, { serviceRoleKey: serviceKey });
+    const caller = await authorizeCaller(req, supabase, { serviceRoleKey: serviceKey, isServiceToken: adminApiServiceVerifier(supabaseUrl) });
 
     const payload = await req.json();
     const { data: cfg } = await supabase.from("email_automation_settings").select("*").eq("id", "singleton").single();

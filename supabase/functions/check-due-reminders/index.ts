@@ -7,7 +7,7 @@
  * (Admin "run scan now" button) may trigger it; the public anon key is rejected.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { authorizeCaller, errorResponse } from "../_shared/callerAuth.ts";
+import { adminApiServiceVerifier, authorizeCaller, errorResponse } from "../_shared/callerAuth.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
   try {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
-    await authorizeCaller(req, supabase, { serviceRoleKey: serviceKey, permission: "settings.manage" });
+    await authorizeCaller(req, supabase, { serviceRoleKey: serviceKey, permission: "settings.manage", isServiceToken: adminApiServiceVerifier(Deno.env.get("SUPABASE_URL") ?? "") });
     const body = await req.json().catch(() => ({}));
     const today = String(body.todayDate || new Date().toISOString().slice(0, 10));
     const todayMs = Date.parse(`${today}T00:00:00Z`);

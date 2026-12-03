@@ -1,6 +1,6 @@
 # TASK-008 實機驗收清單 — Deploy ISSUE-008 security fixes
 
-- **狀態**：`open`（2026-12-03：migration 013 與兩個 Edge Functions 已部署並驗證 401；GAS v5 已部署驗證、公開註冊已關閉、網頁已推送；**剩 GitHub secret、Resend 金鑰、兩帳號實測**）
+- **狀態**：`open`（2026-12-03：migration 013 與兩個 Edge Functions 已部署並驗證 401；GAS v5 已部署驗證、公開註冊已關閉、網頁已推送；GitHub secret 已設定且排程成功；**剩 Resend 金鑰（選用）、兩帳號實測**）
 - **負責 Agent**：`-`（需使用者本人操作 Supabase Dashboard / Supabase CLI / Google Apps Script；Agent 負責提醒與協助驗證）
 - **建立日期**：`2026-12-01`
 
@@ -44,5 +44,5 @@
 | GAS 新版部署＋BRIDGE_TOKEN | curl 實測（clasp 部署 v5，網址不變） | 2026-12-03：無 token／錯誤 token → Unauthorized；正確 token 列出 42 個檔案、預覽資料夾內 PDF 成功 | ✅ 已證實 |
 | 公開註冊已關閉 | 使用者回報 | 2026-12-03：使用者已在 Dashboard 關閉 | ✅ 使用者確認 |
 | Resend 寄信金鑰（RESEND_API_KEY / RESEND_FROM_EMAIL） | `supabase secrets list` | 2026-12-03：目前沒有任何 secrets，信件只會進 email_outbox（queued） | ⬜ 待使用者提供 |
-| GitHub secret SUPABASE_SERVICE_ROLE_KEY | `gh secret list` | 2026-12-03：缺少，daily-reminders 每天都跳過 | ⬜ 待使用者設定 |
+| GitHub secret SUPABASE_SERVICE_ROLE_KEY | `gh workflow run daily-reminders.yml` | 2026-12-03：使用者設定 secret；修正 ISSUE-009 後執行成功，回傳 `{"ok":true,"count":0}` | ✅ 已證實 |
 | 聊天／在線成員正常 | 兩帳號實測 | 待附 | ⬜ |
