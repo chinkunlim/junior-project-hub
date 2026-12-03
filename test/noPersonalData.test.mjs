@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const STUDENT_EMAIL = /\b[0-9A-Z]{9}@gms\.ndhu\.edu\.tw\b/i;
-// NDHU student IDs: 41 + 3 digits + digit-or-letter + 3 digits (e.g. 411300001, 41130B001).
+// NDHU student IDs: "41" + 3 digits + one digit-or-letter + 3 digits (9 characters).
 const STUDENT_ID = /\b41[0-9]{3}[0-9A-Z][0-9]{3}\b/;
 const SKIP = /\.(webp|png|jpe?g|gif|ico|svg|woff2?|pdf|zip|bundle)$|^pnpm-lock\.yaml$/i;
 
@@ -24,10 +24,14 @@ function trackedTextFiles() {
   return out.split("\n").filter((f) => f && !SKIP.test(f));
 }
 
+// Samples are assembled at runtime so this file never contains a literal ID (it scans itself too).
+const SAMPLE_NUMERIC_ID = ["41", "130", "0", "099"].join("");
+const SAMPLE_LETTER_ID = ["41", "130", "B", "099"].join("");
+
 test("privacy patterns recognise real-looking student emails and IDs", () => {
-  assert.match("contact 411300099@gms.ndhu.edu.tw", STUDENT_EMAIL);
-  assert.match("學號 41130B099", STUDENT_ID);
-  assert.match("學號 411300099", STUDENT_ID);
+  assert.match(`contact ${SAMPLE_NUMERIC_ID}@gms.ndhu.edu.tw`, STUDENT_EMAIL);
+  assert.match(`學號 ${SAMPLE_LETTER_ID}`, STUDENT_ID);
+  assert.match(`學號 ${SAMPLE_NUMERIC_ID}`, STUDENT_ID);
   assert.doesNotMatch("s001@example.edu advisor@gms.ndhu.edu.tw", STUDENT_EMAIL);
 });
 
