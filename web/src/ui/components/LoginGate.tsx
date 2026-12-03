@@ -121,7 +121,7 @@ export function LoginGate(props: {
                 ))}
               </div>
               <div className="stack small" style={{ opacity: 0.84 }}>
-                <div>{props.settings.department} · 指導老師：{props.settings.advisor_name}</div>
+                <div>{props.settings.department}</div>
                 <div>僅限白名單內的組員與指導老師登入</div>
                 <div>組員輸入學號與密碼即可登入；指導老師可用信箱收登入連結</div>
               </div>

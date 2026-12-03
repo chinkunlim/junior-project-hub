@@ -414,7 +414,7 @@ const DEFAULT_LOGIN_SETTINGS: ProjectSettings = Object.freeze({
   subtitle: "以生成式 AI 外化負向想法促進情緒調節之前導性研究",
   english_title: "Monster Factory of the Mind: A Feasibility Study of Externalizing Negative Thoughts with Generative AI to Support Emotion Regulation",
   department: "國立東華大學諮商與臨床心理學系",
-  advisor_name: "黃老師",
+  advisor_name: "",
   advisor_email: "",
   project_start_date: "",
   project_end_date: "",
