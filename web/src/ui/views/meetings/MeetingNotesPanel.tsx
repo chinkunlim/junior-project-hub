@@ -1,14 +1,21 @@
 /**
- * @file Meeting Notes split panel with Action-Item-to-Task conversion and Antigravity JSON/Markdown import modal.
+ * @file Meeting Notes accordion list (matching ResourcesView layout) with structured decisions vs. action-item checklists.
  */
 import { useEffect, useState } from "react";
 import type { CreateMeetingInput } from "../../../adapters/repository.ts";
+import { parseNumberedPoints } from "../../../domain/meetingFormatting.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { MeetingNote, MeetingType, MemberProfile, Task } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
-import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SketchPad } from "../../components/SketchPad.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
+
+const TASK_STATUS_LABEL: Record<Task["status"], string> = {
+  todo: "待辦",
+  in_progress: "進行中",
+  review: "待審核",
+  done: "已完成",
+};
 
 /**
  * Parse pasted JSON or Markdown Antigravity meeting notes in the browser modal.
@@ -53,6 +60,32 @@ function parseAntigravityPaste(raw: string): CreateMeetingInput {
     summary: lines.filter((l) => l.trim() && !l.startsWith("#") && !l.startsWith("- [")).join("\n"),
     action_items: actions,
   };
+}
+
+/**
+ * Render prose or numbered points as an intro paragraph plus an ordered list with hanging-indent alignment.
+ * @param props Raw text string and optional muted styling flag.
+ * @returns Structured text block JSX.
+ */
+function NumberedContentBlock(props: { readonly text: string; readonly muted?: boolean }) {
+  const parsed = parseNumberedPoints(props.text);
+  const textClass = props.muted ? "small muted" : "small";
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {parsed.intro ? (
+        <div className={textClass} style={{ whiteSpace: "pre-line", lineHeight: 1.65 }}>
+          {parsed.intro}
+        </div>
+      ) : null}
+      {parsed.items.length > 0 ? (
+        <ol className={`meeting-numbered-list ${textClass}`}>
+          {parsed.items.map((item, idx) => (
+            <li key={idx}>{item}</li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -148,11 +181,11 @@ function MeetingCreateModal(props: {
               </label>
             </div>
             <label className="small">
-              討論重點摘要
+              已敲定決議與重點摘要（支援 1. 2. 3. 條列）
               <textarea className="textarea" value={summary} onChange={(e) => setSummary(e.target.value)} />
             </label>
             <label className="small">
-              待辦 Action Items（每行一項，可於右側一鍵轉 To-do）
+              待繼續處理 Action Items（每行一項，可一鍵轉為 To-do）
               <textarea className="textarea" value={actionLine} onChange={(e) => setActionLine(e.target.value)} />
             </label>
           </>
@@ -164,9 +197,137 @@ function MeetingCreateModal(props: {
 }
 
 /**
- * Render Meeting Notes list and detail inspector with Action Item -> To-do conversion.
- * @param props Meeting notes, active user, and creation/conversion callbacks.
- * @returns ResizableSplit meeting notes panel JSX.
+ * Render the expanded drawer directly beneath a meeting row, separating decided consensus from pending action items.
+ * @param props Note detail, tasks, active members, user, sketch preview, and action callbacks.
+ * @returns Expanded meeting drawer JSX.
+ */
+function MeetingExpandedDrawer(props: {
+  readonly note: MeetingNote;
+  readonly tasks: readonly Task[];
+  readonly members: readonly MemberProfile[];
+  readonly user: MemberProfile;
+  readonly sketchPreview: string | null;
+  readonly onOpenSketch: () => void;
+  readonly onClearSketch: () => void;
+  readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
+  readonly onAcknowledge: (id: string) => Promise<void>;
+}) {
+  const { note } = props;
+  const ackList = note.acknowledged_by ?? [];
+  const activeCount = props.members.filter((m) => m.is_active).length;
+  const isAcked = ackList.includes(props.user.email);
+  const pendingCount = note.action_items.filter((item) => {
+    if (!item.converted_task_id) return true;
+    const linked = props.tasks.find((t) => t.id === item.converted_task_id);
+    return Boolean(linked && linked.status !== "done");
+  }).length;
+
+  return (
+    <div className="resource-preview-drawer stack" style={{ gap: 16 }}>
+      <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <div className="small muted">
+          出席：{note.attendees.join("、") || "全員"} · 日期：{note.meeting_date}
+        </div>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-soft btn-sm" onClick={props.onOpenSketch}>
+            Apple Pencil 白板筆記
+          </button>
+          <button
+            type="button"
+            disabled={isAcked}
+            className={`btn btn-sm ${isAcked ? "btn-ghost" : "btn-soft"}`}
+            onClick={() => void props.onAcknowledge(note.id)}
+          >
+            <Icon name="check" />
+            {isAcked ? "已詳閱" : "我已詳閱確認"} ({ackList.length}/{activeCount})
+          </button>
+        </div>
+      </div>
+
+      {props.sketchPreview ? (
+        <div className="subcard stack" style={{ gap: 6 }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span className="eyebrow">本次會議手寫白板（可右鍵或下載儲存）</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={props.onClearSketch}>收合</button>
+          </div>
+          <img src={props.sketchPreview} alt="會議手寫白板" style={{ maxWidth: "100%", borderRadius: 8, border: "1px solid var(--line)" }} />
+        </div>
+      ) : null}
+
+      <div className="subcard stack" style={{ gap: 10, borderLeft: "3px solid var(--good, #2e7d32)" }}>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div className="eyebrow">已敲定共識與會議重點</div>
+          <span className="pill-tag good">已敲定</span>
+        </div>
+        {note.summary ? (
+          <NumberedContentBlock text={note.summary} />
+        ) : (
+          <div className="small muted">尚無會議摘要內容。</div>
+        )}
+        {note.advisor_feedback ? (
+          <div className="subcard stack" style={{ gap: 6, background: "var(--surface)" }}>
+            <div className="eyebrow">指導老師回饋</div>
+            <NumberedContentBlock text={note.advisor_feedback} />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="subcard stack" style={{ gap: 8, borderLeft: pendingCount > 0 ? "3px solid var(--warn, #d97706)" : "3px solid var(--good, #2e7d32)" }}>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div className="eyebrow">待繼續處理（Action Items Checklist）</div>
+          <span className={`pill-tag ${pendingCount > 0 ? "warn" : "good"}`}>
+            {note.action_items.length === 0
+              ? "無待辦"
+              : pendingCount > 0
+                ? `待處理 ${pendingCount} 項`
+                : "已全部完成"}
+          </span>
+        </div>
+        {note.action_items.length === 0 ? (
+          <div className="small muted">
+            本次會議尚無待繼續處理的 Action Items（可於新增紀錄時填入，或至「獨立討論區」追蹤待確認項目）。
+          </div>
+        ) : (
+          note.action_items.map((item, idx) => {
+            const linked = item.converted_task_id ? props.tasks.find((t) => t.id === item.converted_task_id) : undefined;
+            const isDone = linked?.status === "done";
+            return (
+              <div key={item.id} className="flat-row row" style={{ justifyContent: "space-between", fontSize: 13, gap: 10 }}>
+                <div className="checklist-label" style={{ flex: "1 1 240px", cursor: "default" }}>
+                  <span className="mono muted" style={{ flex: "0 0 auto", minWidth: 26 }}>
+                    {isDone ? "☑" : "☐"} {String(idx + 1).padStart(2, "0")}.
+                  </span>
+                  <span>
+                    <div style={{ fontWeight: 600, textDecoration: isDone ? "line-through" : undefined }}>{item.title}</div>
+                    <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>
+                  </span>
+                </div>
+                {item.converted_task_id ? (
+                  <span className={`pill-tag ${isDone ? "good" : linked ? "warn" : ""}`}>
+                    {linked ? `已連動：${TASK_STATUS_LABEL[linked.status]}` : "關聯任務已封存"}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => props.onConvertAction(note.id, item.id)}
+                  >
+                    轉為 To-do
+                  </button>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Render Meeting Notes list with inline below-row expansion matching ResourcesView.
+ * @param props Meeting notes, tasks, members, active user, and mutation callbacks.
+ * @returns Meeting notes accordion panel JSX.
  */
 export function MeetingNotesPanel(props: {
   readonly notes: readonly MeetingNote[];
@@ -178,124 +339,86 @@ export function MeetingNotesPanel(props: {
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
   readonly onAcknowledge: (id: string) => Promise<void>;
 }) {
-  const [selectedId, setSelectedId] = useState(props.focusId || props.notes[0]?.id || "");
-  useEffect(() => { if (props.focusId && props.notes.some((n) => n.id === props.focusId)) setSelectedId(props.focusId); }, [props.focusId, props.notes]);
+  const [expandedId, setExpandedId] = useState<string>(props.focusId || props.notes[0]?.id || "");
+  useEffect(() => {
+    if (props.focusId && props.notes.some((n) => n.id === props.focusId)) {
+      setExpandedId(props.focusId);
+    }
+  }, [props.focusId, props.notes]);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [sketchOpen, setSketchOpen] = useState(false);
   const [sketchPreview, setSketchPreview] = useState<string | null>(null);
-  const selected = props.notes.find((n) => n.id === selectedId) ?? props.notes[0] ?? null;
-  const statusLabel: Record<Task["status"], string> = { todo: "待辦", in_progress: "進行中", review: "待審核", done: "已完成" };
 
   return (
     <>
-      <ResizableSplit
-        restoreLabel="展開會議紀錄詳情"
-        main={
-          <div className="card stack">
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <div>
-                <div className="eyebrow">組內討論 & 指導老師 Meeting</div>
-                <div className="h2">會議紀錄清單</div>
-              </div>
-              {hasPermission(props.user, "meetings.manage") ? (
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
-                  <Icon name="plus" />
-                  新增 / 匯入紀錄
-                </button>
-              ) : null}
-            </div>
-            {props.notes.map((note) => (
-              <button
-                key={note.id}
-                type="button"
-                className={`subcard stack${selected?.id === note.id ? " is-selected" : ""}`}
-                style={{
-                  textAlign: "left",
-                  borderLeft: note.meeting_type === "advisor" ? "3px solid var(--primary)" : "3px solid var(--h-meeting)",
-                  "--card-accent": note.meeting_type === "advisor" ? "var(--primary)" : "var(--h-meeting)",
-                } as React.CSSProperties}
-                onClick={() => setSelectedId(note.id)}
-              >
-                <div className="row" style={{ justifyContent: "space-between", width: "100%" }}>
-                  <span className={`pill-tag ${note.meeting_type === "advisor" ? "good" : ""}`}>
-                    {note.meeting_type === "advisor" ? "指導老師 Meeting" : "組內討論"}
-                  </span>
-                  <span className="mono small muted">{note.meeting_date}</span>
-                </div>
-                <div style={{ fontWeight: 700 }}>{note.title}</div>
-                <div className="small muted">{note.attendees.join("、") || "全員"}</div>
-              </button>
-            ))}
-          </div>
-        }
-        side={
-          selected ? (
-            <div className="card stack">
-              <div className="eyebrow">會議決議與待辦轉換</div>
-              <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-                <div className="h2">{selected.title}</div>
-                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  <button type="button" className="btn btn-soft btn-sm" onClick={() => setSketchOpen(true)}>
-                    Apple Pencil 白板筆記
-                  </button>
-                  <button
-                    type="button"
-                    disabled={(selected.acknowledged_by ?? []).includes(props.user.email)}
-                    className={`btn btn-sm ${(selected.acknowledged_by ?? []).includes(props.user.email) ? "btn-ghost" : "btn-soft"}`}
-                    onClick={() => void props.onAcknowledge(selected.id)}
-                  >
-                    <Icon name="check" />
-                    {(selected.acknowledged_by ?? []).includes(props.user.email) ? "已詳閱" : "我已詳閱確認"} ({(selected.acknowledged_by ?? []).length}/{props.members.filter((m) => m.is_active).length})
-                  </button>
-                </div>
-              </div>
-              {sketchPreview ? (
-                <div className="subcard stack" style={{ gap: 6 }}>
-                  <div className="row" style={{ justifyContent: "space-between" }}>
-                    <span className="eyebrow">本次會議手寫白板（可右鍵或下載儲存）</span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSketchPreview(null)}>收合</button>
-                  </div>
-                  <img src={sketchPreview} alt="會議手寫白板" style={{ maxWidth: "100%", borderRadius: 8, border: "1px solid var(--line)" }} />
-                </div>
-              ) : null}
-              <div className="small muted">{selected.summary}</div>
-              {selected.advisor_feedback ? (
-                <div className="subcard stack" style={{ gap: 4 }}>
-                  <div className="eyebrow">指導老師回饋</div>
-                  <div className="small">{selected.advisor_feedback}</div>
-                </div>
-              ) : null}
-              <div className="eyebrow" style={{ marginTop: 6 }}>Action Items（可一鍵轉為 To-do）</div>
-              {selected.action_items.map((item) => (
-                <div key={item.id} className="flat-row row" style={{ justifyContent: "space-between", fontSize: 13 }}>
+      <div className="card continue" style={{ marginBottom: "var(--gap)" }}>
+        <div className="meeting-badge-disc"><Icon name="meetings" large /></div>
+        <div>
+          <div className="eyebrow">組內討論 & 指導老師 MEETING</div>
+          <div style={{ fontWeight: 700 }}>會議紀錄清單（點選任一會議於下方展開已敲定決議與待辦 Checklist）</div>
+        </div>
+        {hasPermission(props.user, "meetings.manage") ? (
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
+            <Icon name="plus" />
+            新增 / 匯入紀錄
+          </button>
+        ) : null}
+      </div>
+
+      {props.notes.length === 0 ? (
+        <div className="card"><EmptyState title="尚無會議紀錄" description="點選右上方新增或匯入 Antigravity 會議紀錄。" /></div>
+      ) : (
+        <div className="card stack" style={{ gap: 0 }}>
+          {props.notes.map((note, idx) => {
+            const isExpanded = expandedId === note.id;
+            const typeCode = note.meeting_type === "advisor" ? "ADVISOR" : "TEAM";
+            const pendingCount = note.action_items.filter((a) => !a.converted_task_id).length;
+            return (
+              <div key={note.id}>
+                <div
+                  className={`typo-index-row resource-index-row${isExpanded ? " is-selected" : ""}`}
+                  onClick={() => setExpandedId((cur) => (cur === note.id ? "" : note.id))}
+                >
+                  <div className="mono small muted">{String(idx + 1).padStart(2, "0")} / {typeCode}</div>
                   <div>
-                    <div style={{ fontWeight: 600 }}>{item.title}</div>
-                    <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>
-                  </div>
-                  {item.converted_task_id ? (() => {
-                    const linked = props.tasks.find((t) => t.id === item.converted_task_id);
-                    return (
-                      <span className={`pill-tag ${linked?.status === "done" ? "good" : linked ? "warn" : ""}`}>
-                        {linked ? `已連動：${statusLabel[linked.status]}` : "關聯任務已封存"}
+                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <span className={`pill-tag ${note.meeting_type === "advisor" ? "good" : ""}`}>
+                        {note.meeting_type === "advisor" ? "指導老師 Meeting" : "組內討論"}
                       </span>
-                    );
-                  })() : (
-                    <button
-                      type="button"
-                      className="btn btn-soft btn-sm"
-                      onClick={() => props.onConvertAction(selected.id, item.id)}
-                    >
-                      轉為 To-do
-                    </button>
-                  )}
+                      <span style={{ fontWeight: 700 }}>{note.title}</span>
+                      {pendingCount > 0 ? (
+                        <span className="pill-tag warn">待處理 {pendingCount} 項</span>
+                      ) : null}
+                    </div>
+                    <div className="small muted" style={{ marginTop: 2 }}>
+                      {note.meeting_date} · {note.attendees.join("、") || "全員"}
+                    </div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <span className="typo-index-arrow" style={{ color: "var(--muted)" }}>{isExpanded ? "▾" : "›"}</span>
+                  </div>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="card"><EmptyState title="尚無會議紀錄" description="點選左上方新增或匯入 Antigravity 會議紀錄。" /></div>
-          )
-        }
-      />
+
+                {isExpanded ? (
+                  <MeetingExpandedDrawer
+                    note={note}
+                    tasks={props.tasks}
+                    members={props.members}
+                    user={props.user}
+                    sketchPreview={sketchPreview}
+                    onOpenSketch={() => setSketchOpen(true)}
+                    onClearSketch={() => setSketchPreview(null)}
+                    onConvertAction={props.onConvertAction}
+                    onAcknowledge={props.onAcknowledge}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <MeetingCreateModal open={modalOpen} onClose={() => setModalOpen(false)} onCreate={props.onCreateNote} />
       <ModalShell open={sketchOpen} title="會議手寫白板（Apple Pencil）" onClose={() => setSketchOpen(false)}>
         <SketchPad

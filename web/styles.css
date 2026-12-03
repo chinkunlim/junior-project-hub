@@ -329,6 +329,8 @@ html[data-style="lab"] .subcard:hover { border-color: color-mix(in srgb, var(--c
 .checklist-label { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; cursor: pointer; min-width: 0; line-height: 1.5; }
 .checklist-label > input[type="checkbox"] { flex-shrink: 0; margin-top: 3px; }
 .checklist-label > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meeting-numbered-list { list-style: decimal; padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.65; }
+.meeting-numbered-list > li { padding-left: 4px; }
 .mention-chip { font-weight: 600; color: var(--primary); background: var(--accent-soft); padding: 1px 6px; border-radius: 6px; }
 html[data-style="lab"] .k-card { border-radius: 2px; border: 1px solid var(--line); box-shadow: none; background: var(--surface); }
 html[data-style="lab"] .k-card.on { border-color: var(--card-accent, var(--accent)); box-shadow: none; }

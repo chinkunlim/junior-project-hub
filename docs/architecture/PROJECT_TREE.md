@@ -217,6 +217,7 @@ junior-project-hub/
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
 │   ├── loginEmail.test.mjs
+│   ├── meetingFormatting.test.mjs
 │   ├── noPersonalData.test.mjs
 │   ├── pdfAnnotations.test.mjs
 │   ├── publishBundle.test.mjs
@@ -281,6 +282,7 @@ junior-project-hub/
 │   │   │   ├── greetings.ts
 │   │   │   ├── holidays.ts
 │   │   │   ├── loginEmail.ts
+│   │   │   ├── meetingFormatting.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── notifications.ts
 │   │   │   ├── pdfAnnotations.ts
