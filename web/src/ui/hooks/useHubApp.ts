@@ -307,6 +307,21 @@ export function useHubApp() {
   useLiveSync(repo, { refresh, patchDataset, mergeChange });
   const { tryAction, runAction } = useActionRunners({ refreshTable: repo.refreshTable, patchDataset, refresh, notify, setErrorMsg });
   const { login, logout } = useAuthCallbacks({ repo, refresh, notify, clearSession: () => setSession(null) });
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!repo.subscribeAuthRecovery) return undefined;
+    return repo.subscribeAuthRecovery(() => setPasswordModalOpen(true));
+  }, [repo]);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    await repo.updatePassword(newPassword);
+    if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    notify("登入密碼已更新完成");
+  }, [repo, notify]);
+
   const activePrefs = (dataset && session && dataset.user_preferences[session.user.email]) || DEFAULT_USER_PREFS;
-  return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, tryAction, login, logout };
+  return { repo, loading, session, dataset, activePrefs, activeView, setActiveView: (v: ViewId) => navigateTo(v), focusTarget, navigateTo, errorMsg, setErrorMsg, toastMsg, notify, refresh, runAction, tryAction, login, logout, passwordModalOpen, setPasswordModalOpen, updatePassword };
 }

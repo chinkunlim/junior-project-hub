@@ -15,6 +15,47 @@ import type { RealtimeChange } from "./realtimeMerge.ts";
 const logger = createLogger("adapters/supabaseRepositoryCore");
 
 /**
+ * Build redirect URL for Supabase Auth email links (Magic Link, signup verification, password recovery).
+ * @returns Current origin + pathname or full href.
+ */
+function getAuthRedirectUrl(): string {
+  return window.location.origin && window.location.pathname
+    ? `${window.location.origin}${window.location.pathname}`
+    : window.location.href;
+}
+
+/**
+ * Translate raw Supabase Auth error messages into clear Traditional Chinese user guidance.
+ * @param actionLabel Action prefix (e.g. "Magic Link 寄送失敗").
+ * @param email Target user email.
+ * @param message Raw Supabase error message.
+ * @returns User-friendly Error instance.
+ */
+function translateAuthError(actionLabel: string, email: string, message: string): Error {
+  const lower = message.toLowerCase();
+  if (lower.includes("rate limit")) {
+    return new Error("寄送次數已達 Supabase 免費版每小時上限（約 2 封），請稍後再試或改用「信箱密碼登入」。");
+  }
+  if (lower.includes("signups not allowed")) {
+    return new Error("目前 Supabase Auth 尚未開啟新帳號註冊（Signups not allowed），請管理員於 Supabase Dashboard 開啟註冊或預先建立帳號。");
+  }
+  if (lower.includes("database error saving new user")) {
+    return new Error(`存取遭拒：${email} 不在啟用中的 Email 白名單內。`);
+  }
+  return new Error(`${actionLabel}：${message}`);
+}
+
+/**
+ * Validate password minimum length before calling Supabase Auth.
+ * @param password Candidate password.
+ */
+function assertValidPassword(password: string): void {
+  if (password.length < 6) {
+    throw new Error("密碼長度至少需 6 個字元。");
+  }
+}
+
+/**
  * Supabase Live Mode repository core: client, auth session, dataset loading, Realtime, and admin/settings writes.
  * Collaboration feature methods live in the SupabaseRepository subclass.
  */
@@ -60,30 +101,79 @@ export abstract class SupabaseRepositoryCore {
   }
 
   /**
-   * Sign in via password or Magic Link OTP after checking whitelist membership.
+   * Sign in, send Magic Link OTP, register a whitelisted account, or request password reset.
    * @param input Login email, optional password, and auth method.
    * @returns Active AuthSession.
    */
   async login(input: LoginInput): Promise<AuthSession> {
     const email = input.email.trim().toLowerCase();
+    const redirectTo = getAuthRedirectUrl();
     if (input.method === "magic_link") {
-      const redirectTo = window.location.origin && window.location.pathname
-        ? `${window.location.origin}${window.location.pathname}`
-        : window.location.href;
       const { error } = await this.client.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } });
-      if (error) {
-        if (error.message.toLowerCase().includes("rate limit")) {
-          throw new Error("Magic Link 寄送次數已達 Supabase 免費版每小時上限（約 2 封），請改用「信箱密碼登入」或於 Supabase 綁定自訂 SMTP。");
-        }
-        throw new Error(`Magic Link 寄送失敗：${error.message}`);
-      }
+      if (error) throw translateAuthError("Magic Link 寄送失敗", email, error.message);
       throw new Error(`已寄送免密碼登入連結至 ${email}，請查收信箱並點擊連結進入工作區。`);
+    }
+    if (input.method === "reset_password") {
+      const { error } = await this.client.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw translateAuthError("重設密碼信寄送失敗", email, error.message);
+      throw new Error(`已寄送重設密碼連結至 ${email}，請查收信箱並點擊連結設定新密碼。`);
+    }
+    if (input.method === "signup") {
+      const password = input.password || "";
+      assertValidPassword(password);
+      const { data, error } = await this.client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
+      if (error) throw translateAuthError("帳號註冊失敗", email, error.message);
+      if (!data.session) {
+        throw new Error(`已寄送帳號驗證信至 ${email}，請查收信箱並點擊連結完成註冊。`);
+      }
+      return this.requireActiveWhitelistSession(email);
     }
     const { error } = await this.client.auth.signInWithPassword({ email, password: input.password || "" });
     if (error) throw new Error(`登入失敗：${error.message}`);
+    return this.requireActiveWhitelistSession(email);
+  }
+
+  /**
+   * Verify current Supabase Auth session belongs to an active whitelisted member.
+   * @param email Lowercase email for error reporting.
+   * @returns Active AuthSession.
+   */
+  private async requireActiveWhitelistSession(email: string): Promise<AuthSession> {
     const session = await this.getSession();
-    if (!session) { await this.logout(); throw new Error(`存取遭拒：${email} 不在啟用中的 Email 白名單內。`); }
+    if (!session) {
+      await this.logout();
+      throw new Error(`存取遭拒：${email} 不在啟用中的 Email 白名單內。`);
+    }
     return session;
+  }
+
+  /**
+   * Update the currently authenticated user's password (after recovery link or while signed in).
+   * @param newPassword New password (minimum 6 characters).
+   */
+  async updatePassword(newPassword: string): Promise<void> {
+    assertValidPassword(newPassword);
+    const { error } = await this.client.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(`密碼更新失敗：${error.message}`);
+    logger.info("updated user password");
+  }
+
+  /**
+   * Subscribe to Supabase `PASSWORD_RECOVERY` auth event and initial recovery URL hash.
+   * @param onRecovery Callback invoked when password recovery mode is triggered.
+   * @returns Unsubscribe cleanup function.
+   */
+  subscribeAuthRecovery(onRecovery: () => void): () => void {
+    if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+      onRecovery();
+    }
+    const maybeAuth = this.client.auth as unknown as {
+      onAuthStateChange?: (cb: (event: string) => void) => { data?: { subscription?: { unsubscribe?: () => void } } };
+    };
+    const sub = typeof maybeAuth?.onAuthStateChange === "function"
+      ? maybeAuth.onAuthStateChange((event) => { if (event === "PASSWORD_RECOVERY") onRecovery(); })
+      : null;
+    return () => sub?.data?.subscription?.unsubscribe?.();
   }
 
   /**

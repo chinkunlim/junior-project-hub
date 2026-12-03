@@ -44,6 +44,18 @@ function createMockSupabase(handlers = {}) {
         calls.push({ op: "signInWithPassword", args });
         return handlers.signInWithPassword ?? { data: {}, error: null };
       },
+      signUp: async (args) => {
+        calls.push({ op: "signUp", args });
+        return handlers.signUp ?? { data: { session: null }, error: null };
+      },
+      resetPasswordForEmail: async (email, opts) => {
+        calls.push({ op: "resetPasswordForEmail", email, opts });
+        return handlers.resetPasswordForEmail ?? { data: {}, error: null };
+      },
+      updateUser: async (args) => {
+        calls.push({ op: "updateUser", args });
+        return handlers.updateUser ?? { data: {}, error: null };
+      },
       signOut: async () => {
         calls.push({ op: "signOut" });
         return { error: null };
@@ -205,4 +217,40 @@ test("SupabaseRepository archives via UPDATE archived_at instead of hard DELETE 
 
   await repo.submitAdvisorReview("phases", "phase-2", "approved", "通過");
   assert.equal(calls.some((c) => c.op === "update" && c.table === "phases" && c.patch.advisor_review_status === "approved"), true);
+});
+
+test("SupabaseRepository supports whitelist signup, password reset email, updatePassword, and friendly error translation", async () => {
+  const prevWin = globalThis.window;
+  globalThis.window = { location: { origin: "https://example.github.io", pathname: "/hub/" } };
+  try {
+    // 1. Signup requiring email confirmation
+    const { client: c1, calls: calls1 } = createMockSupabase();
+    const r1 = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client: c1 });
+    await assert.rejects(() => r1.login({ email: "s002@example.edu", password: "secret123", method: "signup" }), /已寄送帳號驗證信/);
+    assert.equal(calls1.some((c) => c.op === "signUp" && c.args.email === "s002@example.edu"), true);
+
+    // 2. Signup rejecting short password
+    await assert.rejects(() => r1.login({ email: "s002@example.edu", password: "123", method: "signup" }), /至少需 6 個字元/);
+
+    // 3. Friendly error when signups are disabled in Supabase Auth
+    const { client: c2 } = createMockSupabase({
+      signInWithOtp: { data: {}, error: { message: "Signups not allowed for otp" } },
+      signUp: { data: {}, error: { message: "Database error saving new user" } },
+    });
+    const r2 = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client: c2 });
+    await assert.rejects(() => r2.login({ email: "s002@example.edu", method: "magic_link" }), /尚未開啟新帳號註冊/);
+    await assert.rejects(() => r2.login({ email: "outsider@example.edu", password: "secret123", method: "signup" }), /不在啟用中的 Email 白名單內/);
+
+    // 4. Reset password email + updatePassword validation & call
+    const { client: c3, calls: calls3 } = createMockSupabase();
+    const r3 = new SupabaseRepository({ url: "https://example.supabase.co", anonKey: "anon", seed: SEED, client: c3 });
+    await assert.rejects(() => r3.login({ email: "s002@example.edu", method: "reset_password" }), /已寄送重設密碼連結/);
+    assert.equal(calls3.some((c) => c.op === "resetPasswordForEmail" && c.email === "s002@example.edu"), true);
+
+    await assert.rejects(() => r3.updatePassword("123"), /至少需 6 個字元/);
+    await r3.updatePassword("newSecret123");
+    assert.equal(calls3.some((c) => c.op === "updateUser" && c.args.password === "newSecret123"), true);
+  } finally {
+    globalThis.window = prevWin;
+  }
 });

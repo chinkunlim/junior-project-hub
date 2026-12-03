@@ -23,6 +23,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(tablet,pencil): add Apple Pencil SketchPad and pointer-based Kanban drag-and-drop (by `@Antigravity`)
 - feat(resources,gas): add GAS PDF proxy, PDF.js highlight/note viewer, and DB persistence (by `@Antigravity`)
 - feat(resources): replace PDF highlights with quote + note panel for all resources (ADR-002) (by `@claude-code`)
+- feat(auth): add whitelist signup, password reset, and in-app password update (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

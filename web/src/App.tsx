@@ -17,6 +17,7 @@ import { HolidayEffectsLayer } from "./ui/components/HolidayEffectsLayer.tsx";
 import { LabAmbientLayer, LabStudioFooter } from "./ui/components/LabAmbientLayer.tsx";
 import { LoginGate } from "./ui/components/LoginGate.tsx";
 import { NotificationCenter } from "./ui/components/NotificationCenter.tsx";
+import { PasswordUpdateModal } from "./ui/components/PasswordUpdateModal.tsx";
 import { TeamChatDrawer } from "./ui/components/TeamChatDrawer.tsx";
 import { TopbarGreeting } from "./ui/components/TopbarGreeting.tsx";
 import { ErrorBanner, LoadingCard, ToastBar } from "./ui/components/UiStates.tsx";
@@ -303,6 +304,7 @@ function ShellModals(props: {
         </Suspense>
       )}
       <ToastBar message={app.toastMsg} />
+      <PasswordUpdateModal open={app.passwordModalOpen} onClose={() => app.setPasswordModalOpen(false)} onSubmit={app.updatePassword} />
     </>
   );
 }
@@ -386,7 +388,7 @@ function AuthenticatedShell({ app }: { readonly app: ReturnType<typeof useHubApp
         <DockNav activeView={app.activeView} user={session.user} avatarId={app.activePrefs.avatar_id} projectShortTitle={ds.project_settings.title} expanded={app.activePrefs.dock_expanded} onNavigate={(v) => { setOverdueFilter(false); app.setActiveView(v); }} onToggleExpand={() => void app.runAction(() => app.repo.updateUserPreferences({ dock_expanded: !app.activePrefs.dock_expanded }))} />
         <main className="main">
           <EnvironmentBanner mode={app.repo.mode} projectTitle={ds.project_settings.title} />
-          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} holiday={activeHoliday} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onLogout={() => void app.logout()} />
+          <TopbarGreeting settings={ds.project_settings} user={session.user} avatarId={app.activePrefs.avatar_id} mode={app.repo.mode} activeMemberCount={ds.allowed_emails.filter((a) => a.is_active).length} unreadNotificationCount={countUnreadNotifications(notifications)} onlinePeers={presence.peers} holiday={activeHoliday} onOpenSearch={() => setSearchOpen(true)} onOpenNotifications={() => setNotifOpen(true)} onOpenBundle={() => setBundleOpen(true)} members={ds.member_profiles} onGoOverview={() => app.setActiveView("overview")} onExportWeekly={() => exportWeeklyReport(app)} onNewTask={() => { app.setActiveView("tasks"); setTaskModalOpen(true); }} onSwitchActor={(email) => void app.login({ email, method: "demo_switch" })} onOpenPasswordModal={() => app.setPasswordModalOpen(true)} onLogout={() => void app.logout()} />
           <div className="views">
             <ErrorBanner message={app.errorMsg} onDismiss={() => app.setErrorMsg(null)} />
             <BundleUndoBanner bundleResult={lastBundleUndo} onUndo={(b) => void undoImportedBundle(app, b, () => setLastBundleUndo(null))} onDismiss={() => setLastBundleUndo(null)} />

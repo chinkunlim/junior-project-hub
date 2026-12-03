@@ -45,7 +45,7 @@ export interface StorageLike {
 export interface LoginInput {
   readonly email: string;
   readonly password?: string;
-  readonly method?: "demo_switch" | "password" | "magic_link";
+  readonly method?: "demo_switch" | "password" | "magic_link" | "signup" | "reset_password";
 }
 
 export interface CreateTaskInput {
@@ -173,6 +173,8 @@ export interface HubRepository {
   runDueReminderScan: (todayDate?: string) => Promise<number>;
   generateAndArchiveReport: (reportType: "daily" | "weekly", todayDate?: string) => Promise<WeeklyReportArchive>;
   updateUserPreferences: (patch: Partial<UserPreferences>) => Promise<UserPreferences>;
+  updatePassword: (newPassword: string) => Promise<void>;
+  subscribeAuthRecovery?: (onRecovery: () => void) => () => void;
   exportDatasetJson: () => Promise<string>;
   importDatasetJson: (jsonText: string) => Promise<HubDataset>;
   resetDemoDataset: () => Promise<HubDataset>;

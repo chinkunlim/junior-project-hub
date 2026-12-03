@@ -23,6 +23,7 @@ function TopbarUserMenu(props: {
   readonly onExportWeekly: () => void;
   readonly onOpenBundle?: () => void;
   readonly onSwitchActor: (email: string) => void;
+  readonly onOpenPasswordModal?: () => void;
   readonly onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -56,6 +57,7 @@ function TopbarUserMenu(props: {
           ) : null}
           {props.onOpenBundle ? <button type="button" className="btn btn-soft btn-sm" onClick={() => { setOpen(false); props.onOpenBundle?.(); }}>AI 批次發佈匯入</button> : null}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOpen(false); props.onExportWeekly(); }}><Icon name="download" />匯出本週進度報告</button>
+          {props.onOpenPasswordModal ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOpen(false); props.onOpenPasswordModal?.(); }}>設定 / 修改密碼</button> : null}
           <button type="button" className="btn btn-danger btn-sm" onClick={() => { setOpen(false); props.onLogout(); }}><Icon name="logout" />登出帳號</button>
         </div>
       ) : null}
@@ -85,6 +87,7 @@ export function TopbarGreeting(props: {
   readonly onExportWeekly: () => void;
   readonly onNewTask: () => void;
   readonly onSwitchActor: (email: string) => void;
+  readonly onOpenPasswordModal?: () => void;
   readonly onLogout: () => void;
   readonly members: readonly MemberProfile[];
   readonly holiday?: HolidayMeta | null;
@@ -111,7 +114,7 @@ export function TopbarGreeting(props: {
             <Icon name="bell" />通知{props.unreadNotificationCount > 0 ? <span className="pill-tag danger mono" style={{ padding: "1px 6px", fontSize: 11 }}>{props.unreadNotificationCount}</span> : null}
           </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={props.onNewTask}><Icon name="plus" />新增任務</button>
-          <TopbarUserMenu user={props.user} mode={props.mode} activeMemberCount={props.activeMemberCount} members={props.members} onExportWeekly={props.onExportWeekly} onOpenBundle={props.onOpenBundle} onSwitchActor={props.onSwitchActor} onLogout={props.onLogout} />
+          <TopbarUserMenu user={props.user} mode={props.mode} activeMemberCount={props.activeMemberCount} members={props.members} onExportWeekly={props.onExportWeekly} onOpenBundle={props.onOpenBundle} onSwitchActor={props.onSwitchActor} onOpenPasswordModal={props.onOpenPasswordModal} onLogout={props.onLogout} />
         </div>
       </header>
       <div className="greeting-bar monster-hero-bar">

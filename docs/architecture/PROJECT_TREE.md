@@ -129,6 +129,7 @@ junior-project-hub/
 │   ├── specs/                              # [功能規格書] PRD / API Contract
 │   │   ├── 001-junior-project-hub-design.md
 │   │   ├── 002-post-audit-enhancements.md
+│   │   ├── 003-whitelist-signup-and-password-reset.md
 │   │   ├── _TEMPLATE.md                    # 規格範本
 │   │   └── SPECS.md                        # 規格清單
 │   ├── standards/                          # [工程規範] 依任務載入 (Progressive Disclosure)
@@ -301,6 +302,7 @@ junior-project-hub/
 │   │   │   │   ├── MonsterAvatarImg.tsx
 │   │   │   │   ├── MonsterPickerGrid.tsx
 │   │   │   │   ├── NotificationCenter.tsx
+│   │   │   │   ├── PasswordUpdateModal.tsx
 │   │   │   │   ├── PresenceBar.tsx
 │   │   │   │   ├── ResizableSplit.tsx
 │   │   │   │   ├── SegmentedControl.tsx

@@ -109,14 +109,34 @@ export abstract class DemoRepositoryCore {
   }
 
   /**
-   * Authenticate against `allowed_emails` whitelist (supporting member & advisor Magic Link).
+   * Authenticate against `allowed_emails` whitelist (supporting member & advisor Magic Link, signup, and password reset).
    * @param input Login email and optional auth method.
    * @returns Active AuthSession.
    */
   async login(input: LoginInput): Promise<AuthSession> {
-    this.authMethod = input.method ?? "demo_switch"; const { next, profile } = applyWhitelistLogin(this.dataset, input.email, this.authMethod);
+    const method = input.method ?? "demo_switch";
+    if (method === "signup") {
+      if ((input.password || "").length < 6) throw new Error("密碼長度至少需 6 個字元。");
+      const { next, profile } = applyWhitelistLogin(this.dataset, input.email, "password");
+      this.authMethod = "password";
+      this.currentUserEmail = profile.email; this.storage.setItem(SESSION_KEY, profile.email); this.save(next);
+      return { user: profile, mode: "demo", auth_method: "password" };
+    }
+    if (method === "reset_password") {
+      applyWhitelistLogin(this.dataset, input.email, "password");
+      throw new Error(`Demo 模式預覽：已模擬寄送重設密碼連結至 ${input.email.trim().toLowerCase()}。`);
+    }
+    this.authMethod = method; const { next, profile } = applyWhitelistLogin(this.dataset, input.email, method);
     this.currentUserEmail = profile.email; this.storage.setItem(SESSION_KEY, profile.email); this.save(next);
-    return { user: profile, mode: "demo", auth_method: this.authMethod };
+    return { user: profile, mode: "demo", auth_method: method };
+  }
+
+  /**
+   * Validate password update in Demo mode.
+   * @param newPassword New password (minimum 6 characters).
+   */
+  async updatePassword(newPassword: string): Promise<void> {
+    if (newPassword.length < 6) throw new Error("密碼長度至少需 6 個字元。");
   }
 
   /** Sign out current Demo actor. */
