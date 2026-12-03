@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { PresenceMember } from "../../../domain/presence.ts";
+import { resolveDiscussionItemTask } from "../../../domain/workSync.ts";
 import type { Discussion, MemberProfile, Phase, Task } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { EditingConflictNotice } from "../../components/EditingConflictNotice.tsx";
@@ -59,6 +60,7 @@ export function DiscussionsPanel(props: {
   readonly onAddReply: (discussionId: string, body: string) => Promise<void>;
   readonly onToggleStatus: (discussionId: string) => Promise<void>;
   readonly onConvertToTask: (discussionId: string, itemText: string) => Promise<void>;
+  readonly onOpenTask?: (taskId: string) => void;
 }) {
   const [phaseFilter, setPhaseFilter] = useState("all");
   const visibleDiscussions = props.discussions.filter((d) => (
@@ -176,18 +178,35 @@ export function DiscussionsPanel(props: {
               <div className="h2">{selected.title}</div>
               <EditingConflictNotice peers={props.onlinePeers} targetId={selected.id} selfEmail={props.user.email} />
               <div className="stack" style={{ gap: 8 }}>
-                {selected.items.map((item, idx) => (
-                  <div key={idx} className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>
-                    <span style={{ flex: 1 }}>{idx + 1}. {item}</span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => props.onConvertToTask(selected.id, item)}
-                    >
-                      轉建任務
-                    </button>
-                  </div>
-                ))}
+                {selected.items.map((item, idx) => {
+                  const matchedTask = resolveDiscussionItemTask(item, linkedTasks, props.tasks);
+                  const statusLabel = matchedTask
+                    ? (matchedTask.status === "done" ? "已完成" : matchedTask.status === "review" ? "待審核" : matchedTask.status === "in_progress" ? "進行中" : "待辦")
+                    : null;
+                  return (
+                    <div key={idx} className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>
+                      <span style={{ flex: 1 }}>{idx + 1}. {item}</span>
+                      {matchedTask ? (
+                        <button
+                          type="button"
+                          className={`pill-tag ${matchedTask.status === "done" ? "good" : "warn"}`}
+                          style={{ border: "none", cursor: props.onOpenTask ? "pointer" : "default" }}
+                          onClick={() => props.onOpenTask?.(matchedTask.id)}
+                        >
+                          已連動：{statusLabel}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => props.onConvertToTask(selected.id, item)}
+                        >
+                          轉建任務
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="eyebrow" style={{ marginTop: 6 }}>已轉建任務雙向進度 ({linkedTasks.length})</div>
               {linkedTasks.map((t) => {

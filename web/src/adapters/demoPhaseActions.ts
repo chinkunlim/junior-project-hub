@@ -3,6 +3,7 @@
  */
 import { hasPermission } from "../domain/permissions.ts";
 import { renumberPhaseTitle } from "../domain/phaseOrder.ts";
+import { findTasksToSyncFromChecklist } from "../domain/workSync.ts";
 import type { HubDataset, MemberProfile } from "../domain/types.ts";
 import { appendAudit, nextId } from "./demoMutations.ts";
 
@@ -37,7 +38,13 @@ export function applyTogglePhaseItem(
   })).map((p) => (p.id === phaseId && afterDone && p.start_date > today && !p.started_early
     ? { ...p, started_early: true, started_by: actor.display_name, started_at: today }
     : p));
-  return appendAudit({ ...dataset, phases }, actor, {
+  const matchedTasks = findTasksToSyncFromChecklist(dataset.tasks, phaseId, itemTitle, afterDone);
+  const syncedIds = new Set(matchedTasks.map((t) => t.id));
+  const nowIso = new Date().toISOString();
+  const tasks = syncedIds.size
+    ? dataset.tasks.map((t) => (syncedIds.has(t.id) ? { ...t, status: afterDone ? "done" as const : "todo" as const, updated_at: nowIso } : t))
+    : dataset.tasks;
+  return appendAudit({ ...dataset, phases, tasks }, actor, {
     module: "phases", action: "check_item", target_id: itemId, target_title: itemTitle,
     before_data: { completed: beforeDone }, after_data: { completed: afterDone, completed_by: afterDone ? actor.display_name : null },
     summary: `${actor.display_name} ${afterDone ? "完成" : "取消完成"}階段細項「${itemTitle}」`,

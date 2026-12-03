@@ -3,6 +3,7 @@
  */
 import { assertSafeHttpUrl } from "../domain/driveUrl.ts";
 import { canEditTask, hasPermission } from "../domain/permissions.ts";
+import { findChecklistItemsToSyncFromTask } from "../domain/workSync.ts";
 import type { HubDataset, MemberProfile, Phase, Task, TaskComment } from "../domain/types.ts";
 import { appendAudit, enqueueOutbox, extractMentions, maybeEnqueueTaskAssignEmail, nextId } from "./demoMutations.ts";
 import type { CreateTaskInput } from "./repository.ts";
@@ -15,13 +16,29 @@ import type { CreateTaskInput } from "./repository.ts";
  * @returns Updated Phase array.
  */
 function syncPhaseEarlyStartFromTask(phases: readonly Phase[], task: Task, actor: MemberProfile): Phase[] {
-  if (!task.phase_id || task.status === "todo" || task.archived_at) return [...phases];
+  if (!task.phase_id || task.archived_at) return [...phases];
   const today = new Date().toISOString().slice(0, 10);
-  return phases.map((p) => (
-    p.id === task.phase_id && p.start_date > today && !p.started_early
-      ? { ...p, started_early: true, started_by: actor.display_name, started_at: today }
-      : p
-  ));
+  const checklistUpdates = findChecklistItemsToSyncFromTask(phases, task);
+  const syncMap = new Map(checklistUpdates.map((u) => [u.itemId, u.completed]));
+  return phases.map((p) => {
+    if (p.id !== task.phase_id) return p;
+    const early = task.status !== "todo" && p.start_date > today && !p.started_early
+      ? { started_early: true, started_by: actor.display_name, started_at: today }
+      : {};
+    const checklist = syncMap.size
+      ? p.checklist.map((c) => (
+          syncMap.has(c.id)
+            ? {
+                ...c,
+                completed: syncMap.get(c.id)!,
+                completed_by: syncMap.get(c.id)! ? actor.display_name : null,
+                completed_at: syncMap.get(c.id)! ? today : null,
+              }
+            : c
+        ))
+      : p.checklist;
+    return { ...p, ...early, checklist };
+  });
 }
 
 /**

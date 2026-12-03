@@ -173,6 +173,7 @@ export interface HubRepository {
   runDueReminderScan: (todayDate?: string) => Promise<number>;
   generateAndArchiveReport: (reportType: "daily" | "weekly", todayDate?: string) => Promise<WeeklyReportArchive>;
   updateUserPreferences: (patch: Partial<UserPreferences>) => Promise<UserPreferences>;
+  reconcileWorkLinks: () => Promise<{ readonly meetings: number; readonly discussions: number; readonly checklists: number }>;
   updatePassword: (newPassword: string) => Promise<void>;
   subscribeAuthRecovery?: (onRecovery: () => void) => () => void;
   exportDatasetJson: () => Promise<string>;

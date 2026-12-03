@@ -35,6 +35,7 @@ export function MeetingsView(props: {
   readonly onDeleteAnnouncement: (id: string) => Promise<void>;
   readonly onAcknowledge: (entity: "announcements" | "meeting_notes", id: string) => Promise<void>;
   readonly onOpenAiBundle: () => void;
+  readonly onOpenTask?: (taskId: string) => void;
 }) {
   const [tab, setTab] = useState<MeetingsTab>((props.focusSubTab as MeetingsTab) || "notes");
   useEffect(() => {
@@ -70,6 +71,7 @@ export function MeetingsView(props: {
           onCreateNote={props.onCreateMeeting}
           onConvertAction={props.onConvertAction}
           onAcknowledge={(id) => props.onAcknowledge("meeting_notes", id)}
+          onOpenTask={props.onOpenTask}
         />
       ) : null}
       {tab === "discussions" ? (
@@ -86,6 +88,7 @@ export function MeetingsView(props: {
           onAddReply={props.onAddReply}
           onToggleStatus={props.onToggleDiscussionStatus}
           onConvertToTask={props.onConvertDiscussionToTask}
+          onOpenTask={props.onOpenTask}
         />
       ) : null}
       {tab === "announcements" ? (

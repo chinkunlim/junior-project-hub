@@ -3,7 +3,7 @@
  */
 import { useEffect, useState } from "react";
 import type { CreateTaskInput } from "../../../adapters/repository.ts";
-import { hasPermission } from "../../../domain/permissions.ts";
+import { canEditTask, hasPermission } from "../../../domain/permissions.ts";
 import type { PresenceMember } from "../../../domain/presence.ts";
 import type { HubDataset, MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
 import { CustomSelect } from "../../components/CustomSelect.tsx";
@@ -89,8 +89,22 @@ export function TasksView(props: {
   const [query, setQuery] = useState("");
   const [inspectorCollapsed, setInspectorCollapsed] = useState(true);
   const [selectedId, setSelectedId] = useState(props.focusTaskId || props.dataset.tasks[0]?.id || "");
-  useEffect(() => { if (props.focusTaskId) setSelectedId(props.focusTaskId); }, [props.focusTaskId]);
+  useEffect(() => {
+    if (props.focusTaskId) {
+      setSelectedId(props.focusTaskId);
+      setInspectorCollapsed(false);
+    }
+  }, [props.focusTaskId]);
   const todayDate = new Date().toISOString().slice(0, 10);
+
+  /**
+   * Select a task card/row and expand the right-hand Task Inspector.
+   * @param taskId Selected task ID.
+   */
+  const selectTask = (taskId: string) => {
+    setSelectedId(taskId);
+    setInspectorCollapsed(false);
+  };
 
   const filtered = filterTasks({
     tasks: props.dataset.tasks,
@@ -240,9 +254,11 @@ export function TasksView(props: {
                 currentUserEmail={props.user.email}
                 canClaim={canClaim}
                 canAssign={canAssign}
+                canEdit={(t) => canEditTask(props.user, t)}
                 onClaim={claimTask}
                 onToggleAssignee={toggleTaskAssignee}
-                onSelect={setSelectedId}
+                onUpdateTask={props.onUpdateTask}
+                onSelect={selectTask}
                 onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
               />
             ) : (
@@ -254,9 +270,11 @@ export function TasksView(props: {
                 currentUserEmail={props.user.email}
                 canClaim={canClaim}
                 canAssign={canAssign}
+                canEdit={(t) => canEditTask(props.user, t)}
                 onClaim={claimTask}
                 onToggleAssignee={toggleTaskAssignee}
-                onSelect={setSelectedId}
+                onUpdateTask={props.onUpdateTask}
+                onSelect={selectTask}
                 onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
               />
             )}

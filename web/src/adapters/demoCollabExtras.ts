@@ -3,6 +3,7 @@
  */
 import { hasPermission } from "../domain/permissions.ts";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
+import { computeWorkReconcilePlan } from "../domain/workSync.ts";
 import type { HubDataset, MemberProfile } from "../domain/types.ts";
 import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource } from "./demoCollabActions.ts";
 import { appendAudit } from "./demoMutations.ts";
@@ -163,4 +164,48 @@ export function applyPublishBundle(
   const phases = next.phases.map((p) => { const upd = bundle.phase_updates.find((u) => u.phase_id === p.id); return upd ? { ...p, ...upd } : p; });
   next = appendAudit({ ...next, phases }, actor, { module: "bundle", action: "create", target_id: bundle.bundle_title, target_title: bundle.bundle_title, before_data: null, after_data: { tasks: bundle.tasks.length, announcements: bundle.announcements.length }, summary: `${actor.display_name} 匯入 AI 批次發佈包「${bundle.bundle_title}」` });
   return { next, result: { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length, created_ids: { tasks: createdTasks, announcements: createdAnns, resources: createdRes } } };
+}
+
+/**
+ * Scan and link unlinked meeting action items, discussions, and phase checklists to matching active tasks.
+ * @param dataset Current dataset.
+ * @param actor Active member running reconciliation.
+ * @returns Updated dataset (or null when already synced) and reconciled counts.
+ */
+export function applyReconcileDemoWorkLinks(
+  dataset: HubDataset,
+  actor: MemberProfile,
+): { readonly next: HubDataset | null; readonly counts: { readonly meetings: number; readonly discussions: number; readonly checklists: number } } {
+  const plan = computeWorkReconcilePlan(dataset);
+  const counts = {
+    meetings: plan.meetingPatches.length,
+    discussions: plan.discussionPatches.length,
+    checklists: plan.checklistPatches.length,
+  };
+  if (counts.meetings + counts.discussions + counts.checklists === 0) return { next: null, counts };
+
+  const meetingMap = new Map(plan.meetingPatches.map((m) => [m.meetingId, m.nextActionItems]));
+  const discMap = new Map(plan.discussionPatches.map((d) => [d.discussionId, d.nextConvertedTaskIds]));
+  const chkMap = new Map(plan.checklistPatches.map((c) => [c.itemId, c.nextCompleted]));
+  const today = new Date().toISOString().slice(0, 10);
+
+  const patched: HubDataset = {
+    ...dataset,
+    meeting_notes: dataset.meeting_notes.map((m) => (meetingMap.has(m.id) ? { ...m, action_items: [...meetingMap.get(m.id)!] } : m)),
+    discussions: dataset.discussions.map((d) => (discMap.has(d.id) ? { ...d, converted_task_ids: [...discMap.get(d.id)!] } : d)),
+    phases: dataset.phases.map((p) => ({
+      ...p,
+      checklist: p.checklist.map((c) => {
+        if (!chkMap.has(c.id)) return c;
+        const nextDone = chkMap.get(c.id)!;
+        return { ...c, completed: nextDone, completed_by: nextDone ? actor.display_name : null, completed_at: nextDone ? today : null };
+      }),
+    })),
+  };
+  const next = appendAudit(patched, actor, {
+    module: "tasks", action: "reconcile_links", target_id: "work_sync", target_title: "跨模組工作連動對齊",
+    before_data: null, after_data: counts,
+    summary: `自動補齊連動：會議待辦 ${counts.meetings} 筆、討論 ${counts.discussions} 筆、階段細項 ${counts.checklists} 筆`,
+  });
+  return { next, counts };
 }

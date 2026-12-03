@@ -11,6 +11,7 @@ import { EditingConflictNotice } from "../../components/EditingConflictNotice.ts
 import { Icon } from "../../components/Icons.tsx";
 import { MentionTextarea } from "../../components/MentionTextarea.tsx";
 import { EmptyState } from "../../components/UiStates.tsx";
+import { InlineDueDate } from "./InlineDueDate.tsx";
 
 /**
  * Render subtask checklist and quick-add input for a task.
@@ -229,7 +230,15 @@ function TaskBasicFieldsBox(props: {
             {props.editable ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>編輯內容</button> : null}
           </div>
           <p className="small muted" style={{ margin: 0 }}>{props.task.description || "尚無詳細說明"}</p>
-          <div className="small mono muted">截止日期：{props.task.due_date || "未設定"}</div>
+          <div className="row small mono muted" style={{ gap: 6 }}>
+            <span>截止日期：</span>
+            <InlineDueDate
+              task={props.task}
+              editable={props.editable}
+              emptyLabel="未設定"
+              onUpdate={(_id, patch) => props.onUpdate(patch)}
+            />
+          </div>
         </div>
       )}
 

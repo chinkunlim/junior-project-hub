@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { InlineDueDate } from "./InlineDueDate.tsx";
 import { QuickAssignButton } from "./QuickAssignButton.tsx";
 import { PRIORITY_LABEL } from "../../../domain/taskLabels.ts";
 
@@ -47,8 +48,10 @@ function KanbanCard(props: {
   readonly currentUserEmail: string;
   readonly canClaim: boolean;
   readonly canAssign: boolean;
+  readonly canEdit: (task: Task) => boolean;
   readonly onClaim: (task: Task) => void;
   readonly onToggleAssignee: (task: Task, email: string) => void;
+  readonly onUpdateTask: (taskId: string, patch: Partial<Task>) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onPointerDragStart: (taskId: string, e: React.PointerEvent<HTMLSpanElement>) => void;
 }) {
@@ -86,7 +89,7 @@ function KanbanCard(props: {
           </span>
           {waitingUpstream ? <span className="meta-text" style={{ color: "var(--warn)" }}>· 等前置任務</span> : null}
         </div>
-        <span className="mono muted" style={{ fontSize: 11.5 }}>{props.task.due_date || "無期限"}</span>
+        <InlineDueDate task={props.task} editable={props.canEdit(props.task)} onUpdate={props.onUpdateTask} />
       </div>
       <div style={{ fontWeight: 600, fontSize: 14 }}>{props.task.title}</div>
       <div className="row" style={{ justifyContent: "space-between", marginTop: 6, gap: 6 }}>
@@ -143,8 +146,10 @@ export function TaskKanban(props: {
   readonly currentUserEmail: string;
   readonly canClaim: boolean;
   readonly canAssign: boolean;
+  readonly canEdit: (task: Task) => boolean;
   readonly onClaim: (task: Task) => void;
   readonly onToggleAssignee: (task: Task, email: string) => void;
+  readonly onUpdateTask: (taskId: string, patch: Partial<Task>) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
@@ -221,8 +226,10 @@ export function TaskKanban(props: {
                 currentUserEmail={props.currentUserEmail}
                 canClaim={props.canClaim}
                 canAssign={props.canAssign}
+                canEdit={props.canEdit}
                 onClaim={props.onClaim}
                 onToggleAssignee={props.onToggleAssignee}
+                onUpdateTask={props.onUpdateTask}
                 onSelect={props.onSelect}
                 onPointerDragStart={startPointerDrag}
               />

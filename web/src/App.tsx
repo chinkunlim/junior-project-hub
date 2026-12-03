@@ -105,7 +105,11 @@ function ActiveWorkspaceView(ctx: {
         createModalOpen={ctx.taskModalOpen}
         onSetCreateModalOpen={ctx.setTaskModalOpen}
         onCreateTask={(inp) => app.runAction(() => app.repo.createTask(inp), "已建立任務並記錄至 Audit Log", "tasks")}
-        onUpdateTask={(id, patch) => void app.runAction(() => app.repo.updateTask(id, patch), "已更新任務狀態", "tasks")}
+        onUpdateTask={(id, patch) => void app.runAction(
+          () => app.repo.updateTask(id, patch),
+          "已更新任務狀態",
+          patch.status !== undefined || patch.phase_id !== undefined ? undefined : "tasks",
+        )}
         onDeleteTask={(id) => void app.runAction(() => app.repo.deleteTask(id), "已歸檔封存任務（資料庫保留、介面隱藏）", "tasks")}
         onAddComment={(id, body, att) => void app.runAction(() => app.repo.addTaskComment(id, body, att), "已送出任務留言", "task_comments")}
         onNotify={app.notify}
@@ -120,7 +124,7 @@ function ActiveWorkspaceView(ctx: {
         onlinePeers={ctx.onlinePeers}
         onFocusEditingTarget={ctx.onFocusEditingTarget}
         focusTargetId={app.focusTarget?.view === "schedule" ? app.focusTarget.targetId : undefined}
-        onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態", "phases")}
+        onTogglePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.togglePhaseChecklistItem(pId, iId), "已更新階段細項完成狀態")}
         onAddPhaseChecklist={(pId, t) => void app.runAction(() => app.repo.addPhaseChecklistItem(pId, t), "已新增階段細項", "phases")}
         onUpdatePhaseChecklist={(pId, iId, t) => void app.runAction(() => app.repo.updatePhaseChecklistItem(pId, iId, t), "已更新階段細項內容", "phases")}
         onDeletePhaseChecklist={(pId, iId) => void app.runAction(() => app.repo.deletePhaseChecklistItem(pId, iId), "已刪除階段細項", "phases")}
@@ -162,6 +166,7 @@ function ActiveWorkspaceView(ctx: {
         onDeleteAnnouncement={(id) => app.runAction(() => app.repo.deleteAnnouncement(id), "已歸檔封存公告（資料庫保留、介面隱藏）", "announcements")}
         onAcknowledge={(ent, id) => app.runAction(() => app.repo.acknowledgeItem(ent, id), "已記錄您的詳閱確認")}
         onOpenAiBundle={ctx.onOpenBundle}
+        onOpenTask={(taskId) => app.navigateTo("tasks", taskId)}
       />
     );
   }
@@ -204,6 +209,18 @@ function ActiveWorkspaceView(ctx: {
         onSaveGreetings={(g, q) => app.runAction(() => app.repo.updateGreetingsAndQuotes(g, q), "已更新問候語與每日幹話")}
         onRunDueScan={() => app.runAction(() => app.repo.runDueReminderScan(), "已完成到期提醒掃描並寫入 Outbox")}
         onGenerateReport={(type) => app.runAction(() => app.repo.generateAndArchiveReport(type), "已產生並歸檔進度報告")}
+        onReconcileLinks={async () => {
+          const ok = await app.tryAction(async () => {
+            const res = await app.repo.reconcileWorkLinks();
+            const total = res.meetings + res.discussions + res.checklists;
+            app.notify(
+              total > 0
+                ? `已補齊連動：會議待辦 ${res.meetings} 筆、討論 ${res.discussions} 筆、階段細項 ${res.checklists} 筆`
+                : "所有任務、階段細項與會議待辦皆已連動，無需補齊",
+            );
+          });
+          if (!ok) app.notify("跨模組連動檢查失敗，請稍後再試");
+        }}
         onExportJson={() => app.repo.exportDatasetJson()}
         onImportJson={(txt) => app.runAction(() => app.repo.importDatasetJson(txt), "已匯入並遷移 JSON 專案資料")}
         onResetDemo={() => app.runAction(() => app.repo.resetDemoDataset(), "已重置為 seed 初始資料")}

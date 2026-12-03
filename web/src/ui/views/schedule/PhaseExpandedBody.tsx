@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { type PhaseExecutionState } from "../../../domain/phaseState.ts";
 import type { PresenceMember } from "../../../domain/presence.ts";
+import { resolvePhaseChecklistTask } from "../../../domain/workSync.ts";
 import type { Discussion, Phase, Task } from "../../../domain/types.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { EditingConflictNotice } from "../../components/EditingConflictNotice.tsx";
@@ -189,6 +190,20 @@ export function PhaseExpandedBody(props: {
                 <span style={{ textDecoration: item.completed ? "line-through" : undefined }}>{item.title}</span>
               </label>
               <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                {(() => {
+                  const linkedTask = resolvePhaseChecklistTask(props.phase.id, item.title, props.linkedTasks);
+                  return linkedTask ? (
+                    <button
+                      type="button"
+                      className={`pill-tag ${linkedTask.status === "done" ? "good" : "warn"}`}
+                      style={{ border: "none", cursor: "pointer" }}
+                      title="開啟連動任務卡"
+                      onClick={() => props.onOpenTask(linkedTask.id)}
+                    >
+                      連動任務
+                    </button>
+                  ) : null;
+                })()}
                 <span className="mono muted" style={{ fontSize: 11.5 }}>
                   {item.completed && item.completed_by ? `由 ${item.completed_by} 完成 (${item.completed_at})` : "未完成"}
                 </span>

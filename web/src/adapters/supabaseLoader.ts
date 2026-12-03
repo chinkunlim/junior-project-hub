@@ -3,6 +3,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveRolePermissions } from "../domain/permissions.ts";
+import { findTasksToSyncFromChecklist } from "../domain/workSync.ts";
 import type {
   AllowedEmail,
   Announcement,
@@ -303,12 +304,20 @@ export async function supabaseTogglePhaseChecklist(
   phaseId: string,
   itemId: string,
 ): Promise<void> {
-  const cur = unwrapSupabase("phase_checklists.get", await client.from("phase_checklists").select("*").eq("id", itemId).single()) as { completed: boolean };
+  const cur = unwrapSupabase("phase_checklists.get", await client.from("phase_checklists").select("*").eq("id", itemId).single()) as { completed: boolean; title?: string };
   const nextDone = !cur.completed;
   const today = new Date().toISOString().slice(0, 10);
   unwrapSupabase("phase_checklists.update", await client.from("phase_checklists").update({
     completed: nextDone, completed_by: nextDone ? displayName : null, completed_at: nextDone ? today : null,
   }).eq("id", itemId));
+  if (cur.title) {
+    const { data: phaseTasks } = await client.from("tasks").select("*").eq("phase_id", phaseId).is("archived_at", null);
+    const matched = findTasksToSyncFromChecklist(Array.isArray(phaseTasks) ? phaseTasks as Task[] : [], phaseId, cur.title, nextDone);
+    const nowIso = new Date().toISOString();
+    for (const t of matched) {
+      await client.from("tasks").update({ status: nextDone ? "done" : "todo", updated_at: nowIso }).eq("id", t.id);
+    }
+  }
   if (!nextDone) return;
   const { data: phaseRow } = await client.from("phases").select("start_date,started_early").eq("id", phaseId).maybeSingle();
   const typed = phaseRow as { start_date?: string; started_early?: boolean } | null;

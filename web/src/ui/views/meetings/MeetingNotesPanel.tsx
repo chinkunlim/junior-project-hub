@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import type { CreateMeetingInput } from "../../../adapters/repository.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
+import { resolveMeetingActionTask } from "../../../domain/workSync.ts";
 import type { MeetingNote, MeetingType, MemberProfile, Task } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
 import { MarkdownContent } from "../../components/MarkdownContent.tsx";
@@ -185,15 +186,16 @@ function MeetingExpandedDrawer(props: {
   readonly onClearSketch: () => void;
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
   readonly onAcknowledge: (id: string) => Promise<void>;
+  readonly onOpenTask?: (taskId: string) => void;
 }) {
   const { note } = props;
   const ackList = note.acknowledged_by ?? [];
   const activeCount = props.members.filter((m) => m.is_active).length;
   const isAcked = ackList.includes(props.user.email);
   const pendingCount = note.action_items.filter((item) => {
-    if (!item.converted_task_id) return true;
-    const linked = props.tasks.find((t) => t.id === item.converted_task_id);
-    return Boolean(linked && linked.status !== "done");
+    const linked = resolveMeetingActionTask(item, props.tasks);
+    if (!linked) return !item.converted_task_id;
+    return linked.status !== "done";
   }).length;
 
   return (
@@ -263,7 +265,7 @@ function MeetingExpandedDrawer(props: {
           </div>
         ) : (
           note.action_items.map((item, idx) => {
-            const linked = item.converted_task_id ? props.tasks.find((t) => t.id === item.converted_task_id) : undefined;
+            const linked = resolveMeetingActionTask(item, props.tasks);
             const isDone = linked?.status === "done";
             return (
               <div key={item.id} className="flat-row row" style={{ justifyContent: "space-between", fontSize: 13, gap: 10 }}>
@@ -276,10 +278,18 @@ function MeetingExpandedDrawer(props: {
                     <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>
                   </span>
                 </div>
-                {item.converted_task_id ? (
-                  <span className={`pill-tag ${isDone ? "good" : linked ? "warn" : ""}`}>
-                    {linked ? `已連動：${TASK_STATUS_LABEL[linked.status]}` : "關聯任務已封存"}
-                  </span>
+                {linked ? (
+                  <button
+                    type="button"
+                    className={`pill-tag ${isDone ? "good" : "warn"}`}
+                    style={{ border: "none", cursor: props.onOpenTask ? "pointer" : "default" }}
+                    title={props.onOpenTask ? "前往查看此任務卡" : undefined}
+                    onClick={() => props.onOpenTask?.(linked.id)}
+                  >
+                    已連動：{TASK_STATUS_LABEL[linked.status]}
+                  </button>
+                ) : item.converted_task_id ? (
+                  <span className="pill-tag">關聯任務已封存</span>
                 ) : (
                   <button
                     type="button"
@@ -312,6 +322,7 @@ export function MeetingNotesPanel(props: {
   readonly onCreateNote: (input: CreateMeetingInput) => Promise<void>;
   readonly onConvertAction: (meetingId: string, actionItemId: string) => Promise<void>;
   readonly onAcknowledge: (id: string) => Promise<void>;
+  readonly onOpenTask?: (taskId: string) => void;
 }) {
   const [expandedId, setExpandedId] = useState<string>(props.focusId || props.notes[0]?.id || "");
   useEffect(() => {
@@ -347,7 +358,10 @@ export function MeetingNotesPanel(props: {
           {props.notes.map((note, idx) => {
             const isExpanded = expandedId === note.id;
             const typeCode = note.meeting_type === "advisor" ? "ADVISOR" : "TEAM";
-            const pendingCount = note.action_items.filter((a) => !a.converted_task_id).length;
+            const pendingCount = note.action_items.filter((a) => {
+              const linked = resolveMeetingActionTask(a, props.tasks);
+              return linked ? linked.status !== "done" : !a.converted_task_id;
+            }).length;
             return (
               <div key={note.id}>
                 <div
@@ -385,6 +399,7 @@ export function MeetingNotesPanel(props: {
                     onClearSketch={() => setSketchPreview(null)}
                     onConvertAction={props.onConvertAction}
                     onAcknowledge={props.onAcknowledge}
+                    onOpenTask={props.onOpenTask}
                   />
                 ) : null}
               </div>

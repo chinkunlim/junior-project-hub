@@ -175,7 +175,8 @@ junior-project-hub/
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
 │   ├── agentctl.py                         # [單一入口] 轉呼叫 .agents/bin/agentctl.py
 │   ├── publish_bundle.mjs
-│   └── publish_meeting.mjs
+│   ├── publish_meeting.mjs
+│   └── reconcile_work_links.mjs
 ├── seed/
 │   └── project-seed.json
 ├── src/                                    # 【核心原始碼層】分層與依賴方向定義於 .agents/project.toml
@@ -227,7 +228,9 @@ junior-project-hub/
 │   ├── realtimeSync.test.mjs
 │   ├── supabaseRepository.test.js
 │   ├── supabaseSqlContract.test.js
-│   └── taskClaim.test.mjs
+│   ├── taskClaim.test.mjs
+│   ├── taskDueDate.test.mjs
+│   └── workSync.test.mjs
 ├── web/
 │   ├── public/
 │   │   └── avatars/
@@ -298,7 +301,8 @@ junior-project-hub/
 │   │   │   ├── publishBundle.ts
 │   │   │   ├── reports.ts
 │   │   │   ├── taskLabels.ts
-│   │   │   └── types.ts
+│   │   │   ├── types.ts
+│   │   │   └── workSync.ts
 │   │   ├── ui/
 │   │   │   ├── components/
 │   │   │   │   ├── AiBundleModal.tsx
@@ -373,6 +377,7 @@ junior-project-hub/
 │   │   │       │   ├── ScheduleGantt.tsx
 │   │   │       │   └── ScheduleView.tsx
 │   │   │       └── tasks/
+│   │   │           ├── InlineDueDate.tsx
 │   │   │           ├── QuickAssignButton.tsx
 │   │   │           ├── TaskCreateModal.tsx
 │   │   │           ├── TaskInspector.tsx

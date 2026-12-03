@@ -28,6 +28,7 @@ export function AdminProjectTab(props: {
   readonly settings: ProjectSettings;
   readonly mode: "demo" | "live";
   readonly onSave: (patch: Partial<ProjectSettings>) => Promise<void>;
+  readonly onReconcileLinks: () => Promise<void>;
   readonly onExportJson: () => Promise<string>;
   readonly onImportJson: (jsonText: string) => Promise<void>;
   readonly onResetDemo: () => Promise<void>;
@@ -83,6 +84,9 @@ export function AdminProjectTab(props: {
       <div className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>
         <span>數據備份與安全更新（更新程式不覆蓋既有數據）</span>
         <div className="row">
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => void props.onReconcileLinks()}>
+            檢查並補齊跨模組連動
+          </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={async () => downloadBackup(await props.onExportJson())}>
             匯出全部 JSON
           </button>

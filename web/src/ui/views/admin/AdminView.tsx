@@ -43,6 +43,7 @@ export function AdminView(props: {
   readonly onSaveGreetings: (greetings: GreetingTemplates, quotes: DailyQuotesConfig) => Promise<void>;
   readonly onRunDueScan: () => Promise<void>;
   readonly onGenerateReport: (type: "daily" | "weekly") => Promise<void>;
+  readonly onReconcileLinks: () => Promise<void>;
   readonly onExportJson: () => Promise<string>;
   readonly onImportJson: (jsonText: string) => Promise<void>;
   readonly onResetDemo: () => Promise<void>;
@@ -103,6 +104,7 @@ export function AdminView(props: {
           settings={props.dataset.project_settings}
           mode={props.mode}
           onSave={props.onSaveProject}
+          onReconcileLinks={props.onReconcileLinks}
           onExportJson={props.onExportJson}
           onImportJson={props.onImportJson}
           onResetDemo={props.onResetDemo}

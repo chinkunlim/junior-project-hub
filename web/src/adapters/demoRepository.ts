@@ -3,11 +3,12 @@
  */
 import { createLogger } from "../config/logger.ts";
 import { migrateHubDataset, validateImportPayload } from "../domain/migration.ts";
+import { findMatchingTask, resolveMeetingActionTask } from "../domain/workSync.ts";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type { AllowedEmail, Announcement, DailyQuotesConfig, Discussion, EmailAutomationSettings, GreetingTemplates, HubDataset, MeetingNote, PermissionMap, ProjectSettings, ReportAutomationSettings, ResourceItem, RoleTemplate, RoleType, ScheduleEvent, Task, TaskComment, UserPreferences, WeeklyReportArchive } from "../domain/types.ts";
 import { applyAddWhitelist, applyArchiveReport, applyAutomationPatch, applyDueScan, applyProjectSettingsPatch, applyUpdateMemberPerms, applyUpdateRoleTemplate, applyUpdateWhitelist } from "./demoAdminActions.ts";
 import { applyCreateAnnouncement, applyCreateDiscussion, applyCreateEvent, applyCreateMeeting, applyCreateResource, applyDeleteEvent, applyDeleteResource, applyEditScheduleEvent, applyModifyAnnouncement, applyUpdateDiscussion, applyUpdateResource, applyUpdateScheduleEvent } from "./demoCollabActions.ts";
-import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
+import { applyAcknowledgeItem, applyAdvisorReview, applyPublishBundle, applyReconcileDemoWorkLinks, applyRestoreArchivedItem, applyUpdatePhaseDates } from "./demoCollabExtras.ts";
 import { appendAudit, requirePerm } from "./demoMutations.ts";
 import { applyManagePhaseChecklist, applyReorderPhaseChecklist, applyReorderPhases, applyTogglePhaseBlocked, applyTogglePhaseEarlyStart, applyTogglePhaseItem, applyUpdatePhaseDetails } from "./demoPhaseActions.ts";
 import { DemoRepositoryCore } from "./demoRepositoryCore.ts";
@@ -110,7 +111,12 @@ export class DemoRepository extends DemoRepositoryCore implements HubRepository 
    * @param payload Validated PublishBundlePayload.
    * @returns Imported counts summary.
    */
-  async importPublishBundle(payload: PublishBundlePayload): Promise<PublishBundleResult> { const res = applyPublishBundle(this.dataset, this.requireActor(), payload); this.save(res.next); return res.result; }
+  async importPublishBundle(payload: PublishBundlePayload): Promise<PublishBundleResult> {
+    const res = applyPublishBundle(this.dataset, this.requireActor(), payload);
+    this.save(res.next);
+    await this.reconcileWorkLinks();
+    return res.result;
+  }
 
   /**
    * Create a milestone or advisor meeting on the schedule.
@@ -152,10 +158,11 @@ export class DemoRepository extends DemoRepositoryCore implements HubRepository 
     const note = this.dataset.meeting_notes.find((m) => m.id === meetingId);
     const item = note?.action_items.find((a) => a.id === actionItemId);
     if (!note || !item) throw new Error("找不到會議待辦項目。");
-    const created = await this.createTask({ title: item.title, description: `轉自會議「${note.title}」`, assignees: item.assignee_email ? [item.assignee_email] : [], due_date: item.due_date, tags: [note.meeting_type === "advisor" ? "老師交代" : "會議待辦"] });
-    const meeting_notes = this.dataset.meeting_notes.map((m) => (m.id !== meetingId ? m : { ...m, action_items: m.action_items.map((a) => (a.id === actionItemId ? { ...a, converted_task_id: created.id } : a)) }));
+    const existing = resolveMeetingActionTask(item, this.dataset.tasks);
+    const target = existing ?? await this.createTask({ title: item.title, description: `轉自會議「${note.title}」`, assignees: item.assignee_email ? [item.assignee_email] : [], due_date: item.due_date, tags: [note.meeting_type === "advisor" ? "老師交代" : "會議待辦"] });
+    const meeting_notes = this.dataset.meeting_notes.map((m) => (m.id !== meetingId ? m : { ...m, action_items: m.action_items.map((a) => (a.id === actionItemId ? { ...a, converted_task_id: target.id } : a)) }));
     this.save({ ...this.dataset, meeting_notes });
-    return created;
+    return target;
   }
 
   /**
@@ -191,8 +198,15 @@ export class DemoRepository extends DemoRepositoryCore implements HubRepository 
    * @returns Created Task.
    */
   async convertDiscussionToTask(discussionId: string, itemText: string): Promise<Task> {
-    const task = await this.createTask({ title: itemText, description: `轉自討論區 (${discussionId})`, tags: ["討論轉任務"] });
-    const discussions = this.dataset.discussions.map((d) => (d.id === discussionId ? { ...d, converted_task_ids: [...d.converted_task_ids, task.id] } : d));
+    const disc = this.dataset.discussions.find((d) => d.id === discussionId);
+    const existing = findMatchingTask(this.dataset.tasks, itemText, disc?.phase_id ?? undefined)
+      ?? findMatchingTask(this.dataset.tasks, itemText);
+    const task = existing ?? await this.createTask({ title: itemText, description: `轉自討論區 (${discussionId})`, phase_id: disc?.phase_id ?? null, tags: ["討論轉任務"] });
+    const discussions = this.dataset.discussions.map((d) => {
+      if (d.id !== discussionId) return d;
+      const nextIds = d.converted_task_ids.includes(task.id) ? d.converted_task_ids : [...d.converted_task_ids, task.id];
+      return { ...d, converted_task_ids: nextIds };
+    });
     this.save({ ...this.dataset, discussions });
     return task;
   }
@@ -447,4 +461,14 @@ export class DemoRepository extends DemoRepositoryCore implements HubRepository 
    * @returns Fresh HubDataset.
    */
   async resetDemoDataset(): Promise<HubDataset> { logger.info("demo dataset reset to seed baseline"); return this.save(this.defaults); }
+
+  /**
+   * Scan and link matching unlinked meeting action items, discussions, and phase checklists to existing tasks.
+   * @returns Counts of patched meetings, discussions, and phase checklists.
+   */
+  async reconcileWorkLinks(): Promise<{ readonly meetings: number; readonly discussions: number; readonly checklists: number }> {
+    const res = applyReconcileDemoWorkLinks(this.dataset, this.requireActor());
+    if (res.next) this.save(res.next);
+    return res.counts;
+  }
 }

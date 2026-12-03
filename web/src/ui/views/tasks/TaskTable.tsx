@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { InlineDueDate } from "./InlineDueDate.tsx";
 import { QuickAssignButton } from "./QuickAssignButton.tsx";
 import { PRIORITY_LABEL } from "../../../domain/taskLabels.ts";
 
@@ -20,8 +21,10 @@ export function TaskTable(props: {
   readonly currentUserEmail: string;
   readonly canClaim: boolean;
   readonly canAssign: boolean;
+  readonly canEdit: (task: Task) => boolean;
   readonly onClaim: (task: Task) => void;
   readonly onToggleAssignee: (task: Task, email: string) => void;
+  readonly onUpdateTask: (taskId: string, patch: Partial<Task>) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
@@ -110,7 +113,9 @@ export function TaskTable(props: {
                     {PRIORITY_LABEL[t.priority]}
                   </span>
                 </td>
-                <td className="mono">{t.due_date || "—"}</td>
+                <td className="mono" onClick={(e) => e.stopPropagation()}>
+                  <InlineDueDate task={t} editable={props.canEdit(t)} emptyLabel="—" onUpdate={props.onUpdateTask} />
+                </td>
               </tr>
             );
           })}

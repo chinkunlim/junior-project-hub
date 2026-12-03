@@ -27,6 +27,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(resources): add automated Drive sync, deduplication, and background refresh (SPEC-004) (by `@Antigravity`)
 - feat(overview): display team member responsibilities on overview dashboard (by `@Antigravity`)
 - feat(ui): add mobile dock overflow menu and adjustable font scale (by `@Antigravity`)
+- feat(tasks,sync): add inline due-date editing and bidirectional cross-module work linkage (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

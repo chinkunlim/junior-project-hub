@@ -4,11 +4,12 @@
 import { createLogger } from "../config/logger.ts";
 import { assertSafeHttpUrl, detectResourceCategory } from "../domain/driveUrl.ts";
 import { renumberPhaseTitle } from "../domain/phaseOrder.ts";
+import { findMatchingTask, resolveMeetingActionTask } from "../domain/workSync.ts";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type { Announcement, Discussion, HubDataset, MeetingNote, ResourceItem, ScheduleEvent, Task, TaskComment } from "../domain/types.ts";
 import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceAnnotationInput, CreateResourceInput, CreateTaskInput, HubRepository, UpdateResourceAnnotationInput } from "./repository.ts";
 import { supabaseArchiveRow, supabaseMaybeAutoStartPhase, supabaseSyncEventFeedback, supabaseTogglePhaseChecklist, supabaseTogglePhaseEarlyStart, unwrapSupabase } from "./supabaseLoader.ts";
-import { supabaseAcknowledgeItem, supabaseImportPublishBundle, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseUpdatePhaseDates, supabaseUpdateTaskWithLock } from "./supabaseCollabHelpers.ts";
+import { supabaseAcknowledgeItem, supabaseImportPublishBundle, supabaseReconcileWorkLinks, supabaseRestoreArchivedRow, supabaseSubmitAdvisorReview, supabaseSyncChecklistsFromTask, supabaseUpdatePhaseDates, supabaseUpdateTaskWithLock } from "./supabaseCollabHelpers.ts";
 import { SupabaseRepositoryCore } from "./supabaseRepositoryCore.ts";
 
 const logger = createLogger("adapters/supabaseRepository");
@@ -40,6 +41,9 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
   async updateTask(taskId: string, patch: Partial<Task>): Promise<Task> {
     const session = await this.getSession(); const updated = await supabaseUpdateTaskWithLock(this.client, taskId, patch);
     await supabaseMaybeAutoStartPhase(this.client, updated.phase_id, updated.status, session?.user.display_name ?? null);
+    if (patch.status !== undefined || patch.phase_id !== undefined) {
+      await supabaseSyncChecklistsFromTask(this.client, updated, session?.user.display_name ?? null);
+    }
     return updated;
   }
 
@@ -180,7 +184,9 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
   async importPublishBundle(payload: PublishBundlePayload): Promise<PublishBundleResult> {
     const s = await this.getSession();
     logger.info("import publish bundle start");
-    return supabaseImportPublishBundle(this.client, s?.user.email ?? "", s?.user.display_name ?? "團隊成員", payload);
+    const result = await supabaseImportPublishBundle(this.client, s?.user.email ?? "", s?.user.display_name ?? "團隊成員", payload);
+    await this.reconcileWorkLinks().catch((err) => logger.warn("post-bundle reconcile skipped", err instanceof Error ? err.message : String(err)));
+    return result;
   }
 
   /**
@@ -255,7 +261,9 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
     const note = unwrapSupabase("meeting_notes.get", await this.client.from("meeting_notes").select("*").eq("id", meetingId).single()) as MeetingNote;
     const item = note.action_items.find((a) => a.id === actionItemId);
     if (!item) throw new Error("找不到會議待辦項目。");
-    const task = await this.createTask({ title: item.title, assignees: item.assignee_email ? [item.assignee_email] : [], due_date: item.due_date });
+    const { data: existingRows } = await this.client.from("tasks").select("*").is("archived_at", null);
+    const existing = resolveMeetingActionTask(item, (Array.isArray(existingRows) ? existingRows : []) as Task[]);
+    const task = existing ?? await this.createTask({ title: item.title, assignees: item.assignee_email ? [item.assignee_email] : [], due_date: item.due_date });
     const nextItems = note.action_items.map((a) => (a.id === actionItemId ? { ...a, converted_task_id: task.id } : a));
     unwrapSupabase("meeting_notes.link", await this.client.from("meeting_notes").update({ action_items: nextItems }).eq("id", meetingId));
     return task;
@@ -310,9 +318,13 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
    * @returns Created Task.
    */
   async convertDiscussionToTask(discussionId: string, itemText: string): Promise<Task> {
-    const task = await this.createTask({ title: itemText, tags: ["討論轉任務"] });
     const disc = unwrapSupabase("discussions.get", await this.client.from("discussions").select("*").eq("id", discussionId).single()) as Discussion;
-    unwrapSupabase("discussions.link", await this.client.from("discussions").update({ converted_task_ids: [...disc.converted_task_ids, task.id] }).eq("id", discussionId));
+    const { data: existingRows } = await this.client.from("tasks").select("*").is("archived_at", null);
+    const allTasks = (Array.isArray(existingRows) ? existingRows : []) as Task[];
+    const existing = findMatchingTask(allTasks, itemText, disc.phase_id ?? undefined) ?? findMatchingTask(allTasks, itemText);
+    const task = existing ?? await this.createTask({ title: itemText, phase_id: disc.phase_id ?? null, tags: ["討論轉任務"] });
+    const nextIds = disc.converted_task_ids.includes(task.id) ? disc.converted_task_ids : [...disc.converted_task_ids, task.id];
+    unwrapSupabase("discussions.link", await this.client.from("discussions").update({ converted_task_ids: nextIds }).eq("id", discussionId));
     return task;
   }
 
@@ -450,4 +462,16 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
    * @param note Review feedback.
    */
   async submitAdvisorReview(entity: "phases" | "meeting_notes", id: string, status: "approved" | "changes_requested", note: string): Promise<void> { await supabaseSubmitAdvisorReview(this.client, entity, id, status, note); }
+
+  /**
+   * Scan and link matching unlinked meeting action items, discussions, and phase checklists to existing Supabase tasks.
+   * @returns Counts of patched meetings, discussions, and phase checklists.
+   */
+  async reconcileWorkLinks(): Promise<{ readonly meetings: number; readonly discussions: number; readonly checklists: number }> {
+    const session = await this.getSession();
+    const ds = await this.getDataset();
+    const counts = await supabaseReconcileWorkLinks(this.client, ds, session?.user.display_name ?? null);
+    logger.info("supabase reconcileWorkLinks completed", counts);
+    return counts;
+  }
 }

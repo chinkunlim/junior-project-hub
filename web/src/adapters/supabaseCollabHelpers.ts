@@ -3,7 +3,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
-import type { Task } from "../domain/types.ts";
+import { computeWorkReconcilePlan, normalizeWorkTitle } from "../domain/workSync.ts";
+import type { HubDataset, Task } from "../domain/types.ts";
 import { unwrapSupabase } from "./supabaseLoader.ts";
 import { REALTIME_TABLES, type RealtimeChange } from "./realtimeMerge.ts";
 
@@ -200,4 +201,65 @@ export async function supabaseImportPublishBundle(
   for (const ev of bundle.schedule_events) unwrapSupabase("bundle.evt", await client.from("schedule_events").insert({ ...ev, status: "upcoming", feedback: "", checklist: [] }));
   await client.from("audit_logs").insert({ actor_email: actorEmail, actor_name: actorName, module: "bundle", action: "create", target_id: bundle.bundle_title, target_title: bundle.bundle_title, summary: `${actorName} 匯入 AI 批次發佈包「${bundle.bundle_title}」` });
   return { bundle_title: bundle.bundle_title, announcements: bundle.announcements.length, meeting_notes: bundle.meeting_notes.length, tasks: bundle.tasks.length, phase_updates: bundle.phase_updates.length, discussions: bundle.discussions.length, resources: bundle.resources.length, schedule_events: bundle.schedule_events.length, created_ids: { tasks: createdTasks, announcements: createdAnns, resources: createdRes } };
+}
+
+/**
+ * Sync matching phase checklist rows in Supabase when a task's status or phase changes.
+ * @param client Authenticated SupabaseClient.
+ * @param task Updated task record.
+ * @param actorName Display name of actor for `completed_by` stamping.
+ */
+export async function supabaseSyncChecklistsFromTask(
+  client: SupabaseClient,
+  task: Task,
+  actorName: string | null,
+): Promise<void> {
+  if (!task.phase_id || task.archived_at) return;
+  const { data: chkRows } = await client.from("phase_checklists").select("*").eq("phase_id", task.phase_id);
+  const targetDone = task.status === "done";
+  const taskKey = normalizeWorkTitle(task.title);
+  const today = new Date().toISOString().slice(0, 10);
+  for (const row of (Array.isArray(chkRows) ? chkRows : []) as { id: string; title: string; completed: boolean }[]) {
+    if (normalizeWorkTitle(row.title) === taskKey && row.completed !== targetDone) {
+      await client.from("phase_checklists").update({
+        completed: targetDone,
+        completed_by: targetDone ? actorName : null,
+        completed_at: targetDone ? today : null,
+      }).eq("id", row.id);
+    }
+  }
+}
+
+/**
+ * Scan and persist missing cross-entity linkages in Supabase across tasks, meetings, discussions, and phase checklists.
+ * @param client Authenticated SupabaseClient.
+ * @param dataset Current HubDataset snapshot.
+ * @param actorName Display name of actor for `completed_by` stamping.
+ * @returns Counts of patched meetings, discussions, and phase checklists.
+ */
+export async function supabaseReconcileWorkLinks(
+  client: SupabaseClient,
+  dataset: Pick<HubDataset, "tasks" | "phases" | "meeting_notes" | "discussions">,
+  actorName: string | null,
+): Promise<{ readonly meetings: number; readonly discussions: number; readonly checklists: number }> {
+  const plan = computeWorkReconcilePlan(dataset);
+  const today = new Date().toISOString().slice(0, 10);
+  for (const mp of plan.meetingPatches) {
+    unwrapSupabase("meeting_notes.reconcile", await client.from("meeting_notes").update({ action_items: mp.nextActionItems }).eq("id", mp.meetingId));
+  }
+  for (const dp of plan.discussionPatches) {
+    unwrapSupabase("discussions.reconcile", await client.from("discussions").update({ converted_task_ids: dp.nextConvertedTaskIds }).eq("id", dp.discussionId));
+  }
+  for (const cp of plan.checklistPatches) {
+    unwrapSupabase("phase_checklists.reconcile", await client.from("phase_checklists").update({
+      completed: cp.nextCompleted,
+      completed_by: cp.nextCompleted ? actorName : null,
+      completed_at: cp.nextCompleted ? today : null,
+    }).eq("id", cp.itemId));
+  }
+  return {
+    meetings: plan.meetingPatches.length,
+    discussions: plan.discussionPatches.length,
+    checklists: plan.checklistPatches.length,
+  };
 }
