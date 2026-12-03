@@ -369,6 +369,7 @@ export interface UserPreferences {
   readonly avatar_id?: string;
   readonly zh_font?: string;
   readonly en_font?: string;
+  readonly font_scale?: "sm" | "md" | "lg" | "xl";
   readonly holiday_effect?: HolidayEffectId;
   readonly custom_palettes?: readonly CustomPalette[];
   readonly active_custom_palette_id?: string;

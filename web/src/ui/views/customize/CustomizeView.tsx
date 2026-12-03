@@ -323,6 +323,27 @@ export function CustomizeView(props: {
           </div>
         </div>
 
+        <div className="stack" style={{ gap: 6, marginTop: 4 }}>
+          <div style={{ fontWeight: 600, fontSize: 13.5 }}>介面字體大小（依個人閱讀習慣即時縮放）</div>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            {([
+              { id: "sm", label: "小 (92%)" },
+              { id: "md", label: "標準 (100%)" },
+              { id: "lg", label: "大 (108%)" },
+              { id: "xl", label: "特大 (118%)" },
+            ] as const).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`btn btn-sm ${(props.prefs.font_scale ?? "md") === opt.id ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => void props.onUpdatePrefs({ font_scale: opt.id })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="stack" style={{ gap: 10, marginTop: 8 }}>
           <div style={{ fontWeight: 600, fontSize: 14 }}>我的小怪獸頭像（Thiings.co 3D 頭像，點擊立即切換）</div>
           <MonsterPickerGrid

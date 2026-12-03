@@ -1,7 +1,7 @@
 /**
  * @file Fixed dark NotebookLM Studio side Dock with organic curved-notch active indicator.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hasPermission } from "../../domain/permissions.ts";
 import type { MemberProfile } from "../../domain/types.ts";
 import { Icon, type IconName } from "./Icons.tsx";
@@ -184,9 +184,17 @@ export function DockNav(props: {
     };
   }, [props.activeView, props.expanded]);
 
+  const [moreOpen, setMoreOpen] = useState(false);
   const canAudit = props.user.role === "admin" && hasPermission(props.user, "audit.view_all");
   const canAdmin = hasPermission(props.user, "settings.manage") || hasPermission(props.user, "team.manage_permissions");
   const visiblePrimary = PRIMARY_NAV.filter((item) => item.id !== "audit" || canAudit);
+  const mobileBarIds = new Set<ViewId>(["overview", "tasks", "schedule", "meetings"]);
+  const mobileOverflowItems: NavItem[] = [
+    ...visiblePrimary.filter((item) => !mobileBarIds.has(item.id)),
+    ...(canAdmin ? [{ id: "admin" as const, label: "Admin 設定", shortLabel: "管理", icon: "admin" as const }] : []),
+    { id: "customize", label: "設計與自訂", shortLabel: "外觀", icon: "customize" },
+  ];
+  const isOverflowActive = mobileOverflowItems.some((item) => item.id === props.activeView);
 
   return (
     <aside className="dock" ref={dockRef} aria-label="主功能導覽">
@@ -220,9 +228,12 @@ export function DockNav(props: {
           <button
             key={item.id}
             type="button"
-            className={`dock-btn${props.activeView === item.id ? " on" : ""}`}
+            className={`dock-btn${mobileBarIds.has(item.id) ? "" : " dock-desktop-only"}${props.activeView === item.id ? " on" : ""}`}
             aria-label={item.label}
-            onClick={() => props.onNavigate(item.id)}
+            onClick={() => {
+              setMoreOpen(false);
+              props.onNavigate(item.id);
+            }}
           >
             <Icon name={item.icon} large />
             <span className="label">{item.label}</span>
@@ -236,7 +247,7 @@ export function DockNav(props: {
         {canAdmin ? (
           <button
             type="button"
-            className={`dock-btn${props.activeView === "admin" ? " on" : ""}`}
+            className={`dock-btn dock-desktop-only${props.activeView === "admin" ? " on" : ""}`}
             aria-label="Admin 設定"
             onClick={() => props.onNavigate("admin")}
           >
@@ -248,7 +259,7 @@ export function DockNav(props: {
         ) : null}
         <button
           type="button"
-          className={`dock-btn${props.activeView === "customize" ? " on" : ""}`}
+          className={`dock-btn dock-desktop-only${props.activeView === "customize" ? " on" : ""}`}
           aria-label="設計與自訂"
           onClick={() => props.onNavigate("customize")}
         >
@@ -257,6 +268,37 @@ export function DockNav(props: {
           <span className="dock-short-label" aria-hidden="true">外觀</span>
           <span className="tip">設計與自訂</span>
         </button>
+        <div className="dock-mobile-more">
+          <button
+            type="button"
+            className={`dock-btn${isOverflowActive ? " on" : ""}`}
+            aria-label="更多功能選單"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+          >
+            <Icon name="menu" large />
+            <span className="dock-short-label" aria-hidden="true">更多</span>
+          </button>
+          {moreOpen ? (
+            <div className="dock-mobile-menu" role="menu">
+              {mobileOverflowItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className={`dock-mobile-menu-item${props.activeView === item.id ? " on" : ""}`}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    props.onNavigate(item.id);
+                  }}
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <button
           type="button"
           className="dock-btn"

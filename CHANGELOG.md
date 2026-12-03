@@ -26,6 +26,7 @@ All notable changes to **junior-project-hub** are documented here
 - feat(auth): add whitelist signup, password reset, and in-app password update (by `@Antigravity`)
 - feat(resources): add automated Drive sync, deduplication, and background refresh (SPEC-004) (by `@Antigravity`)
 - feat(overview): display team member responsibilities on overview dashboard (by `@Antigravity`)
+- feat(ui): add mobile dock overflow menu and adjustable font scale (by `@Antigravity`)
 
 ### Changed
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)

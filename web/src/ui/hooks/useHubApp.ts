@@ -62,6 +62,8 @@ function applyThemeTokens(prefs: UserPreferences): void {
   const fontStack = resolveFontStack(prefs.style, prefs.zh_font, prefs.en_font);
   root.style.setProperty("--font-body", fontStack);
   root.style.setProperty("--font-head", fontStack);
+  const zoomMap: Record<"sm" | "md" | "lg" | "xl", string> = { sm: "0.92", md: "1", lg: "1.08", xl: "1.18" };
+  root.style.setProperty("--font-zoom", zoomMap[prefs.font_scale ?? "md"] ?? "1");
   syncGoogleFontsLink(buildGoogleFontsHref(requiredFontFamilies(prefs.style, prefs.zh_font, prefs.en_font)));
   const custom = prefs.active_custom_palette_id
     ? (prefs.custom_palettes ?? []).find((p) => p.id === prefs.active_custom_palette_id)
