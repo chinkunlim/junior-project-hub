@@ -216,6 +216,7 @@ junior-project-hub/
 │   ├── googleFonts.test.mjs
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
+│   ├── loginEmail.test.mjs
 │   ├── noPersonalData.test.mjs
 │   ├── pdfAnnotations.test.mjs
 │   ├── publishBundle.test.mjs
@@ -279,6 +280,7 @@ junior-project-hub/
 │   │   │   ├── globalSearch.ts
 │   │   │   ├── greetings.ts
 │   │   │   ├── holidays.ts
+│   │   │   ├── loginEmail.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── notifications.ts
 │   │   │   ├── pdfAnnotations.ts

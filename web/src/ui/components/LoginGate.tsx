@@ -2,6 +2,7 @@
  * @file Whitelist login gate supporting Email + Password, Advisor Magic Link, and Demo quick actors.
  */
 import { useState } from "react";
+import { normalizeLoginEmail } from "../../domain/loginEmail.ts";
 import type { AllowedEmail, ProjectSettings } from "../../domain/types.ts";
 import type { LoginInput } from "../../adapters/repository.ts";
 import { Icon, MonsterMark } from "./Icons.tsx";
@@ -11,7 +12,7 @@ import { ErrorBanner } from "./UiStates.tsx";
 type AuthTab = "password" | "magic_link" | "signup" | "reset_password";
 
 const AUTH_TABS: ReadonlyArray<{ readonly id: AuthTab; readonly label: string }> = [
-  { id: "password", label: "信箱密碼登入" },
+  { id: "password", label: "學號 / 信箱登入" },
   { id: "magic_link", label: "免密碼 Magic Link" },
   { id: "signup", label: "註冊帳號" },
   { id: "reset_password", label: "重設密碼" },
@@ -58,10 +59,13 @@ export function LoginGate(props: {
       if (password.length < 6) { setErrorMsg("密碼長度至少需 6 個字元。"); return; }
       if (password !== confirmPassword) { setErrorMsg("兩次輸入的密碼不一致。"); return; }
     }
+    const resolvedEmail = normalizeLoginEmail(email);
+    if (!resolvedEmail) { setErrorMsg("請輸入學號或電子信箱。"); return; }
+    if (resolvedEmail !== email) setEmail(resolvedEmail);
     setBusy(true);
     try {
       await props.onLogin({
-        email,
+        email: resolvedEmail,
         password: authMethod === "password" || authMethod === "signup" ? password : "",
         method: authMethod,
       });
@@ -102,7 +106,7 @@ export function LoginGate(props: {
               <div className="row" style={{ gap: 10 }}>
                 <MonsterMark size={34} />
                 <span className="pill-tag" style={{ background: "rgba(255,255,255,.12)", color: "#fff", width: "fit-content" }}>
-                  Email Whitelist Gate · {props.mode === "live" ? "Supabase Live" : "Demo Mode"}
+                  專題團隊工作區 · {props.mode === "live" ? "正式版" : "Demo"}
                 </span>
               </div>
               <h1 style={{ fontSize: "26px", lineHeight: 1.25 }}>{props.settings.title}</h1>
@@ -118,9 +122,8 @@ export function LoginGate(props: {
               </div>
               <div className="stack small" style={{ opacity: 0.84 }}>
                 <div>{props.settings.department} · 指導老師：{props.settings.advisor_name}</div>
-                <div>只有授權白名單的組員與指導老師可進入工作區</div>
-                <div>所有白名單成員與指導老師皆支援免密碼 Magic Link 登入</div>
-                <div>端對端加密團隊聊天與防竄改 Audit Log 雙軌治理</div>
+                <div>僅限白名單內的組員與指導老師登入</div>
+                <div>組員輸入學號與密碼即可登入；指導老師可用信箱收登入連結</div>
               </div>
             </div>
           </div>
@@ -128,7 +131,7 @@ export function LoginGate(props: {
           <form className="stack" style={{ padding: "36px" }} onSubmit={handleSubmit}>
             <div>
               <div className="h2">組員與指導老師登入</div>
-              <div className="small muted">請輸入已授權的東華大學信箱或指導老師 Email</div>
+              <div className="small muted">組員直接輸入學號即可，系統會自動補上 @gms.ndhu.edu.tw</div>
             </div>
 
             <ErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />
@@ -152,16 +155,27 @@ export function LoginGate(props: {
             </div>
 
             <label className="small">
-              電子信箱
+              學號或電子信箱
               <input
                 className="input"
-                type="email"
+                type="text"
+                inputMode="email"
+                autoComplete="username"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="學號@gms.ndhu.edu.tw"
+                onBlur={() => {
+                  const normalized = normalizeLoginEmail(email);
+                  if (normalized && normalized !== email) setEmail(normalized);
+                }}
+                placeholder="輸入學號（自動補上 @gms.ndhu.edu.tw）或完整信箱"
                 style={{ marginTop: 4 }}
               />
+              {email.trim() && !email.includes("@") ? (
+                <div className="muted" style={{ fontSize: "12px", marginTop: 4 }}>
+                  將登入為：{normalizeLoginEmail(email)}
+                </div>
+              ) : null}
             </label>
 
             {authMethod === "password" || authMethod === "signup" ? (
