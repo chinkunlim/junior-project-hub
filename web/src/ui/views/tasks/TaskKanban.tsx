@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { QuickAssignButton } from "./QuickAssignButton.tsx";
 import { PRIORITY_LABEL } from "../../../domain/taskLabels.ts";
 
 const STATUS_COLOR: Record<TaskStatus, string> = {
@@ -45,7 +46,9 @@ function KanbanCard(props: {
   readonly todayDate: string;
   readonly currentUserEmail: string;
   readonly canClaim: boolean;
+  readonly canAssign: boolean;
   readonly onClaim: (task: Task) => void;
+  readonly onToggleAssignee: (task: Task, email: string) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onPointerDragStart: (taskId: string, e: React.PointerEvent<HTMLSpanElement>) => void;
 }) {
@@ -91,19 +94,24 @@ function KanbanCard(props: {
           {formatAssignees(props.task.assignees, props.members)}
           {props.task.subtasks.length ? ` · 子任務 ${doneSubs}/${props.task.subtasks.length}` : ""}
         </span>
-        {props.canClaim && !props.task.assignees.includes(props.currentUserEmail) ? (
-          <button
-            type="button"
-            className="btn btn-soft btn-sm"
-            style={{ padding: "2px 8px", fontSize: 11.5 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              props.onClaim(props.task);
-            }}
-          >
-            我來認領
-          </button>
-        ) : null}
+        <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+          {props.canClaim && !props.task.assignees.includes(props.currentUserEmail) ? (
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              style={{ padding: "2px 8px", fontSize: 11.5 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onClaim(props.task);
+              }}
+            >
+              我來認領
+            </button>
+          ) : null}
+          {props.canAssign ? (
+            <QuickAssignButton task={props.task} members={props.members} onToggleAssignee={props.onToggleAssignee} />
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -134,7 +142,9 @@ export function TaskKanban(props: {
   readonly todayDate: string;
   readonly currentUserEmail: string;
   readonly canClaim: boolean;
+  readonly canAssign: boolean;
   readonly onClaim: (task: Task) => void;
+  readonly onToggleAssignee: (task: Task, email: string) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
@@ -210,7 +220,9 @@ export function TaskKanban(props: {
                 todayDate={props.todayDate}
                 currentUserEmail={props.currentUserEmail}
                 canClaim={props.canClaim}
+                canAssign={props.canAssign}
                 onClaim={props.onClaim}
+                onToggleAssignee={props.onToggleAssignee}
                 onSelect={props.onSelect}
                 onPointerDragStart={startPointerDrag}
               />

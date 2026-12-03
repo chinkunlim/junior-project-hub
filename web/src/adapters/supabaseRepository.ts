@@ -3,6 +3,7 @@
  */
 import { createLogger } from "../config/logger.ts";
 import { assertSafeHttpUrl, detectResourceCategory } from "../domain/driveUrl.ts";
+import { renumberPhaseTitle } from "../domain/phaseOrder.ts";
 import type { PublishBundlePayload, PublishBundleResult } from "../domain/publishBundle.ts";
 import type { Announcement, Discussion, HubDataset, MeetingNote, ResourceItem, ScheduleEvent, Task, TaskComment } from "../domain/types.ts";
 import type { CreateAnnouncementInput, CreateEventInput, CreateMeetingInput, CreateResourceAnnotationInput, CreateResourceInput, CreateTaskInput, HubRepository, UpdateResourceAnnotationInput } from "./repository.ts";
@@ -153,10 +154,20 @@ export class SupabaseRepository extends SupabaseRepositoryCore implements HubRep
    * @param orderedPhaseIds Phase IDs in desired display order.
    */
   async reorderPhases(orderedPhaseIds: readonly string[]): Promise<void> {
+    const existing = unwrapSupabase(
+      "phases.select",
+      await this.client.from("phases").select("id,title").in("id", [...orderedPhaseIds]),
+    ) as ReadonlyArray<{ readonly id: string; readonly title: string }> | null;
+    const titleById = new Map((existing ?? []).map((row) => [row.id, row.title]));
     for (let idx = 0; idx < orderedPhaseIds.length; idx += 1) {
+      const id = orderedPhaseIds[idx];
+      const currentTitle = titleById.get(id);
+      const patch = currentTitle !== undefined
+        ? { order_index: idx + 1, title: renumberPhaseTitle(currentTitle, idx + 1) }
+        : { order_index: idx + 1 };
       unwrapSupabase(
         "phases.reorder",
-        await this.client.from("phases").update({ order_index: idx + 1 }).eq("id", orderedPhaseIds[idx]),
+        await this.client.from("phases").update(patch).eq("id", id),
       );
     }
   }

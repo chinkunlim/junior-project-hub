@@ -220,6 +220,7 @@ junior-project-hub/
 │   ├── meetingFormatting.test.mjs
 │   ├── noPersonalData.test.mjs
 │   ├── pdfAnnotations.test.mjs
+│   ├── phaseOrder.test.mjs
 │   ├── publishBundle.test.mjs
 │   ├── publishMeeting.test.js
 │   ├── realtimeSync.test.mjs
@@ -289,6 +290,7 @@ junior-project-hub/
 │   │   │   ├── pdfAnnotations.ts
 │   │   │   ├── permissions.ts
 │   │   │   ├── phaseDiscussions.ts
+│   │   │   ├── phaseOrder.ts
 │   │   │   ├── phaseState.ts
 │   │   │   ├── presence.ts
 │   │   │   ├── publishBundle.ts
@@ -367,6 +369,7 @@ junior-project-hub/
 │   │   │       │   ├── ScheduleGantt.tsx
 │   │   │       │   └── ScheduleView.tsx
 │   │   │       └── tasks/
+│   │   │           ├── QuickAssignButton.tsx
 │   │   │           ├── TaskCreateModal.tsx
 │   │   │           ├── TaskInspector.tsx
 │   │   │           ├── TaskKanban.tsx

@@ -2,6 +2,7 @@
  * @file Pure dataset mutation helpers for DemoRepository phases: checklist items, blocked / early-start flags, details and ordering.
  */
 import { hasPermission } from "../domain/permissions.ts";
+import { renumberPhaseTitle } from "../domain/phaseOrder.ts";
 import type { HubDataset, MemberProfile } from "../domain/types.ts";
 import { appendAudit, nextId } from "./demoMutations.ts";
 
@@ -224,7 +225,7 @@ export function applyReorderPhases(
   const phases = orderedPhaseIds
     .map((id, idx) => {
       const p = byId.get(id);
-      return p ? { ...p, order: idx + 1 } : null;
+      return p ? { ...p, order: idx + 1, title: renumberPhaseTitle(p.title, idx + 1) } : null;
     })
     .filter((p): p is NonNullable<typeof p> => p !== null);
   if (phases.length !== dataset.phases.length) return dataset;

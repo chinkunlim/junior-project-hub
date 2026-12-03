@@ -28,7 +28,7 @@ export function ScheduleCreateModal(props: {
   const [eventDate, setEventDate] = useState("2026-12-10");
   const [startTime, setStartTime] = useState("14:00");
   const [endTime, setEndTime] = useState("15:30");
-  const [location, setLocation] = useState("黃老師研究室 / Google Meet");
+  const [location, setLocation] = useState("指導老師研究室 / Google Meet");
   const [agenda, setAgenda] = useState("");
   const [checklistText, setChecklistText] = useState("準備系統進度截圖\n整理本週待確認問題");
 

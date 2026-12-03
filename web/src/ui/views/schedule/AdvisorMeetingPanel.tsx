@@ -85,7 +85,6 @@ export function AdvisorMeetingPanel(props: {
   const sortedEvents = sortScheduleEvents(props.events, sortBy);
   const advisorEvents = sortedEvents.filter((e) => e.event_type === "advisor_meeting");
   const active = sortedEvents.find((e) => e.id === props.selectedEventId) ?? advisorEvents[0] ?? sortedEvents[0] ?? null;
-  const [feedbackDraft, setFeedbackDraft] = useState(active?.feedback ?? "");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
@@ -97,9 +96,8 @@ export function AdvisorMeetingPanel(props: {
   const [editChecklistText, setEditChecklistText] = useState("");
 
   useEffect(() => {
-    setFeedbackDraft(active?.feedback ?? "");
     setEditing(false);
-  }, [active?.id, active?.feedback]);
+  }, [active?.id]);
 
   /** Populate inline edit form fields from the currently selected event. */
   const startEditing = () => {
@@ -174,11 +172,7 @@ export function AdvisorMeetingPanel(props: {
           value: evt.id,
           label: `[${resolveEventTypeLabel(evt)}] ${evt.title} (${evt.start_at.slice(0, 10)})`,
         }))}
-        onChange={(nextId) => {
-          props.onSelectEvent(nextId);
-          const next = sortedEvents.find((x) => x.id === nextId);
-          setFeedbackDraft(next?.feedback ?? "");
-        }}
+        onChange={(nextId) => props.onSelectEvent(nextId)}
       />
 
       <div className="h2">{active.title}</div>
@@ -274,18 +268,9 @@ export function AdvisorMeetingPanel(props: {
         </div>
       ) : null}
 
-      <div className="subcard stack" style={{ gap: 6, fontSize: 13 }}>
-        <div style={{ fontWeight: 600 }}>會議紀錄與回饋</div>
-        <textarea
-          className="textarea"
-          value={feedbackDraft}
-          placeholder="會議後記錄黃老師的修改建議與決議..."
-          onChange={(e) => setFeedbackDraft(e.target.value)}
-        />
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => props.onSaveFeedback(active.id, feedbackDraft)}>
-          儲存回饋至資料庫
-        </button>
-      </div>
+      <a className="btn btn-soft btn-sm" href="#view=meetings">
+        前往「會議討論公告」查看會議紀錄與回饋 →
+      </a>
     </div>
   );
 }

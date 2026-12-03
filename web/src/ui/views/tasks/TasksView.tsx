@@ -108,6 +108,7 @@ export function TasksView(props: {
     : [];
 
   const canClaim = props.user.role !== "advisor" && (hasPermission(props.user, "tasks.edit_own") || hasPermission(props.user, "tasks.assign"));
+  const canAssign = hasPermission(props.user, "tasks.assign");
   /**
    * Claim a task for the active member without requiring full reassign permissions.
    * @param task Target task to claim.
@@ -116,6 +117,20 @@ export function TasksView(props: {
     if (task.assignees.includes(props.user.email)) return;
     void props.onUpdateTask(task.id, {
       assignees: [...task.assignees, props.user.email],
+      expected_updated_at: task.updated_at,
+    });
+  };
+  /**
+   * Toggle a specific member's assignment on a task from the inline quick-assign picker.
+   * @param task Target task.
+   * @param email Member email to toggle.
+   */
+  const toggleTaskAssignee = (task: Task, email: string) => {
+    const nextAssignees = task.assignees.includes(email)
+      ? task.assignees.filter((a) => a !== email)
+      : [...task.assignees, email];
+    void props.onUpdateTask(task.id, {
+      assignees: nextAssignees,
       expected_updated_at: task.updated_at,
     });
   };
@@ -224,7 +239,9 @@ export function TasksView(props: {
                 members={props.dataset.member_profiles}
                 currentUserEmail={props.user.email}
                 canClaim={canClaim}
+                canAssign={canAssign}
                 onClaim={claimTask}
+                onToggleAssignee={toggleTaskAssignee}
                 onSelect={setSelectedId}
                 onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
               />
@@ -236,7 +253,9 @@ export function TasksView(props: {
                 todayDate={todayDate}
                 currentUserEmail={props.user.email}
                 canClaim={canClaim}
+                canAssign={canAssign}
                 onClaim={claimTask}
+                onToggleAssignee={toggleTaskAssignee}
                 onSelect={setSelectedId}
                 onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
               />

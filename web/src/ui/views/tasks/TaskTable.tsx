@@ -3,6 +3,7 @@
  */
 import { useState } from "react";
 import type { MemberProfile, Task, TaskStatus } from "../../../domain/types.ts";
+import { QuickAssignButton } from "./QuickAssignButton.tsx";
 import { PRIORITY_LABEL } from "../../../domain/taskLabels.ts";
 
 type SortKey = "title" | "status" | "priority" | "due_date";
@@ -18,7 +19,9 @@ export function TaskTable(props: {
   readonly members: readonly MemberProfile[];
   readonly currentUserEmail: string;
   readonly canClaim: boolean;
+  readonly canAssign: boolean;
   readonly onClaim: (task: Task) => void;
+  readonly onToggleAssignee: (task: Task, email: string) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
@@ -68,20 +71,25 @@ export function TaskTable(props: {
               >
                 <td><strong>{t.title}</strong></td>
                 <td className="small muted">
-                  <span>{owners}</span>
-                  {props.canClaim && !t.assignees.includes(props.currentUserEmail) ? (
-                    <button
-                      type="button"
-                      className="btn btn-soft btn-sm"
-                      style={{ padding: "2px 8px", fontSize: 11.5, marginLeft: 8 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        props.onClaim(t);
-                      }}
-                    >
-                      認領
-                    </button>
-                  ) : null}
+                  <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                    <span>{owners}</span>
+                    {props.canClaim && !t.assignees.includes(props.currentUserEmail) ? (
+                      <button
+                        type="button"
+                        className="btn btn-soft btn-sm"
+                        style={{ padding: "2px 8px", fontSize: 11.5 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          props.onClaim(t);
+                        }}
+                      >
+                        認領
+                      </button>
+                    ) : null}
+                    {props.canAssign ? (
+                      <QuickAssignButton task={t} members={props.members} onToggleAssignee={props.onToggleAssignee} />
+                    ) : null}
+                  </div>
                 </td>
                 <td onClick={(e) => e.stopPropagation()}>
                   <select
