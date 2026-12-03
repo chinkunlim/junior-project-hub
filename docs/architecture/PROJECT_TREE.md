@@ -207,6 +207,7 @@ junior-project-hub/
 │   ├── actionResult.test.mjs
 │   ├── chatAndAvatars.test.mjs
 │   ├── comprehensiveChaosSecurity.test.mjs
+│   ├── driveBridgeClient.test.mjs
 │   ├── driveBridgeGas.test.mjs
 │   ├── edgeFunctionAuth.test.mjs
 │   ├── environmentGuard.test.js

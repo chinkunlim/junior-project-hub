@@ -246,6 +246,9 @@ html[data-style="editorial"] .h2, html[data-style="editorial"] .brand-title, htm
   .eyebrow { font-size: 12px; }
 }
 @media (pointer: coarse) { button, input, select, textarea, a { min-height: 40px; } }
+@media (hover: none) {
+  .btn:hover, .card:hover, .subcard:hover, .monster-choice:hover { box-shadow: none; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
@@ -480,6 +483,11 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: var(--surface);
+}
+.pdf-mode-toggle {
+  width: 176px;
+  flex: none;
+  justify-content: center;
 }
 
 .pdf-selection-bar {

@@ -8,6 +8,29 @@ import type { CreateResourceInput } from "./repository.ts";
 
 const logger = createLogger("adapters/driveBridge");
 
+/**
+ * Normalize and trim the configured GAS Bridge Token.
+ * @param settings Project settings containing `gas_bridge_token`.
+ * @returns Trimmed token string (empty when unset).
+ */
+function resolveBridgeToken(settings: ProjectSettings): string {
+  return (settings.gas_bridge_token || "").trim();
+}
+
+/**
+ * Translate raw GAS bridge error strings into actionable user-facing errors.
+ * @param raw Raw error string returned by GAS DriveBridge.
+ * @returns Error instance with guidance for token mismatches.
+ */
+function formatBridgeError(raw: string): Error {
+  if (/unauthorized/i.test(raw)) {
+    return new Error(
+      "Drive Bridge Token 驗證失敗（Unauthorized）：請於「Admin 設定 → 專案連結與備份 → GAS Bridge Token」確認已填入與 Apps Script Script Properties (BRIDGE_TOKEN) 一致的值。",
+    );
+  }
+  return new Error(raw);
+}
+
 export interface DriveBridgeFile {
   readonly id: string;
   readonly name: string;
@@ -27,14 +50,15 @@ export async function listDriveFolderFiles(settings: ProjectSettings): Promise<C
     throw new Error("尚未於 Admin 設定填寫 GAS Drive Bridge URL。");
   }
   const url = new URL(endpoint);
-  if (settings.gas_bridge_token) url.searchParams.set("token", settings.gas_bridge_token);
+  const token = resolveBridgeToken(settings);
+  if (token) url.searchParams.set("token", token);
   logger.info("requesting Drive folder listing from GAS bridge");
   const res = await fetch(url.toString(), { method: "GET" });
   if (!res.ok) {
     throw new Error(`GAS Drive Bridge 回應錯誤 (${res.status})`);
   }
   const data = (await res.json()) as { files?: DriveBridgeFile[]; error?: string };
-  if (data.error) throw new Error(data.error);
+  if (data.error) throw formatBridgeError(data.error);
   return (data.files ?? []).map((file) => ({
     title: file.name,
     url: file.url,
@@ -90,7 +114,8 @@ export async function fetchDriveFilePreview(
   const url = new URL(endpoint);
   url.searchParams.set("action", "preview");
   url.searchParams.set("fileId", fileId);
-  if (settings.gas_bridge_token) url.searchParams.set("token", settings.gas_bridge_token);
+  const token = resolveBridgeToken(settings);
+  if (token) url.searchParams.set("token", token);
   logger.info(`fetching Drive file preview via GAS bridge: ${fileId}`);
   const res = await fetch(url.toString(), { method: "GET" });
   if (!res.ok) {
@@ -101,7 +126,7 @@ export async function fetchDriveFilePreview(
     error?: string;
   };
   if (data.error || !data.file) {
-    throw new Error(data.error || "GAS 未回傳預覽檔案內容");
+    throw formatBridgeError(data.error || "GAS 未回傳預覽檔案內容");
   }
   const payload: DrivePreviewPayload = {
     id: data.file.id,
@@ -132,7 +157,7 @@ export async function uploadDriveFile(
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
-      token: settings.gas_bridge_token || "",
+      token: resolveBridgeToken(settings),
       name: filePayload.name,
       mimeType: filePayload.mimeType,
       base64: filePayload.base64,
@@ -142,7 +167,7 @@ export async function uploadDriveFile(
     throw new Error(`GAS 上傳失敗 (${res.status})`);
   }
   const data = (await res.json()) as { file?: DriveBridgeFile; error?: string };
-  if (data.error || !data.file) throw new Error(data.error || "GAS 未回傳檔案資訊");
+  if (data.error || !data.file) throw formatBridgeError(data.error || "GAS 未回傳檔案資訊");
   return {
     title: data.file.name,
     url: data.file.url,

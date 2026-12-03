@@ -2,7 +2,7 @@
  * @file PDF viewer shell: Google native preview by default, with a lazily loaded PDF.js select-to-quote mode.
  * Refs: ISSUE-005 — pdfjs-dist (~450 KB JS; text-layer CSS trimmed to ~3 KB) is split out so the Resources page opens fast on phones.
  */
-import { lazy, Suspense, useState } from "react";
+import { lazy, startTransition, Suspense, useState } from "react";
 import { createLogger } from "../../../config/logger.ts";
 import { toDriveEmbedUrl } from "../../../domain/driveUrl.ts";
 import type { ProjectSettings, ResourceItem } from "../../../domain/types.ts";
@@ -30,21 +30,21 @@ export function PdfQuoteViewer(props: {
    */
   const toggleMode = () => {
     logger.info(`switching PDF view to ${useNative ? "PDF.js quote mode" : "native preview"}`);
-    setUseNative((v) => !v);
+    startTransition(() => {
+      setUseNative((v) => !v);
+    });
   };
 
   return (
     <div className="pdf-workspace">
       <div className="pdf-toolbar">
         <span className="eyebrow">{useNative ? "Google 原生預覽" : "選字引用模式"}</span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={toggleMode}>
+        <button type="button" className="btn btn-soft btn-sm pdf-mode-toggle" onClick={toggleMode}>
           {useNative ? "切換選字引用模式" : "切回 Google 原生預覽"}
         </button>
       </div>
       {useNative ? (
-        <div className="pdf-canvas-scroller">
-          <iframe title={props.resource.title} src={toDriveEmbedUrl(props.resource.url)} className="resource-preview-frame" />
-        </div>
+        <iframe title={props.resource.title} src={toDriveEmbedUrl(props.resource.url)} className="resource-preview-frame" />
       ) : (
         <Suspense fallback={<div className="subcard" style={{ padding: 28, textAlign: "center" }}>載入選字引用模式中...</div>}>
           <PdfJsQuotePane resource={props.resource} settings={props.settings} onQuote={props.onQuote} onUseNative={() => setUseNative(true)} />
