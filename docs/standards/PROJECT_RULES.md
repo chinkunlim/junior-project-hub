@@ -32,7 +32,7 @@
 
 ## 4. 禁止事項
 
-- **repo 是公開的：不要提交任何真實個資**（組員/老師姓名、學號、email、聯絡方式）。seed、測試與 Demo 資料一律用假名單（王小明 s001@example.edu … 周小晴 s006@example.edu、黃老師 advisor@example.edu）；真實名單只存在正式 Supabase，由 Admin 在網頁白名單維護。
+- **repo 是公開的：不要提交任何真實個資**（組員/老師姓名、學號、email、聯絡方式）。seed、測試與 Demo 資料一律用假名單（王小明 s001@example.edu … 周小晴 s006@example.edu、黃老師 advisor@example.edu；頭像對照測試帳號 demo.alt1～6@example.edu）；真實名單只存在正式 Supabase，由 Admin 在網頁白名單維護。
 
 - 不要修改已經在正式 Supabase 執行過的 migration 檔；要改結構就新增下一號。
 - 不要在 `web/` 硬編碼任何 Supabase URL、金鑰或組員個資以外的真實帳密。
