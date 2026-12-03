@@ -28,6 +28,9 @@ All notable changes to **junior-project-hub** are documented here
 - style(ui): initial topbar menu collapse, `MonsterMark` icon, and typography bump — full art-directed visual redesign pending in `TASK-006` (`docs/design/MULTI_ROLE_AUDIT_REPORT.md`) (by `@antigravity`)
 - perf(web): speed up mobile first load (on-demand fonts, chunk split fix, lazy charts and PDF.js) (ISSUE-005) (by `@claude-code`)
 - perf(realtime): merge Realtime row payloads in place, publish all collaboration tables, defer admin-only data, trim PDF.js CSS (ISSUE-007) (by `@claude-code`)
+- ux: switching views scrolls to top, deep links work while the app is open, My Focus shown before onboarding with red overdue emphasis, Chinese priority labels, no ⌘K hint on touch screens, compact greeting on phones (by `@claude-code`)
+- chore(privacy): replace every real member name, student ID and email (incl. four avatar-default addresses) with a fake demo roster; repository moved to a clean public repo with anonymized history, old repo archived as private (ADR-006, ISSUE-010) (by `@claude-code`)
+- chore(tooling): project-local Supabase CLI (`supabase db push`, `functions deploy --use-api`), clasp with `pnpm run gas:deploy`, and Playwright `pnpm run test:e2e` in CI (ADR-004) (by `@claude-code`)
 
 ### Fixed
 - fix(live): resolve `ISSUE-001` and `ISSUE-002` (Supabase optimistic lock, RLS RPC `006`, shared auth client in presence adapter, incremental single-table + audit sync, Vite code splitting, `ModalShell` Esc/backdrop/focus trap) (by `@antigravity`)
@@ -56,6 +59,7 @@ All notable changes to **junior-project-hub** are documented here
 - docs(issues): update issues documentation (ADR-001, ISSUE-001, ISSUE-002, ISSUE-003, TASK-006) (by `@Antigravity`)
 - docs(docs): update docs documentation (ADR-001, ADR-002, ISSUE-001, ISSUE-002, ISSUE-003, ISSUE-004, ISSUE-005, TASK-006) (by `@claude-code`)
 - docs(audit): mark production migrations 001-013 as applied (by `@claude-code`)
+- docs(docs/adr): update docs/adr documentation (ADR-003, ADR-004, ADR-005, ADR-006, ISSUE-001, ISSUE-002, ISSUE-005, ISSUE-006, ISSUE-007, ISSUE-008, ISSUE-009, ISSUE-010, TASK-001, TASK-006, TASK-007, TASK-008, TASK-009) (by `@claude-code`)
 
 ### Chore
 - chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)

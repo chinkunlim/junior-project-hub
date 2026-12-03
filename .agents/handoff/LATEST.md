@@ -5,10 +5,10 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-12-01 06:16 UTC`
-- **最近操作 Agent**: `system`
+- **最後更新時間**: `2026-12-03 01:55 UTC`
+- **最近操作 Agent**: `claude-code`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `ab2f67e chore(tasks): add TASK-007 to run migration 012 on production Supabase and verify realtime sync [agent:claude-code]`
+- **最新 Git Commit**: `0047845 chore(privacy): anonymize four remaining student emails in avatar defaults and chat tests [agent:claude-code]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
@@ -16,10 +16,23 @@
 |---|---|---|---|---|---|---|
 | **TASK-007**<br/>Run migration 012_realtime_publication.sql on production Supabase, then verify two-browser realtime sync (ISSUE-007) | ⚪ `open` | `-` | `-` | `supabase/migrations/012_realtime_publication.sql`, `docs/known-issues/007-realtime-sync-gaps.md` | - | - |
 | **TASK-008**<br/>Deploy ISSUE-008 security fixes: migration 013, redeploy Edge Functions and GAS bridge with BRIDGE_TOKEN, disable Supabase sign-ups | ⚪ `open` | `-` | `-` | `supabase/migrations/013_chat_presence_privacy.sql`, `supabase/functions`, `gas/DriveBridge.gs`, `docs/known-issues/008-backend-access-hardening.md` | - | - |
+| **TASK-009**<br/>Follow-ups after 2026-12 multi-role review: device tests, other-machine setup, deferred features/design/perf, template feedback | ⚪ `open` | `-` | `-` | `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, `docs/TEMPLATE_FEEDBACK.md` | - | - |
 
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-12-03 01:55 UTC] Session Closeout (結束對話收尾) (by `claude-code`)
+- **檢查結果**: 測試與 Code Review Guard 通過
+- **目標**: Template compliance audit and fixes, performance/realtime optimization, multi-role review, security hardening, production deployment (Supabase migrations, Edge 
+- **錯誤與根因**: ISSUE-006 setup doc skipped migrations 002-011 -> doc fixed, duplicate SQL removed; ISSUE-007 no Realtime publication + last-table-only debounce + clobbering re
+- **下一步**: TASK-007 two-account realtime/chat test and optional Resend key (TASK-008) planned by user tonight; then TASK-009 follow-ups (other clones must re-clone, device
+- **交接備註**: Everything deployed and verified: site https://chinkunlim.github.io/junior-project-hub/ on the new clean repo, migrations 001-013 applied, both Edge Functions live with auth, GAS bridge v5, daily reminders OK
+- **本機對話紀錄**: `.agents/conversations/2026-12-03-0955-claude-code-summary.md`（只在這台電腦）
+
+### [2026-12-03 01:54 UTC] 建立任務 `TASK-009`: Follow-ups after 2026-12 multi-role review: device tests, other-machine setup, deferred features/design/perf, template feedback (by `system`)
+- **狀態**: `open`
+- **相關範圍**: `docs/design/MULTI_ROLE_AUDIT_REPORT.md, docs/TEMPLATE_FEEDBACK.md`
 
 ### [2026-12-01 06:16 UTC] 建立任務 `TASK-008`: Deploy ISSUE-008 security fixes: migration 013, redeploy Edge Functions and GAS bridge with BRIDGE_TOKEN, disable Supabase sign-ups (by `system`)
 - **狀態**: `open`
@@ -120,15 +133,3 @@
 ### [2026-11-27 05:44 UTC] 完成任務 `TASK-001` — Implement Junior Project Hub per SPEC-001 (by `Antigravity`)
 - **狀態**: ✅ 已完成 (`done`)
 - **完成摘要**: Implemented Junior Project Hub (Vite+React+TS), Demo+Supabase dual-mode adapters, NotebookLM Studio UI, SQL/RLS/Triggers/Edge Functions, GAS DriveBridge, and publish_meeting.mjs
-
-### [2026-11-27 05:25 UTC] 建立任務 `TASK-001`: Implement Junior Project Hub per SPEC-001 (by `Antigravity`)
-- **狀態**: `in_progress`
-- **相關範圍**: `-`
-
-### [2026-11-27 05:19 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
-- **檢查結果**: 測試與 Code Review Guard 通過
-- **目標**: Finalize SPEC-001, NotebookLM-style layout blueprint, interactive prototype, and Monster Factory of the Mind seed data
-- **錯誤與根因**: Moved project-seed.json from gitignored /data/ to tracked /seed/
-- **下一步**: Implement Vite + React + TypeScript web app, Supabase SQL/RLS/Triggers/Edge Functions, GAS Drive bridge, and Antigravity meeting publisher per SPEC-001
-- **交接備註**: 下一位 Agent 請先閱讀上方看板。
-- **本機對話紀錄**: `.agents/conversations/2026-11-27-1319-Antigravity-summary.md`（只在這台電腦）

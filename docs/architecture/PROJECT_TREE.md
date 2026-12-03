@@ -74,7 +74,9 @@ junior-project-hub/
 │   │   ├── TASK-007-checklist.md
 │   │   ├── TASK-007-run-migration-012-realtime-publi.json
 │   │   ├── TASK-008-checklist.md
-│   │   └── TASK-008-deploy-issue-008-security-fixes-.json
+│   │   ├── TASK-008-deploy-issue-008-security-fixes-.json
+│   │   ├── TASK-009-checklist.md
+│   │   └── TASK-009-follow-ups-after-2026-12-multi-r.json
 │   ├── framework.lock                      # [框架鎖定檔] 框架版本與檔案雜湊，供 update_framework 判斷是否被修改
 │   └── project.toml                        # [專案設定・各專案自訂] 語言、分層、品質門檻、指令、業務規則
 ├── .cursor/                                # [Agent 轉接] Cursor 規則 (自動產生)
@@ -99,6 +101,7 @@ junior-project-hub/
 │   │   ├── 003-chat-via-rls-postgres-changes.md
 │   │   ├── 004-playwright-browser-smoke-tests.md
 │   │   ├── 005-line-discord-push-deferred.md
+│   │   ├── 006-clean-public-repo-archive-old.md
 │   │   ├── _TEMPLATE.md                    # ADR 範本 (tracker_cli 會套用)
 │   │   └── DECISIONS.md                    # 架構決策總表
 │   ├── architecture/                       # [系統架構與資料模型]
@@ -118,6 +121,7 @@ junior-project-hub/
 │   │   ├── 007-realtime-sync-gaps.md
 │   │   ├── 008-backend-access-hardening.md
 │   │   ├── 009-service-role-key-mismatch.md
+│   │   ├── 010-pii-scan-missed-ids.md
 │   │   ├── _TEMPLATE.md                    # 已知問題範本 (tracker_cli 會套用)
 │   │   └── KNOWN_ISSUES.md                 # 已知問題總表 (🔴/🟡/🟢)
 │   ├── meetings/
@@ -207,6 +211,7 @@ junior-project-hub/
 │   ├── googleFonts.test.mjs
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
+│   ├── noPersonalData.test.mjs
 │   ├── pdfAnnotations.test.mjs
 │   ├── publishBundle.test.mjs
 │   ├── publishMeeting.test.js

@@ -48,6 +48,38 @@ python3 scripts/agentctl.py check
 node --test
 ```
 
+瀏覽器 smoke 測試（第一次要先裝一次 Chromium，約 250 MB，放在 `node_modules` 內）
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=0 pnpm exec playwright install chromium
+```
+
+```bash
+pnpm run test:e2e
+```
+
+## 部署到線上（Supabase / Google Apps Script）
+
+CLI 都裝在專案內，第一次要各登入一次（`pnpm exec supabase login`、`pnpm exec clasp login --user bridge`），細節見 [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md)。
+
+```bash
+pnpm exec supabase db push --remote
+```
+
+```bash
+pnpm exec supabase functions deploy send-notification --use-api --remote
+```
+
+```bash
+pnpm exec supabase functions deploy check-due-reminders --use-api --remote
+```
+
+```bash
+pnpm run gas:deploy
+```
+
+網頁本身在推送到 GitHub `main` 後由 GitHub Actions 自動部署到 GitHub Pages。
+
 ## 和 AI Agent 一起開發
 
 用 Claude Code、Antigravity、Cursor 等工具打開這個資料夾，Agent 會自動讀 `AGENTS.md`。直接用口語下指令：

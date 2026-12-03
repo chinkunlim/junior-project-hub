@@ -17,3 +17,4 @@
 | [ADR-003](003-chat-via-rls-postgres-changes.md) | 聊天改以 RLS 過濾的 postgres_changes 傳遞，在線狀態改 private channel | Accepted | 2026-12-01 | chatAdapter.ts、presenceAdapter.ts、013_chat_presence_privacy.sql |
 | [ADR-004](004-playwright-browser-smoke-tests.md) | 以 Playwright 執行瀏覽器 smoke 測試（Demo 模式、桌機＋手機） | Accepted | 2026-12-01 | playwright.config.ts、e2e/smoke.spec.ts、.github/workflows/ci.yml |
 | [ADR-005](005-line-discord-push-deferred.md) | 外部群組推播（LINE Messaging API / Discord Webhook）暫緩 | Accepted | 2026-12-01 | （未實作，見 docs/design/MULTI_ROLE_AUDIT_REPORT.md §4） |
+| [ADR-006](006-clean-public-repo-archive-old.md) | 公開 repo 改為匿名化的乾淨歷史，舊 repo 改名封存為私人 | Accepted | 2026-12-03 | GitHub repo 設定、`~/.config/junior-project-hub/*.bundle`（本機備份） |
