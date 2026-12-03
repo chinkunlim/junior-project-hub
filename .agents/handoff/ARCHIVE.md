@@ -19,3 +19,15 @@
 ### [2026-11-27 05:44 UTC] 完成任務 `TASK-001` — Implement Junior Project Hub per SPEC-001 (by `Antigravity`)
 - **狀態**: ✅ 已完成 (`done`)
 - **完成摘要**: Implemented Junior Project Hub (Vite+React+TS), Demo+Supabase dual-mode adapters, NotebookLM Studio UI, SQL/RLS/Triggers/Edge Functions, GAS DriveBridge, and publish_meeting.mjs
+
+### [2026-11-27 05:54 UTC] 建立任務 `TASK-002`: Chrome 實機瀏覽器 BDD 與三端 RWD 驗證（提醒使用者晚上測試） (by `Antigravity`)
+- **狀態**: `in_progress`
+- **新對話必做提醒**：**新對話開工執行 `agentctl status` 看到此任務時，務必主動提醒使用者：「是否要現在進行 Chrome 端實機 BDD 與三端 RWD 測試？」**
+- **前置條件**：請使用者打開 Google Chrome，前往 `chrome://inspect/#remote-debugging` 啟用遠端除錯（產生 `DevToolsActivePort`），之後由 Agent 啟動 `pnpm run preview`（`http://127.0.0.1:4173/`）或直接測試線上 GitHub Pages (`https://chinkunlim.github.io/junior-project-hub/`)。
+- **Chrome 實機測試清單（BDD + 三端 RWD）**：
+  1. **BDD 場景 1（白名單登入閘道）**：輸入未授權 `stranger@gmail.com` 出現拒絕提示；點擊 `小明（admin）` 快速登入成功，頁首顯示「小明」個人化問候語與每日微幽默幹話。
+  2. **總覽儀表板**：確認下次指導老師 Meeting 倒數橫幅、四週熱力圖、任務掌握度大環圖、4 張 Recharts 圖表與 6 階段路線圖無 console 錯誤。
+  3. **BDD 場景 2（動態權限矩陣 UI）**：切換為組員（`member`）在任務檢查器看不到「刪除任務」按鈕；切回 `王小明（admin）` 後可看到「刪除任務」。
+  4. **多階段甘特圖**：展開階段二勾選細項，畫面自動顯示 `由 王小明 完成` 與日期。
+  5. **BDD 場景 3（不可竄改 Audit Log）**：展開 Before → After Diff，確認無任何編輯或刪除按鈕。
+  6. **BDD 場景 6（Drive 內嵌預覽 ＋ 三端 RWD）**：新增 Google Slides 連結確認右側顯示 `/preview` iframe 與「另開編輯」；於 `1280x800`、`820x1024`、`390x844` 三種寬度驗證 `scrollWidth <= innerWidth`（零水平溢位）且手機寬度底部 Dock 自動轉橫排。
