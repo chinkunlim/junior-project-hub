@@ -10,8 +10,8 @@ const logger = createLogger("domain/markdownBlocks");
 export type MarkdownBlock =
   | { readonly type: "heading"; readonly level: 1 | 2 | 3; readonly text: string }
   | { readonly type: "table"; readonly headers: readonly string[]; readonly rows: readonly (readonly string[])[] }
-  | { readonly type: "ul"; readonly items: readonly string[] }
-  | { readonly type: "ol"; readonly items: readonly string[] }
+  | { readonly type: "ul"; readonly items: readonly string[]; readonly nested?: boolean }
+  | { readonly type: "ol"; readonly items: readonly string[]; readonly start?: number; readonly nested?: boolean }
   | { readonly type: "hr" }
   | { readonly type: "paragraph"; readonly text: string };
 
@@ -40,12 +40,12 @@ function splitTableCells(line: string): string[] {
  */
 function appendBlock(out: MarkdownBlock[], block: MarkdownBlock): void {
   const prev = out[out.length - 1];
-  if (prev && prev.type === "ol" && block.type === "ol") {
-    out[out.length - 1] = { type: "ol", items: [...prev.items, ...block.items] };
+  if (prev && prev.type === "ol" && block.type === "ol" && Boolean(prev.nested) === Boolean(block.nested)) {
+    out[out.length - 1] = { ...prev, items: [...prev.items, ...block.items] };
     return;
   }
-  if (prev && prev.type === "ul" && block.type === "ul") {
-    out[out.length - 1] = { type: "ul", items: [...prev.items, ...block.items] };
+  if (prev && prev.type === "ul" && block.type === "ul" && Boolean(prev.nested) === Boolean(block.nested)) {
+    out[out.length - 1] = { ...prev, items: [...prev.items, ...block.items] };
     return;
   }
   out.push(block);
@@ -139,16 +139,20 @@ export function parseMarkdownBlocks(rawText: string): MarkdownBlock[] {
 
     if (/^[-*]\s+/.test(trimmed)) {
       flushParagraph(paraLines, blocks);
+      const nested = lines[i].search(/\S/) >= 2;
       const res = consumeListItems(lines, i, /^[-*]\s+/);
-      appendBlock(blocks, { type: "ul", items: res.items });
+      appendBlock(blocks, { type: "ul", items: res.items, nested });
       i = res.endIdx;
       continue;
     }
 
-    if (/^\d+\.\s+/.test(trimmed)) {
+    const olMatch = trimmed.match(/^(\d+)\.\s+/);
+    if (olMatch) {
       flushParagraph(paraLines, blocks);
+      const nested = lines[i].search(/\S/) >= 2;
+      const start = Number(olMatch[1]) || 1;
       const res = consumeListItems(lines, i, /^\d+\.\s+/);
-      appendBlock(blocks, { type: "ol", items: res.items });
+      appendBlock(blocks, { type: "ol", items: res.items, start, nested });
       i = res.endIdx;
       continue;
     }

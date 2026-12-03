@@ -56,3 +56,18 @@ test("parseInlineMarkdown parses bold, inline code, safe links, and blocks unsaf
   assert.ok(tokens.some((t) => t.type === "link" && t.href === "https://example.com" && t.text === "文件"));
   assert.ok(!tokens.some((t) => t.type === "link" && String(t.href).includes("javascript:")));
 });
+
+test("parseMarkdownBlocks preserves explicit ol start numbers after sub-bullets and marks nested lists", () => {
+  const md = [
+    "1. 第一大項",
+    "  - 子項目 A",
+    "2. 第二大項",
+  ].join("\n");
+  const blocks = parseMarkdownBlocks(md);
+  assert.equal(blocks[0].type, "ol");
+  assert.equal(blocks[0].start, 1);
+  assert.equal(blocks[1].type, "ul");
+  assert.equal(blocks[1].nested, true);
+  assert.equal(blocks[2].type, "ol");
+  assert.equal(blocks[2].start, 2);
+});

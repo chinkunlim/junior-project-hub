@@ -77,14 +77,19 @@ function renderMarkdownBlock(block: MarkdownBlock, idx: number, textClass: strin
   }
   if (block.type === "ul") {
     return (
-      <ul key={idx} className={`meeting-bullet-list ${textClass}`}>
+      <ul key={idx} className={`meeting-bullet-list ${textClass}`} style={block.nested ? { marginLeft: 20 } : undefined}>
         {block.items.map((item, ii) => <li key={ii}><InlineMarkdown text={item} /></li>)}
       </ul>
     );
   }
   if (block.type === "ol") {
     return (
-      <ol key={idx} className={`meeting-numbered-list ${textClass}`}>
+      <ol
+        key={idx}
+        start={block.start && block.start !== 1 ? block.start : undefined}
+        className={`meeting-numbered-list ${textClass}`}
+        style={block.nested ? { marginLeft: 20 } : undefined}
+      >
         {block.items.map((item, ii) => <li key={ii}><InlineMarkdown text={item} /></li>)}
       </ol>
     );
