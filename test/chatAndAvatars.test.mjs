@@ -14,9 +14,11 @@ import {
   buildChatMessage,
   buildChatRoom,
   canAccessRoom,
+  dedupeDirectRooms,
   filterMessagesByRoom,
   formatChatTime,
   mergeChatMessages,
+  resolveRoomGroupIds,
 } from "../web/src/domain/chat.ts";
 import { decryptChatText, deriveAccountBoundChatKey, encryptChatText, isEncryptedPayload } from "../web/src/domain/chatCrypto.ts";
 
@@ -153,6 +155,21 @@ test("Multi-room DM & group invite grants late joiners access to prior room mess
   const snap = await controller.loadInitial(key);
   const roomMsgs = filterMessagesByRoom(snap.messages, expanded.id);
   assert.ok(roomMsgs.some((m) => m.id === "room-prior-1" && m.text === "先討論這段，等下再拉小美進來"));
+});
+
+test("buildChatRoom generates identical deterministic ID for A->B and B->A DMs and merges legacy duplicates", () => {
+  const roomAB = buildChatRoom({ creatorEmail: "s001@example.edu", memberEmails: ["s002@example.edu"] });
+  const roomBA = buildChatRoom({ creatorEmail: "s002@example.edu", memberEmails: ["s001@example.edu"] });
+  assert.equal(roomAB.id, roomBA.id);
+  assert.equal(roomAB.id, "dm:s001@example.edu|s002@example.edu");
+
+  const legacyRoomA = { ...roomAB, id: "room-legacy-a" };
+  const legacyRoomB = { ...roomBA, id: "room-legacy-b" };
+  const deduped = dedupeDirectRooms([legacyRoomA, legacyRoomB]);
+  assert.equal(deduped.length, 1);
+
+  const groupIds = resolveRoomGroupIds([legacyRoomA, legacyRoomB], legacyRoomA.id);
+  assert.deepEqual(Array.from(groupIds).sort(), ["room-legacy-a", "room-legacy-b"]);
 });
 
 /**

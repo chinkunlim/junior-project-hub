@@ -39,6 +39,16 @@ export const ALL_TEAM_ROOM: ChatRoom = Object.freeze({
 });
 
 /**
+ * Build a deterministic 1-on-1 DM room ID so A->B and B->A always resolve to the same room.
+ * @param members Member email addresses in the direct room.
+ * @returns Deterministic `dm:<sorted>` ID string.
+ */
+export function buildDirectRoomId(members: readonly string[]): string {
+  const sorted = Array.from(new Set(members.map((e) => e.trim().toLowerCase()).filter(Boolean))).sort();
+  return `dm:${sorted.join("|")}`;
+}
+
+/**
  * Create a new direct (2-person) or group (3+ people) chat room with normalized member emails.
  * @param params Creator email, invited member emails, and optional custom room name.
  * @returns Normalized ChatRoom object.
@@ -50,15 +60,18 @@ export function buildChatRoom(params: {
 }): ChatRoom {
   const unique = Array.from(
     new Set([params.creatorEmail, ...params.memberEmails].map((e) => e.trim().toLowerCase()).filter(Boolean)),
-  );
+  ).sort();
+  const cleanName = (params.name || "").trim();
   const kind: ChatRoomKind = unique.length <= 2 ? "direct" : "group";
-  const id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? `room-${crypto.randomUUID().slice(0, 8)}`
-    : `room-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+  const id = kind === "direct" && unique.length === 2 && !cleanName
+    ? buildDirectRoomId(unique)
+    : (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? `room-${crypto.randomUUID().slice(0, 8)}`
+      : `room-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`);
   return {
     id,
     kind,
-    name: (params.name || "").trim(),
+    name: cleanName,
     members: unique,
     created_by: params.creatorEmail.trim().toLowerCase(),
     created_at: new Date().toISOString(),
@@ -120,13 +133,65 @@ export function resolveRoomTitle(
 }
 
 /**
- * Filter chat messages belonging to a specific room ID (defaulting legacy messages to `"all"`).
+ * Filter chat messages belonging to a specific room ID (or a merged set of duplicate DM room IDs).
  * @param messages Complete unsealed chat messages array.
  * @param roomId Target room ID.
+ * @param groupIds Optional set of room IDs to include together.
  * @returns Filtered ChatMessage array.
  */
-export function filterMessagesByRoom(messages: readonly ChatMessage[], roomId: string): ChatMessage[] {
-  return messages.filter((m) => (m.room_id || "all") === roomId);
+export function filterMessagesByRoom(
+  messages: readonly ChatMessage[],
+  roomId: string,
+  groupIds?: ReadonlySet<string>,
+): ChatMessage[] {
+  const target = roomId || "all";
+  return messages.filter((m) => {
+    const msgRoom = m.room_id || "all";
+    return groupIds ? groupIds.has(msgRoom) : msgRoom === target;
+  });
+}
+
+/**
+ * Collapse duplicate 1-on-1 DM rooms between the same pair of members into one canonical room.
+ * @param rooms Accessible chat rooms.
+ * @returns Deduplicated room list preserving `all`, `group`, and one room per DM pair.
+ */
+export function dedupeDirectRooms(rooms: readonly ChatRoom[]): ChatRoom[] {
+  const result: ChatRoom[] = [];
+  const dmByKey = new Map<string, ChatRoom>();
+  for (const room of rooms) {
+    if (room.kind !== "direct" || room.members.length !== 2) {
+      result.push(room);
+      continue;
+    }
+    const key = buildDirectRoomId(room.members);
+    const prev = dmByKey.get(key);
+    if (!prev || (room.id.startsWith("dm:") && !prev.id.startsWith("dm:"))) {
+      dmByKey.set(key, room);
+    }
+  }
+  for (const dm of dmByKey.values()) {
+    result.push(dm);
+  }
+  return result;
+}
+
+/**
+ * Resolve all room IDs that belong to the same DM pair as `activeRoomId` so legacy duplicate DMs merge seamlessly.
+ * @param rooms Accessible chat rooms.
+ * @param activeRoomId Currently selected room ID.
+ * @returns Set of room IDs to display in the active thread.
+ */
+export function resolveRoomGroupIds(rooms: readonly ChatRoom[], activeRoomId: string): Set<string> {
+  const active = rooms.find((r) => r.id === activeRoomId);
+  if (!active || active.kind !== "direct" || active.members.length !== 2) {
+    return new Set([activeRoomId || "all"]);
+  }
+  const key = buildDirectRoomId(active.members);
+  const ids = rooms
+    .filter((r) => r.kind === "direct" && r.members.length === 2 && buildDirectRoomId(r.members) === key)
+    .map((r) => r.id);
+  return new Set(ids.length > 0 ? ids : [activeRoomId]);
 }
 
 /**

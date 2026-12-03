@@ -8,7 +8,9 @@ import {
   buildChatMessage,
   buildChatRoom,
   canAccessRoom,
+  dedupeDirectRooms,
   filterMessagesByRoom,
+  resolveRoomGroupIds,
   type ChatMessage,
   type ChatMessageKind,
   type ChatRoom,
@@ -84,10 +86,14 @@ export function useTeamChat(
 
   useEffect(() => {
     if (!user || !cryptoKey) return undefined;
-    void controller.loadInitial(cryptoKey).then((snap) => {
-      setAllRooms(snap.rooms);
-      setAllMessages(snap.messages);
-    });
+    /** Fetch latest rooms and messages from repository/Supabase. */
+    const syncNow = () => {
+      void controller.loadInitial(cryptoKey).then((snap) => {
+        setAllRooms(snap.rooms);
+        setAllMessages(snap.messages);
+      });
+    };
+    syncNow();
     const unsub = controller.subscribe(cryptoKey, (snap) => {
       setAllRooms(snap.rooms);
       setAllMessages(snap.messages);
@@ -97,23 +103,51 @@ export function useTeamChat(
         setLastSeenAt(nowIso);
       }
     });
-    return () => unsub();
+    /** Refresh chat when returning to browser tab or window focus. */
+    const onFocusOrVisible = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") syncNow();
+    };
+    if (typeof window !== "undefined") window.addEventListener("focus", onFocusOrVisible);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onFocusOrVisible);
+    return () => {
+      unsub();
+      if (typeof window !== "undefined") window.removeEventListener("focus", onFocusOrVisible);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onFocusOrVisible);
+    };
   }, [user, cryptoKey, controller]);
+
+  useEffect(() => {
+    if (!user || !cryptoKey || !chatOpen) return undefined;
+    /** Poll latest rooms and messages while the chat drawer is open. */
+    const syncOpenChat = () => {
+      void controller.loadInitial(cryptoKey).then((snap) => {
+        setAllRooms(snap.rooms);
+        setAllMessages(snap.messages);
+      });
+    };
+    syncOpenChat();
+    const timer = typeof window !== "undefined" ? window.setInterval(syncOpenChat, 5000) : null;
+    return () => {
+      if (timer !== null && typeof window !== "undefined") window.clearInterval(timer);
+    };
+  }, [user, cryptoKey, chatOpen, controller]);
 
   const accessibleRooms = useMemo(() => {
     if (!user) return [];
     return allRooms.filter((r) => canAccessRoom(r, user.email));
   }, [allRooms, user]);
 
+  const visibleRooms = useMemo(() => dedupeDirectRooms(accessibleRooms), [accessibleRooms]);
+
   const accessibleMessages = useMemo(() => {
     const allowedIds = new Set(accessibleRooms.map((r) => r.id));
     return allMessages.filter((m) => allowedIds.has(m.room_id || "all"));
   }, [allMessages, accessibleRooms]);
 
-  const activeMessages = useMemo(
-    () => filterMessagesByRoom(accessibleMessages, activeRoomId),
-    [accessibleMessages, activeRoomId],
-  );
+  const activeMessages = useMemo(() => {
+    const groupIds = resolveRoomGroupIds(accessibleRooms, activeRoomId);
+    return filterMessagesByRoom(accessibleMessages, activeRoomId, groupIds);
+  }, [accessibleRooms, accessibleMessages, activeRoomId]);
 
   useEffect(() => {
     if (!user || !chatOpen) return;
@@ -155,7 +189,7 @@ export function useTeamChat(
   const createOrOpenRoom = useCallback(async (memberEmails: readonly string[], name?: string) => {
     if (!user) return;
     const targetSet = new Set([user.email, ...memberEmails].map((e) => e.trim().toLowerCase()));
-    const existing = accessibleRooms.find(
+    const existing = visibleRooms.find(
       (r) => r.kind !== "all" && r.members.length === targetSet.size && r.members.every((m) => targetSet.has(m.toLowerCase())),
     );
     if (existing) {
@@ -166,7 +200,7 @@ export function useTeamChat(
     setAllRooms((prev) => [...prev, created]);
     setActiveRoomId(created.id);
     await controller.saveRoom(created);
-  }, [user, accessibleRooms, controller]);
+  }, [user, visibleRooms, controller]);
 
   const addMemberToActiveRoom = useCallback(async (memberEmail: string) => {
     const target = accessibleRooms.find((r) => r.id === activeRoomId);
@@ -185,7 +219,7 @@ export function useTeamChat(
   }, [user]);
 
   return {
-    rooms: accessibleRooms,
+    rooms: visibleRooms,
     activeRoomId,
     setActiveRoomId,
     messages: activeMessages,
