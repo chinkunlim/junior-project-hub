@@ -135,11 +135,11 @@ function QuoteSelectionBar(props: {
 }) {
   const { quote, pageNumber } = props.selection;
   return (
-    <div className="pdf-selection-bar">
-      <div className="small" style={{ flex: 1 }}>
-        <strong>第 {pageNumber} 頁選取：</strong>「{quote.slice(0, 120)}{quote.length > 120 ? "…" : ""}」
+    <div className="pdf-selection-bar" role="region" aria-label="已選取 PDF 文字">
+      <div className="small" style={{ flex: "1 1 200px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <strong>第 {pageNumber} 頁選取：</strong>「{quote.slice(0, 80)}{quote.length > 80 ? "…" : ""}」
       </div>
-      <div className="row" style={{ gap: 6 }}>
+      <div className="row" style={{ gap: 6, flex: "none" }}>
         <button type="button" className="btn btn-primary btn-sm" onClick={props.onQuote}>引用並寫筆記</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={props.onCancel}>取消</button>
       </div>
@@ -230,20 +230,22 @@ export function PdfJsQuotePane(props: {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setScale((s) => Math.min(2.2, +(s + 0.15).toFixed(2)))}>+</button>
         </div>
       ) : null}
-      {selection ? <QuoteSelectionBar selection={selection} onQuote={handleQuote} onCancel={clearSelection} /> : null}
-      <div className="pdf-canvas-scroller">
-        {pdf.loading ? (
-          <div className="subcard" style={{ padding: 28, textAlign: "center" }}>透過 GAS 載入 PDF 中...</div>
-        ) : pdf.pdfDoc ? (
-          <div className="pdf-pages-stack" ref={pagesRef}>
-            {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
-              <PdfPageCanvas key={n} pdfDoc={pdf.pdfDoc as PDFDocumentProxy} pageNumber={n} scale={scale} />
-            ))}
-          </div>
-        ) : (
-          <PdfEmptyState loadError={pdf.loadError} hasGasBridge={pdf.hasGasBridge}
-            onLocalFile={(f) => void handleLocalFile(f)} onUseNative={props.onUseNative} />
-        )}
+      <div className="pdf-canvas-wrap">
+        <div className="pdf-canvas-scroller">
+          {pdf.loading ? (
+            <div className="subcard" style={{ padding: 28, textAlign: "center" }}>透過 GAS 載入 PDF 中...</div>
+          ) : pdf.pdfDoc ? (
+            <div className="pdf-pages-stack" ref={pagesRef}>
+              {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                <PdfPageCanvas key={n} pdfDoc={pdf.pdfDoc as PDFDocumentProxy} pageNumber={n} scale={scale} />
+              ))}
+            </div>
+          ) : (
+            <PdfEmptyState loadError={pdf.loadError} hasGasBridge={pdf.hasGasBridge}
+              onLocalFile={(f) => void handleLocalFile(f)} onUseNative={props.onUseNative} />
+          )}
+        </div>
+        {selection ? <QuoteSelectionBar selection={selection} onQuote={handleQuote} onCancel={clearSelection} /> : null}
       </div>
       {pdf.pdfDoc ? (
         <div className="small muted">選取文字後（手機可長按並拖曳選取範圍），點「引用並寫筆記」即會帶入右側筆記欄。</div>

@@ -490,16 +490,28 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   justify-content: center;
 }
 
+.pdf-canvas-wrap {
+  position: relative;
+}
+
 .pdf-selection-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-m);
-  background: var(--surface);
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--line));
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
 }
 
 .pdf-split-layout {
@@ -529,6 +541,7 @@ html[data-style="lab"] .lab-split-4-8 > :last-child { position: sticky; top: 24p
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  padding-bottom: 64px;
 }
 
 .pdf-page-frame {
