@@ -40,6 +40,8 @@ supabase functions deploy check-due-reminders
 
 ## 3. 設定 Google Drive 檔案讀取與上傳橋接（GAS `DriveBridge.gs`）
 
+> **之後更新橋接器程式（建議）**：clasp 已裝在專案內，`gas/.clasp.json` 記錄 Script ID。用擁有橋接器的 Google 帳號登入一次 `pnpm exec clasp login --user bridge`，並在 `.env` 設定 `GAS_DEPLOYMENT_ID`（`cd gas && pnpm exec clasp --user bridge list-deployments` 中非 `@HEAD` 那一個），之後只要執行 `pnpm run gas:deploy`：推送 `gas/` 並更新同一個部署（網址不變）。`BRIDGE_TOKEN` 存在 `~/.config/junior-project-hub/gas_bridge_token`（權限 600）。
+
 1. 打開團隊共用 Google Drive 資料夾，複製網址列 `folders/` 後方的資料夾 ID。
 2. 前往 [Google Apps Script](https://script.google.com) 新增專案，貼入 [`gas/DriveBridge.gs`](../gas/DriveBridge.gs) 全部內容。
 3. 至 **專案設定 → 指令碼屬性** 新增：

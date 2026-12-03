@@ -59,6 +59,7 @@ All notable changes to **junior-project-hub** are documented here
 - chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)
 - chore(privacy): replace real member names, student IDs and emails with a fake demo roster in all tracked files (by `@claude-code`)
 - chore(supabase): add project-local Supabase CLI, record production migration and function deployment (TASK-007, TASK-008) (by `@claude-code`)
+- chore(gas): add project-local clasp config and gas:deploy script; record Drive Bridge v5 deployment (TASK-008) (by `@claude-code`)
 
 ## [0.1.0] - 2026-11-27
 ### Added

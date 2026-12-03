@@ -161,6 +161,8 @@ junior-project-hub/
 ├── e2e/
 │   └── smoke.spec.ts
 ├── gas/
+│   ├── .clasp.json
+│   ├── appsscript.json
 │   └── DriveBridge.gs
 ├── scripts/                                # 【專案腳本】agentctl.py 是框架的單一入口；其餘放本專案自己的腳本
 │   ├── agentctl.py                         # [單一入口] 轉呼叫 .agents/bin/agentctl.py
