@@ -72,8 +72,11 @@ function KanbanCard(props: {
             ⠿
           </span>
           <span className={`status-dot ${props.task.blocked || isOverdue ? "blocked" : props.task.status}`} />
-          <span className={`pill-tag ${props.task.blocked || isOverdue ? "danger" : props.task.priority === "high" ? "warn" : ""}`}>
-            {props.task.blocked ? "卡關" : isOverdue ? "已逾期" : PRIORITY_LABEL[props.task.priority]}
+          {props.task.blocked || isOverdue ? (
+            <span className="pill-tag danger">{props.task.blocked ? "卡關" : "已逾期"}</span>
+          ) : null}
+          <span className="meta-text" style={{ color: props.task.priority === "high" ? "var(--warn)" : undefined, fontWeight: props.task.priority === "high" ? 600 : 500 }}>
+            {PRIORITY_LABEL[props.task.priority]}
           </span>
           {waitingUpstream ? <span className="meta-text" style={{ color: "var(--warn)" }}>· 等前置任務</span> : null}
         </div>

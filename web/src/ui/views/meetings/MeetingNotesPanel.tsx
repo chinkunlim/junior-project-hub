@@ -267,7 +267,7 @@ export function MeetingNotesPanel(props: {
               ) : null}
               <div className="eyebrow" style={{ marginTop: 6 }}>Action Items（可一鍵轉為 To-do）</div>
               {selected.action_items.map((item) => (
-                <div key={item.id} className="subcard row" style={{ justifyContent: "space-between", fontSize: 13 }}>
+                <div key={item.id} className="flat-row row" style={{ justifyContent: "space-between", fontSize: 13 }}>
                   <div>
                     <div style={{ fontWeight: 600 }}>{item.title}</div>
                     <div className="mono small muted">{item.assignee_email || "未指定"} · {item.due_date || "無期限"}</div>

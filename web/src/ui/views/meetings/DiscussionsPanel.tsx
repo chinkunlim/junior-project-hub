@@ -195,12 +195,15 @@ export function DiscussionsPanel(props: {
                 ))}
               </div>
               <div className="eyebrow" style={{ marginTop: 6 }}>已轉建任務雙向進度 ({linkedTasks.length})</div>
-              {linkedTasks.map((t) => (
-                <div key={t.id} className="subcard row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
-                  <span>{t.title}</span>
-                  <span className={`pill-tag ${t.status === "done" ? "good" : "warn"}`}>{t.status}</span>
-                </div>
-              ))}
+              {linkedTasks.map((t) => {
+                const label = t.status === "done" ? "已完成" : t.status === "review" ? "待審核" : t.status === "in_progress" ? "進行中" : "待辦";
+                return (
+                  <div key={t.id} className="flat-row row" style={{ justifyContent: "space-between", fontSize: 12.5 }}>
+                    <span>{t.title}</span>
+                    <span className={`pill-tag ${t.status === "done" ? "good" : "warn"}`}>{label}</span>
+                  </div>
+                );
+              })}
               <div className="eyebrow" style={{ marginTop: 6 }}>組員討論串 ({selected.replies.length})</div>
               {selected.replies.map((rep) => (
                 <div key={rep.id} className="subcard" style={{ fontSize: 13 }}>

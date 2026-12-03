@@ -79,7 +79,11 @@ export function TaskTable(props: {
                     <option value="done">已完成</option>
                   </select>
                 </td>
-                <td><span className={`pill-tag ${t.priority === "high" ? "warn" : ""}`}>{PRIORITY_LABEL[t.priority]}</span></td>
+                <td>
+                  <span className="small" style={{ color: t.priority === "high" ? "var(--warn)" : "var(--muted)", fontWeight: t.priority === "high" ? 600 : 500 }}>
+                    {PRIORITY_LABEL[t.priority]}
+                  </span>
+                </td>
                 <td className="mono">{t.due_date || "—"}</td>
               </tr>
             );

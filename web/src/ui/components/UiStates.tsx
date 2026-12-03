@@ -34,7 +34,19 @@ export function EmptyState(props: {
 }) {
   return (
     <div className="subcard stack" style={{ textAlign: "center", padding: "28px", alignItems: "center" }}>
-      <span className="muted"><MonsterMark size={30} /></span>
+      <span
+        style={{
+          width: 52,
+          height: 52,
+          borderRadius: 14,
+          background: "var(--accent-soft)",
+          color: "var(--primary)",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <MonsterMark size={28} />
+      </span>
       <div style={{ fontWeight: 700 }}>{props.title}</div>
       <div className="small muted">{props.description}</div>
       {props.actionLabel && props.onAction ? (

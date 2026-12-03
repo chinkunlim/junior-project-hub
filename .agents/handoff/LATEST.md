@@ -5,10 +5,10 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-12-03 01:55 UTC`
-- **最近操作 Agent**: `claude-code`
+- **最後更新時間**: `2026-12-03 05:34 UTC`
+- **最近操作 Agent**: `Antigravity`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `0047845 chore(privacy): anonymize four remaining student emails in avatar defaults and chat tests [agent:claude-code]`
+- **最新 Git Commit**: `7bf6d1a feat(auth): add whitelist signup, password reset, and in-app password update [agent:Antigravity]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
@@ -21,6 +21,14 @@
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-12-03 05:34 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
+- **檢查結果**: 測試與 Code Review Guard 通過
+- **目標**: Diagnose Magic Link failure for whitelisted member and implement whitelist signup, password reset, and in-app password setup
+- **錯誤與根因**: ISSUE-011: Whitelisted members without auth.users rows failed Magic Link with Signups not allowed for otp when Supabase Auth sign-ups were disabled -> re-enable
+- **下一步**: Verify live Magic Link, whitelist signup, and password reset on GitHub Pages, then continue TASK-007 two-account realtime/chat test and TASK-009 follow-ups
+- **交接備註**: Whitelist signup, password reset, and in-app password update deployed (7bf6d1a); ISSUE-011 resolved and production whitelist trigger verified
+- **本機對話紀錄**: `.agents/conversations/2026-12-03-1334-Antigravity-summary.md`（只在這台電腦）
 
 ### [2026-12-03 01:55 UTC] Session Closeout (結束對話收尾) (by `claude-code`)
 - **檢查結果**: 測試與 Code Review Guard 通過
@@ -129,7 +137,3 @@
   4. **多階段甘特圖**：展開階段二勾選細項，畫面自動顯示 `由 王小明 完成` 與日期。
   5. **BDD 場景 3（不可竄改 Audit Log）**：展開 Before → After Diff，確認無任何編輯或刪除按鈕。
   6. **BDD 場景 6（Drive 內嵌預覽 ＋ 三端 RWD）**：新增 Google Slides 連結確認右側顯示 `/preview` iframe 與「另開編輯」；於 `1280x800`、`820x1024`、`390x844` 三種寬度驗證 `scrollWidth <= innerWidth`（零水平溢位）且手機寬度底部 Dock 自動轉橫排。
-
-### [2026-11-27 05:44 UTC] 完成任務 `TASK-001` — Implement Junior Project Hub per SPEC-001 (by `Antigravity`)
-- **狀態**: ✅ 已完成 (`done`)
-- **完成摘要**: Implemented Junior Project Hub (Vite+React+TS), Demo+Supabase dual-mode adapters, NotebookLM Studio UI, SQL/RLS/Triggers/Edge Functions, GAS DriveBridge, and publish_meeting.mjs

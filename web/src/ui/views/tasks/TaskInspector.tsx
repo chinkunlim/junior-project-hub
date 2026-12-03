@@ -37,7 +37,7 @@ function TaskSubtasksBox(props: {
   };
 
   return (
-    <div className="subcard stack" style={{ gap: 8, fontSize: 13 }}>
+    <div className="stack" style={{ gap: 8, fontSize: 13 }}>
       <div style={{ fontWeight: 600 }}>子任務檢查清單 ({doneCount}/{props.task.subtasks.length})</div>
       {props.task.subtasks.map((sub) => (
         <label key={sub.id} className="row" style={{ gap: 8 }}>
@@ -95,7 +95,7 @@ function TaskCommentsBox(props: {
   };
 
   return (
-    <form className="subcard stack" style={{ gap: 8 }} onSubmit={submit}>
+    <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
       <div style={{ fontWeight: 600, fontSize: 13 }}>任務討論留言（支援 @提及）</div>
       {props.comments.map((c) => (
         <div key={c.id} className="card" style={{ padding: 10, borderRadius: 10 }}>
@@ -306,10 +306,13 @@ export function TaskInspector(props: {
       </div>
 
       <EditingConflictNotice peers={props.onlinePeers} targetId={task.id} selfEmail={props.user.email} />
-      <TaskBasicFieldsBox task={task} editable={editable} settings={props.settings} onUpdate={(p) => props.onUpdate(task.id, p)} onNotify={props.onNotify} />
+      <div className="inspector-section stack" style={{ gap: 10 }}>
+        <div className="eyebrow">01 · 基本資訊與設定</div>
+        <TaskBasicFieldsBox task={task} editable={editable} settings={props.settings} onUpdate={(p) => props.onUpdate(task.id, p)} onNotify={props.onNotify} />
+      </div>
 
       <div className="inspector-section stack" style={{ gap: 10 }}>
-        <div className="eyebrow">執行進度與指派</div>
+        <div className="eyebrow">02 · 執行進度與指派</div>
         <div className="grid-2" style={{ gap: 10 }}>
           <label className="small">狀態<select className="select" disabled={!editable} value={task.status} onChange={(e) => props.onUpdate(task.id, { status: e.target.value as TaskStatus, expected_updated_at: task.updated_at })}><option value="todo">待辦</option><option value="in_progress">進行中</option><option value="review">待審核</option><option value="done">已完成</option></select></label>
           <label className="small">優先級<select className="select" disabled={!editable} value={task.priority} onChange={(e) => props.onUpdate(task.id, { priority: e.target.value as TaskPriority, expected_updated_at: task.updated_at })}><option value="high">高 (high)</option><option value="medium">中 (medium)</option><option value="low">低 (low)</option></select></label>
@@ -323,7 +326,7 @@ export function TaskInspector(props: {
       </div>
 
       <div className="inspector-section stack" style={{ gap: 8 }}>
-        <div className="eyebrow">依賴與子任務</div>
+        <div className="eyebrow">03 · 依賴與子任務</div>
         <div className="stack" style={{ gap: 6 }}>
           <div className="small" style={{ fontWeight: 600 }}>前置依賴任務（Blocked by）</div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{props.allTasks.filter((other) => other.id !== task.id).slice(0, 6).map((other) => <button key={other.id} type="button" disabled={!editable} className={`btn btn-sm ${(task.blocked_by_task_ids ?? []).includes(other.id) ? "btn-primary" : "btn-ghost"}`} onClick={() => toggleDependency(other.id)}>{other.title.slice(0, 14)}{other.status === "done" ? " (已完成)" : ""}</button>)}</div>
@@ -332,7 +335,7 @@ export function TaskInspector(props: {
       </div>
 
       <div className="inspector-section stack" style={{ gap: 8 }}>
-        <div className="eyebrow">留言討論</div>
+        <div className="eyebrow">04 · 留言討論</div>
         <TaskCommentsBox comments={props.comments} members={props.members} onAddComment={(b, att) => props.onAddComment(task.id, b, att)} />
       </div>
       <ConfirmDialog open={confirmArchive} title="確認封存移除任務" message={`確定要移除任務「${task.title}」嗎？`} detailNote="系統不會永久刪除資料，而是於資料庫標記 archived_at/archived_by 歸檔封存並於介面隱藏，同時寫入不可竄改 Audit Log。" confirmLabel="確認封存移除" onCancel={() => setConfirmArchive(false)} onConfirm={() => { props.onDelete(task.id); setConfirmArchive(false); }} />

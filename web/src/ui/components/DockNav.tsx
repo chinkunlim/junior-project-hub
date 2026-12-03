@@ -20,16 +20,17 @@ export type ViewId =
 interface NavItem {
   readonly id: ViewId;
   readonly label: string;
+  readonly shortLabel: string;
   readonly icon: IconName;
 }
 
 const PRIMARY_NAV: readonly NavItem[] = [
-  { id: "overview", label: "專案總覽", icon: "overview" },
-  { id: "tasks", label: "任務與指派", icon: "tasks" },
-  { id: "schedule", label: "行程與甘特", icon: "schedule" },
-  { id: "meetings", label: "會議討論公告", icon: "meetings" },
-  { id: "resources", label: "Drive 資源庫", icon: "resources" },
-  { id: "audit", label: "操作稽核 Log", icon: "audit" },
+  { id: "overview", label: "專案總覽", shortLabel: "總覽", icon: "overview" },
+  { id: "tasks", label: "任務與指派", shortLabel: "任務", icon: "tasks" },
+  { id: "schedule", label: "行程與甘特", shortLabel: "行程", icon: "schedule" },
+  { id: "meetings", label: "會議討論公告", shortLabel: "討論", icon: "meetings" },
+  { id: "resources", label: "Drive 資源庫", shortLabel: "資源", icon: "resources" },
+  { id: "audit", label: "操作稽核 Log", shortLabel: "稽核", icon: "audit" },
 ];
 
 const IND = { f: 16, band: 54, N: 10, M: 24 };
@@ -103,6 +104,7 @@ function positionDockIndicator(dockEl: HTMLElement | null, indEl: HTMLElement | 
   const active = dockEl.querySelector<HTMLElement>(".dock-btn.on");
   if (!active || !active.offsetWidth || !dockEl.offsetWidth || getComputedStyle(dockEl).flexDirection === "row") {
     indEl.style.opacity = "0";
+    indEl.style.transform = "";
     return;
   }
   indEl.style.opacity = "1";
@@ -168,14 +170,17 @@ export function DockNav(props: {
       };
       rafId = window.requestAnimationFrame(tick);
     }
-    /** Recompute indicator on viewport resize. */
+    /** Recompute indicator on viewport or dock container resize (e.g. mobile <-> tablet switch). */
     const onResize = () => positionDockIndicator(dockEl, indEl);
     window.addEventListener("resize", onResize);
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
+    observer?.observe(dockEl);
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       dockEl.classList.remove("live");
       indEl.classList.remove("live");
       window.removeEventListener("resize", onResize);
+      observer?.disconnect();
     };
   }, [props.activeView, props.expanded]);
 
@@ -221,6 +226,7 @@ export function DockNav(props: {
           >
             <Icon name={item.icon} large />
             <span className="label">{item.label}</span>
+            <span className="dock-short-label" aria-hidden="true">{item.shortLabel}</span>
             <span className="tip">{item.label}</span>
           </button>
         ))}
@@ -236,6 +242,7 @@ export function DockNav(props: {
           >
             <Icon name="admin" large />
             <span className="label">Admin 設定</span>
+            <span className="dock-short-label" aria-hidden="true">管理</span>
             <span className="tip">Admin 資料庫設定</span>
           </button>
         ) : null}
@@ -247,6 +254,7 @@ export function DockNav(props: {
         >
           <Icon name="customize" large />
           <span className="label">設計與自訂</span>
+          <span className="dock-short-label" aria-hidden="true">外觀</span>
           <span className="tip">設計與自訂</span>
         </button>
         <button

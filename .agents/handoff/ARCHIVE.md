@@ -15,3 +15,7 @@
 ### [2026-11-27 05:25 UTC] 建立任務 `TASK-001`: Implement Junior Project Hub per SPEC-001 (by `Antigravity`)
 - **狀態**: `in_progress`
 - **相關範圍**: `-`
+
+### [2026-11-27 05:44 UTC] 完成任務 `TASK-001` — Implement Junior Project Hub per SPEC-001 (by `Antigravity`)
+- **狀態**: ✅ 已完成 (`done`)
+- **完成摘要**: Implemented Junior Project Hub (Vite+React+TS), Demo+Supabase dual-mode adapters, NotebookLM Studio UI, SQL/RLS/Triggers/Edge Functions, GAS DriveBridge, and publish_meeting.mjs
