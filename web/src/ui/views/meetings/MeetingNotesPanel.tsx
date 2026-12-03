@@ -3,10 +3,10 @@
  */
 import { useEffect, useState } from "react";
 import type { CreateMeetingInput } from "../../../adapters/repository.ts";
-import { parseNumberedPoints } from "../../../domain/meetingFormatting.ts";
 import { hasPermission } from "../../../domain/permissions.ts";
 import type { MeetingNote, MeetingType, MemberProfile, Task } from "../../../domain/types.ts";
 import { Icon } from "../../components/Icons.tsx";
+import { MarkdownContent } from "../../components/MarkdownContent.tsx";
 import { SketchPad } from "../../components/SketchPad.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
 
@@ -60,32 +60,6 @@ function parseAntigravityPaste(raw: string): CreateMeetingInput {
     summary: lines.filter((l) => l.trim() && !l.startsWith("#") && !l.startsWith("- [")).join("\n"),
     action_items: actions,
   };
-}
-
-/**
- * Render prose or numbered points as an intro paragraph plus an ordered list with hanging-indent alignment.
- * @param props Raw text string and optional muted styling flag.
- * @returns Structured text block JSX.
- */
-function NumberedContentBlock(props: { readonly text: string; readonly muted?: boolean }) {
-  const parsed = parseNumberedPoints(props.text);
-  const textClass = props.muted ? "small muted" : "small";
-  return (
-    <div className="stack" style={{ gap: 8 }}>
-      {parsed.intro ? (
-        <div className={textClass} style={{ whiteSpace: "pre-line", lineHeight: 1.65 }}>
-          {parsed.intro}
-        </div>
-      ) : null}
-      {parsed.items.length > 0 ? (
-        <ol className={`meeting-numbered-list ${textClass}`}>
-          {parsed.items.map((item, idx) => (
-            <li key={idx}>{item}</li>
-          ))}
-        </ol>
-      ) : null}
-    </div>
-  );
 }
 
 /**
@@ -260,14 +234,14 @@ function MeetingExpandedDrawer(props: {
           <span className="pill-tag good">已敲定</span>
         </div>
         {note.summary ? (
-          <NumberedContentBlock text={note.summary} />
+          <MarkdownContent text={note.summary} />
         ) : (
           <div className="small muted">尚無會議摘要內容。</div>
         )}
         {note.advisor_feedback ? (
           <div className="subcard stack" style={{ gap: 6, background: "var(--surface)" }}>
             <div className="eyebrow">指導老師回饋</div>
-            <NumberedContentBlock text={note.advisor_feedback} />
+            <MarkdownContent text={note.advisor_feedback} />
           </div>
         ) : null}
       </div>

@@ -217,6 +217,7 @@ junior-project-hub/
 │   ├── hubDomain.test.js
 │   ├── issueFixes.test.mjs
 │   ├── loginEmail.test.mjs
+│   ├── markdownBlocks.test.mjs
 │   ├── meetingFormatting.test.mjs
 │   ├── noPersonalData.test.mjs
 │   ├── pdfAnnotations.test.mjs
@@ -284,6 +285,7 @@ junior-project-hub/
 │   │   │   ├── greetings.ts
 │   │   │   ├── holidays.ts
 │   │   │   ├── loginEmail.ts
+│   │   │   ├── markdownBlocks.ts
 │   │   │   ├── meetingFormatting.ts
 │   │   │   ├── migration.ts
 │   │   │   ├── notifications.ts
@@ -310,6 +312,7 @@ junior-project-hub/
 │   │   │   │   ├── Icons.tsx
 │   │   │   │   ├── LabAmbientLayer.tsx
 │   │   │   │   ├── LoginGate.tsx
+│   │   │   │   ├── MarkdownContent.tsx
 │   │   │   │   ├── MentionTextarea.tsx
 │   │   │   │   ├── MonsterAvatarImg.tsx
 │   │   │   │   ├── MonsterPickerGrid.tsx
