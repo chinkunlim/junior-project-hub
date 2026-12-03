@@ -9,7 +9,6 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { EditingConflictNotice } from "../../components/EditingConflictNotice.tsx";
 import { Icon } from "../../components/Icons.tsx";
 import { MentionTextarea } from "../../components/MentionTextarea.tsx";
-import { ResizableSplit } from "../../components/ResizableSplit.tsx";
 import { SketchPad } from "../../components/SketchPad.tsx";
 import { EmptyState, ModalShell } from "../../components/UiStates.tsx";
 
@@ -107,10 +106,8 @@ export function DiscussionsPanel(props: {
 
   return (
     <>
-      <ResizableSplit
-        restoreLabel="展開討論議題詳情"
-        main={
-          <div className="card stack">
+      <div className="discussions-split">
+        <div className="card stack">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div>
                 <div className="eyebrow">跨任務研究決策討論串</div>
@@ -156,10 +153,8 @@ export function DiscussionsPanel(props: {
                 </button>
               );
             })}
-          </div>
-        }
-        side={
-          selected ? (
+        </div>
+        {selected ? (
             <div className="card stack">
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <div className="row" style={{ gap: 6 }}>
@@ -226,9 +221,8 @@ export function DiscussionsPanel(props: {
             </div>
           ) : (
             <div className="card"><EmptyState title="尚無討論議題" description="點選左上方發起跨任務決策討論。" /></div>
-          )
-        }
-      />
+          )}
+      </div>
 
       <ModalShell open={modalOpen} title="發起新討論議題" onClose={() => setModalOpen(false)}>
         <form className="stack" onSubmit={submitNew}>

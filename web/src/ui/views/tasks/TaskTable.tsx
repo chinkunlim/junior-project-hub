@@ -16,6 +16,9 @@ export function TaskTable(props: {
   readonly tasks: readonly Task[];
   readonly selectedTaskId: string;
   readonly members: readonly MemberProfile[];
+  readonly currentUserEmail: string;
+  readonly canClaim: boolean;
+  readonly onClaim: (task: Task) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
@@ -64,7 +67,22 @@ export function TaskTable(props: {
                 onClick={() => props.onSelect(t.id)}
               >
                 <td><strong>{t.title}</strong></td>
-                <td className="small muted">{owners}</td>
+                <td className="small muted">
+                  <span>{owners}</span>
+                  {props.canClaim && !t.assignees.includes(props.currentUserEmail) ? (
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      style={{ padding: "2px 8px", fontSize: 11.5, marginLeft: 8 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.onClaim(t);
+                      }}
+                    >
+                      認領
+                    </button>
+                  ) : null}
+                </td>
                 <td onClick={(e) => e.stopPropagation()}>
                   <select
                     className="select"

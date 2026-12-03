@@ -68,6 +68,34 @@ export function applyCreateTask(
  * @param patch Partial task fields.
  * @returns Tuple of updated dataset and updated Task.
  */
+/**
+ * Check whether an update patch is strictly a member claiming an unassigned/other task for themselves.
+ * @param existingAssignees Current task assignees.
+ * @param patch Update patch fields.
+ * @param actorEmail Acting member email.
+ * @returns True when patch only adds `actorEmail` to `assignees`.
+ */
+function isSelfClaimPatch(
+  existingAssignees: readonly string[],
+  patch: Partial<Task>,
+  actorEmail: string,
+): boolean {
+  if (!patch.assignees || existingAssignees.includes(actorEmail)) return false;
+  const keys = Object.keys(patch).filter((k) => k !== "expected_updated_at");
+  if (keys.length !== 1 || keys[0] !== "assignees") return false;
+  return patch.assignees.length === existingAssignees.length + 1
+    && existingAssignees.every((e) => patch.assignees!.includes(e))
+    && patch.assignees.includes(actorEmail);
+}
+
+/**
+ * Update task fields with optimistic locking, dependency checks, and audit logging.
+ * @param dataset Current dataset.
+ * @param actor Acting member (or null when unauthenticated).
+ * @param taskId Target task ID.
+ * @param patch Partial task fields.
+ * @returns Tuple of updated dataset and updated Task.
+ */
 export function applyUpdateTask(
   dataset: HubDataset,
   actor: MemberProfile | null,
@@ -76,11 +104,15 @@ export function applyUpdateTask(
 ): { readonly next: HubDataset; readonly task: Task } {
   const existing = dataset.tasks.find((t) => t.id === taskId);
   if (!existing) throw new Error("找不到指定任務。");
-  if (!canEditTask(actor, existing)) throw new Error("權限不足：無法編輯此任務。");
+  const selfClaim = Boolean(actor)
+    && actor!.role !== "advisor"
+    && hasPermission(actor, "tasks.edit_own")
+    && isSelfClaimPatch(existing.assignees, patch, actor!.email);
+  if (!selfClaim && !canEditTask(actor, existing)) throw new Error("權限不足：無法編輯此任務。");
   if (patch.expected_updated_at && patch.expected_updated_at !== existing.updated_at) {
     throw new Error("資料衝突：此任務剛被其他組員更新，請重新整理後再儲存。");
   }
-  if (patch.assignees && !hasPermission(actor, "tasks.assign")) {
+  if (patch.assignees && !selfClaim && !hasPermission(actor, "tasks.assign")) {
     throw new Error("權限不足：未開啟指派負責人 (tasks.assign) 權限。");
   }
   const { expected_updated_at: _ignoreExpected, ...cleanPatch } = patch;

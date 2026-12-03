@@ -43,6 +43,9 @@ function KanbanCard(props: {
   readonly selected: boolean;
   readonly members: readonly MemberProfile[];
   readonly todayDate: string;
+  readonly currentUserEmail: string;
+  readonly canClaim: boolean;
+  readonly onClaim: (task: Task) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onPointerDragStart: (taskId: string, e: React.PointerEvent<HTMLSpanElement>) => void;
 }) {
@@ -83,9 +86,24 @@ function KanbanCard(props: {
         <span className="mono muted" style={{ fontSize: 11.5 }}>{props.task.due_date || "無期限"}</span>
       </div>
       <div style={{ fontWeight: 600, fontSize: 14 }}>{props.task.title}</div>
-      <div className="small muted" style={{ marginTop: 6 }}>
-        {formatAssignees(props.task.assignees, props.members)}
-        {props.task.subtasks.length ? ` · 子任務 ${doneSubs}/${props.task.subtasks.length}` : ""}
+      <div className="row" style={{ justifyContent: "space-between", marginTop: 6, gap: 6 }}>
+        <span className="small muted">
+          {formatAssignees(props.task.assignees, props.members)}
+          {props.task.subtasks.length ? ` · 子任務 ${doneSubs}/${props.task.subtasks.length}` : ""}
+        </span>
+        {props.canClaim && !props.task.assignees.includes(props.currentUserEmail) ? (
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            style={{ padding: "2px 8px", fontSize: 11.5 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onClaim(props.task);
+            }}
+          >
+            我來認領
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -114,6 +132,9 @@ export function TaskKanban(props: {
   readonly selectedTaskId: string;
   readonly members: readonly MemberProfile[];
   readonly todayDate: string;
+  readonly currentUserEmail: string;
+  readonly canClaim: boolean;
+  readonly onClaim: (task: Task) => void;
   readonly onSelect: (taskId: string) => void;
   readonly onMoveStatus: (taskId: string, nextStatus: TaskStatus) => void;
 }) {
@@ -187,6 +208,9 @@ export function TaskKanban(props: {
                 selected={task.id === props.selectedTaskId}
                 members={props.members}
                 todayDate={props.todayDate}
+                currentUserEmail={props.currentUserEmail}
+                canClaim={props.canClaim}
+                onClaim={props.onClaim}
                 onSelect={props.onSelect}
                 onPointerDragStart={startPointerDrag}
               />

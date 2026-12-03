@@ -319,7 +319,14 @@ export function TaskInspector(props: {
         </div>
         <label className="small">關聯專題階段（與甘特圖雙向連動）<select className="select" disabled={!editable} value={task.phase_id ?? ""} onChange={(e) => props.onUpdate(task.id, { phase_id: e.target.value || null, expected_updated_at: task.updated_at })}><option value="">未指定階段</option>{props.phases.map((ph) => <option key={ph.id} value={ph.id}>{ph.title}</option>)}</select></label>
         <div className="stack" style={{ gap: 6 }}>
-          <div className="small" style={{ fontWeight: 600 }}>指派負責人</div>
+          <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+            <div className="small" style={{ fontWeight: 600 }}>指派負責人</div>
+            {props.user.role !== "advisor" && (hasPermission(props.user, "tasks.edit_own") || canAssign) && !task.assignees.includes(props.user.email) ? (
+              <button type="button" className="btn btn-soft btn-sm" onClick={() => toggleAssignee(props.user.email)}>
+                我來認領
+              </button>
+            ) : null}
+          </div>
           <div className="row" style={{ gap: 6 }}>{props.members.filter((m) => m.role !== "advisor").map((m) => <button key={m.email} type="button" disabled={!canAssign} className={`btn btn-sm ${task.assignees.includes(m.email) ? "btn-primary" : "btn-ghost"}`} onClick={() => toggleAssignee(m.email)}>{m.nickname}</button>)}</div>
         </div>
         <label className="row small"><input type="checkbox" checked={task.blocked} disabled={!editable} onChange={(e) => props.onUpdate(task.id, { blocked: e.target.checked, expected_updated_at: task.updated_at })} /><span>標記此任務為卡關（自動彙整進日報/週報警示）</span></label>

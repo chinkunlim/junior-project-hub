@@ -224,7 +224,8 @@ junior-project-hub/
 │   ├── publishMeeting.test.js
 │   ├── realtimeSync.test.mjs
 │   ├── supabaseRepository.test.js
-│   └── supabaseSqlContract.test.js
+│   ├── supabaseSqlContract.test.js
+│   └── taskClaim.test.mjs
 ├── web/
 │   ├── public/
 │   │   └── avatars/

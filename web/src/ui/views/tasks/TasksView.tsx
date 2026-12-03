@@ -107,6 +107,19 @@ export function TasksView(props: {
     ? props.dataset.task_comments.filter((c) => c.task_id === selectedTask.id)
     : [];
 
+  const canClaim = props.user.role !== "advisor" && (hasPermission(props.user, "tasks.edit_own") || hasPermission(props.user, "tasks.assign"));
+  /**
+   * Claim a task for the active member without requiring full reassign permissions.
+   * @param task Target task to claim.
+   */
+  const claimTask = (task: Task) => {
+    if (task.assignees.includes(props.user.email)) return;
+    void props.onUpdateTask(task.id, {
+      assignees: [...task.assignees, props.user.email],
+      expected_updated_at: task.updated_at,
+    });
+  };
+
   return (
     <section className="view-enter">
       <div className="row" style={{ marginBottom: "var(--s4)", justifyContent: "space-between" }}>
@@ -209,6 +222,9 @@ export function TasksView(props: {
                 tasks={sorted}
                 selectedTaskId={selectedTask?.id ?? ""}
                 members={props.dataset.member_profiles}
+                currentUserEmail={props.user.email}
+                canClaim={canClaim}
+                onClaim={claimTask}
                 onSelect={setSelectedId}
                 onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
               />
@@ -218,6 +234,9 @@ export function TasksView(props: {
                 selectedTaskId={selectedTask?.id ?? ""}
                 members={props.dataset.member_profiles}
                 todayDate={todayDate}
+                currentUserEmail={props.user.email}
+                canClaim={canClaim}
+                onClaim={claimTask}
                 onSelect={setSelectedId}
                 onMoveStatus={(id, status: TaskStatus) => props.onUpdateTask(id, { status })}
               />
