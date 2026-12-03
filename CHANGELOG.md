@@ -56,6 +56,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(ui): improve theme contrast, dark mode controls, and tablet tab wrapping (by `@Antigravity`)
 - fix(resources): float PDF selection quote bar at bottom to eliminate layout jump (by `@Antigravity`)
 - fix(auth): remove placeholder advisor name from public login gate (by `@Antigravity`)
+- fix(ui): align wrapped checklist items with hanging indent (by `@Antigravity`)
 
 ### Documentation
 - docs(audit): publish comprehensive multi-role audit report & unchecked re-verification checklist in `docs/design/MULTI_ROLE_AUDIT_REPORT.md`, reopen `SPEC-002` to `In Verification`, and update `ARCHITECTURE.md` & `README.md` (by `@Antigravity`)

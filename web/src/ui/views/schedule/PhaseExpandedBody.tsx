@@ -167,7 +167,7 @@ export function PhaseExpandedBody(props: {
       ) : null}
 
       {props.phase.checklist.map((item, idx) => (
-        <div key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13, gap: 8, flexWrap: "wrap" }}>
+        <div key={item.id} className="row" style={{ justifyContent: "space-between", fontSize: 13, gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>
           {editingItemId === item.id ? (
             <form
               className="row"
@@ -184,7 +184,7 @@ export function PhaseExpandedBody(props: {
             </form>
           ) : (
             <>
-              <label className="row" style={{ gap: 8, flex: 1, cursor: "pointer" }}>
+              <label className="checklist-label" style={{ flex: "1 1 240px" }}>
                 <input type="checkbox" checked={item.completed} onChange={() => props.onToggleChecklist(item.id)} />
                 <span style={{ textDecoration: item.completed ? "line-through" : undefined }}>{item.title}</span>
               </label>

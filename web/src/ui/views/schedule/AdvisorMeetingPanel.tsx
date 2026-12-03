@@ -258,7 +258,7 @@ export function AdvisorMeetingPanel(props: {
           <ol className="checklist-ol">
             {active.checklist.map((item) => (
               <li key={item.id}>
-                <label className="row" style={{ gap: 8, cursor: "pointer" }}>
+                <label className="checklist-label">
                   <input
                     type="checkbox"
                     checked={item.done}

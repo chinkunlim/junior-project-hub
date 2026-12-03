@@ -326,6 +326,9 @@ html[data-style="lab"] .subcard:hover { border-color: color-mix(in srgb, var(--c
 .custom-select-item:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 12px var(--accent-glow); }
 .custom-select-item.on { background: var(--accent-soft); color: var(--primary); font-weight: 600; border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
 .checklist-ol { list-style: decimal; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.checklist-label { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; cursor: pointer; min-width: 0; line-height: 1.5; }
+.checklist-label > input[type="checkbox"] { flex-shrink: 0; margin-top: 3px; }
+.checklist-label > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mention-chip { font-weight: 600; color: var(--primary); background: var(--accent-soft); padding: 1px 6px; border-radius: 6px; }
 html[data-style="lab"] .k-card { border-radius: 2px; border: 1px solid var(--line); box-shadow: none; background: var(--surface); }
 html[data-style="lab"] .k-card.on { border-color: var(--card-accent, var(--accent)); box-shadow: none; }
