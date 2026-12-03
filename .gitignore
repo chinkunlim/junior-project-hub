@@ -63,3 +63,7 @@ coverage/
 # === Playwright artifacts ===
 test-results/
 playwright-report/
+
+# === Supabase CLI local state (linked project cache) ===
+supabase/.temp/
+supabase/.branches/

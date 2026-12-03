@@ -1,6 +1,6 @@
 # TASK-007 實機驗收清單 — Run migration 012_realtime_publication.sql on production Supabase, then verify two-browser realtime sync (ISSUE-007)
 
-- **狀態**：`open`（**使用者尚未在正式 Supabase 執行 migration 012**，2026-12-01 確認）
+- **狀態**：`open`（2026-12-03：migration 012 已由 Claude Code 以 `supabase db push` 套用；**剩兩視窗實測**）
 - **負責 Agent**：`-`（需使用者本人操作 Supabase Dashboard；Agent 只負責提醒與協助驗證）
 - **建立日期**：`2026-12-01 05:59 UTC`
 
@@ -35,5 +35,5 @@
 
 | 項目 | 驗證方式 | 實證證據 | 狀態 |
 |---|---|---|---|
-| migration 012 已在正式 Supabase 執行 | 步驟 1–2 查詢結果 | 待附截圖 | ⬜ 待使用者執行 |
+| migration 012 已在正式 Supabase 執行 | `supabase migration list --remote` | 2026-12-03：remote 001–013 全部 applied | ✅ 已證實 |
 | 兩視窗即時同步（新增/修改/刪除） | 步驟 3–4 | 待附截圖 | ⬜ 待驗證 |

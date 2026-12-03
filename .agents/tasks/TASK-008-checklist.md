@@ -1,6 +1,6 @@
 # TASK-008 實機驗收清單 — Deploy ISSUE-008 security fixes
 
-- **狀態**：`open`（程式已修正並通過測試，**尚未部署**，2026-12-01）
+- **狀態**：`open`（2026-12-03：migration 013 與兩個 Edge Functions 已部署並驗證 401；**剩 GAS、關閉註冊、GitHub secret、Resend 金鑰、推送網頁**）
 - **負責 Agent**：`-`（需使用者本人操作 Supabase Dashboard / Supabase CLI / Google Apps Script；Agent 負責提醒與協助驗證）
 - **建立日期**：`2026-12-01`
 
@@ -39,8 +39,10 @@
 
 | 項目 | 驗證方式 | 實證證據 | 狀態 |
 |---|---|---|---|
-| migration 013 已執行 | SQL Editor 結果 | 待附截圖 | ⬜ 待使用者執行 |
-| Edge Functions 已重新部署且 anon 呼叫回 401 | curl | 待附輸出 | ⬜ |
+| migration 013 已執行 | `supabase db push`（001 以 `migration repair` 標記為已套用，002–013 推送） | 2026-12-03：12 個 migration 全數成功，remote 001–013 applied | ✅ 已證實 |
+| Edge Functions 已重新部署且 anon 呼叫回 401 | curl | 2026-12-03：兩個函式 v1 ACTIVE；無授權與 anon key 皆 HTTP 401（`invalid or anonymous session`） | ✅ 已證實 |
 | GAS 新版部署＋BRIDGE_TOKEN | Drive 資源庫可用 | 待附截圖 | ⬜ |
 | 公開註冊已關閉 | Dashboard 截圖 | 待附 | ⬜ |
+| Resend 寄信金鑰（RESEND_API_KEY / RESEND_FROM_EMAIL） | `supabase secrets list` | 2026-12-03：目前沒有任何 secrets，信件只會進 email_outbox（queued） | ⬜ 待使用者提供 |
+| GitHub secret SUPABASE_SERVICE_ROLE_KEY | `gh secret list` | 2026-12-03：缺少，daily-reminders 每天都跳過 | ⬜ 待使用者設定 |
 | 聊天／在線成員正常 | 兩帳號實測 | 待附 | ⬜ |

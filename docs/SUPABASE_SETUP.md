@@ -7,7 +7,8 @@
 ## 1. 建立 Supabase 專案並匯入資料庫結構（1 分鐘）
 
 1. 前往 [Supabase](https://supabase.com) 建立免費專案（Region 建議選 `ap-northeast-1` 東京或 `ap-southeast-1` 新加坡）。
-2. 打開左側 **SQL Editor → New Query**，依序貼入並執行：
+2. **建議用 CLI（已裝在專案內）**：`pnpm exec supabase login` → `pnpm exec supabase link --project-ref <ref>` → `pnpm exec supabase db push --remote`（只會執行尚未套用的 migration；正式環境 001–013 已於 2026-12-03 以此方式同步）。
+   或打開左側 **SQL Editor → New Query**，依序貼入並執行：
    - **依檔名順序**執行 [`supabase/migrations/`](../supabase/migrations/) 內的所有檔案：`001_init.sql`（資料表、RLS、Trigger、預設資料）→ `002_*.sql` → … → 最新一號。
    - 已經上線的專案更新時，只要執行比上次多出來的新編號檔案即可；每個 migration 都可重複執行、不會刪除既有資料。
    - `supabase/migrations/` 是資料庫結構的**唯一來源**，不要另外維護 schema 副本。
