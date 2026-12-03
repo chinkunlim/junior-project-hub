@@ -35,3 +35,7 @@
 ### [2026-11-27 09:36 UTC] 建立任務 `TASK-003`: AI 全類型批次發佈與任務/甘特圖編輯強化 (SPEC-002) (by `antigravity`)
 - **狀態**: `in_progress`
 - **相關範圍**: `-`
+
+### [2026-11-27 09:36 UTC] 建立任務 `TASK-004`: 工程技術債修補：Supabase 樂觀鎖/RLS/拆包/Modal A11y (ISSUE-001, ISSUE-002) (by `antigravity`)
+- **狀態**: `in_progress`
+- **相關範圍**: `-`
