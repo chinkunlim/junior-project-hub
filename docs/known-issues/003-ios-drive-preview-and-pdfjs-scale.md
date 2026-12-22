@@ -26,3 +26,7 @@ iPad / iPhone Chrome 開啟 Google Drive 受限 PDF 內嵌預覽時顯示「無�
 ## 4. 防回歸
 
 - `test/pdfAnnotations.test.mjs`：`extractDriveFileId`、`normalizeQuoteText`、`buildQuoteNoteInput`、`buildAnnotationDigestMarkdown`、`DemoRepository` annotation CRUD、以及 `011_resource_annotations.sql` 非破壞性契約測試。
+
+## 相關文件
+
+- [SPEC-001](../specs/001-junior-project-hub-design.md)

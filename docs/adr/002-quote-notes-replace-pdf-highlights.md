@@ -37,3 +37,7 @@
 - `UpdateResourceAnnotationInput` 新增 `quote`，引用文字可以編輯。現有的 RLS update policy 已經涵蓋這個欄位。
 - 移除了 `normalizeClientRects`、`HIGHLIGHT_COLORS` 和色塊 CSS。如果之後要恢復色塊，資料表的 `color`、`rects` 欄位還在。
 - iframe 是跨網域的，不能自動讀取選取的文字，所以 Docs、Slides、Sheets 只能手動複製貼上引用。
+
+## 相關文件
+
+- [SPEC-001](../specs/001-junior-project-hub-design.md)

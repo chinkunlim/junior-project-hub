@@ -21,11 +21,12 @@ description: >-
 
 ## 1. Web App 開發五步工作流 (5-Step Frontend Workflow)
 
-### Step 0：實作前視覺佈局出圖審核 (Prerequisite Mockup Gate)
-在寫任何 HTML/CSS/JS 代碼之前，**必須先產出視覺佈局圖（Mockup / Wireframe / Screenshot）給使用者過目確認**：
-1. **Figma 式佈局思維**：先定義整頁格律（Grid System）、資訊層級、邊距（Margin/Padding）、狀態變化。
-2. **美學與目標受眾心理學**：針對專案目標客群（如高專注生產力、學術研讀或商務決策需求），套用認知心理學（格式塔原理、低視覺噪聲、閱讀專注流），杜絕 AI 模板味。
-3. **使用者核可確認**：出圖並向使用者陳述設計佈局與操作動線，使用者明確同意後，方可進入 Step 1 動工編寫程式。
+### Step 0：原型關卡（動工前，SPEC-003 R5.7）
+寫正式的 HTML/CSS/JS 之前，**先給使用者看得到的版面，使用者選定後才動工**：
+1. 使用者有線框圖或截圖：照它做，不另外發揮。
+2. 沒有：做 **3～5 版** HTML 原型放在 `mockups/`（每版一個檔案，差異要明顯：版面、資訊層級、操作動線），再產生比較頁：
+   `python3 .agents/skills/frontend-design/scripts/frontend_tool.py --gallery mockups/` → `mockups/mockups_gallery.html`。
+3. 向使用者說明每版的取捨，請他選一版或指出要合併的部分；**使用者明確選定後**才進入 Step 1。
 
 ### Step 1：對焦產品情境與產生設計 Token (`frontend_tool.py --scaffold`)
 在寫任何元件前，先確立：
@@ -46,65 +47,11 @@ description: >-
 
 ---
 
-## 2. 自動調用 Python 工具 (`frontend_tool.py`)
+- **工具用法**（`frontend_tool.py` 的參數與輸出）：[`references/tools.md`](references/tools.md)
 
-1. 一鍵在目標資料夾生成生產級 Web App 前端骨架 (含 Anti-Slop Design Tokens、4 種 UI 狀態模版與響應式 Grid)
+- **視覺品味與審查**（三大設計旋鈕、四大 Anti-Slop 規定、認知與版面審查、`taste_auditor.py`）：做畫面或審查畫面前讀 [`references/taste_and_review.md`](references/taste_and_review.md)
 
-```bash
-python3 .agents/skills/frontend-design/scripts/frontend_tool.py --scaffold src/web --theme warm-craft
+## 相關規範（需要時才讀）
 
-```
-
-2. 針對既有前端檔案執行 Vercel Web Design Guidelines (無障礙 a11y、RWD、語意標籤、CLS) 工程審查
-
-```bash
-python3 .agents/skills/frontend-design/scripts/frontend_tool.py --check src/
-```
-
----
-
-## 3. 視覺品味：三大設計旋鈕 (The Three Design Dials)
-
-在動手寫任何前端程式碼前，先利用腳本決定或產生本頁面的三個品味旋鈕（1–10）：
-
-| 旋鈕參數 | 低數值 (1–3) | 中數值 (4–7，預設推薦) | 高數值 (8–10) |
-|---|---|---|---|
-| **`DESIGN_VARIANCE`** (版面變化度) | 對稱雙欄、經典閱讀流 | 非對稱 Bento Grid、錯落雙欄 | 雜誌級破格排版、大膽留白對比 |
-| **`MOTION_INTENSITY`** (動態強度) | 僅 Hover 微回饋 | Spring 彈簧物理過渡 + 進場交錯 | 敘事型捲動視差、流體微互動 |
-| **`VISUAL_DENSITY`** (視覺密度) | 藝廊模式（大量呼吸留白） | 現代 SaaS 產品工作區 | 專業高密度儀表板（如 Linear / Bloomberg） |
-
----
-
-## 4. 四大 Anti-Slop 硬性規定
-
-1. **字體禁令與排版階層 (Typography Rules)**：
-   - **禁止無腦使用 `Inter`、`Roboto`、`Arial`、`Open Sans` 作為主視覺字體**。
-   - 推薦個性化字體組合：`Geist`、`Satoshi`、`Cabinet Grotesk`、`Outfit`、`Plus Jakarta Sans`、搭配襯線 `Instrument Serif` / `PP Editorial New` 與等寬 `JetBrains Mono`。
-   - **標題 (Display)**：字距收緊 (`letter-spacing: -0.025em`)、行高緊湊 (`line-height: 1.1`)，桌面版主標題不超過 2 行。
-   - **內文 (Body)**：行高舒適 (`line-height: 1.65`)，單行寬度嚴格限制在 `60ch–70ch` (`max-w-prose`)。
-2. **色彩與表面質感 (Surface & Color Calibration)**：
-   - **禁止純白 `#FFFFFF` 或純黑 `#000000` 作為大面積畫布底色**：改用帶有微溫/微冷色調的紙感白 (`#FAF8F5`、`#F9FAFB`) 或深炭黑 (`#0A0A0A`、`#111315`)。
-   - **禁止俗套的紫藍霓虹漸層 (`from-purple-500 to-blue-500`)**。
-   - **單一強調色鎖定 (Single Accent Lock)**：全頁只用 1 個高對比主強調色，搭配微透明細邊框 (`1px solid rgba(0,0,0,0.06)`) 與擴散柔影 (`0 8px 30px rgba(0,0,0,0.04)`)，禁止濫用刺眼的 `shadow-xl` / `shadow-2xl`。
-3. **版面與圓角一致性鎖定 (Layout & Shape Lock)**：
-   - 禁止連續兩個區塊使用相同的「三欄等寬卡片」結構。
-   - 全頁容器圓角系統必須統一（全銳利 `4px`、全溫潤 `16px`、或全膠囊 Bento `28px`），不可混搭。
-4. **物理感動態 (Fluid Physics Motion)**：
-   - 禁止生硬的 `linear` 過渡；統一使用彈簧曲線 `cubic-bezier(0.22, 1, 0.36, 1)`，且必須支援 `@media (prefers-reduced-motion: reduce)`。
-
----
-
-## 5. 品味工具 (`taste_auditor.py`)
-
-1. 產生特定風格的 Anti-Slop 設計簡報與 CSS Token 預設集 (支援 editorial | linear-dark | warm-craft | swiss-grid)
-
-```bash
-python3 .agents/skills/frontend-design/scripts/taste_auditor.py --preset warm-craft
-
-```
-
-2. 掃描專案內的 HTML / CSS / JSX / TSX / Vue 檔案，抓出 AI Slop 違規並計算 Taste Score (0-100)
-
-```bash
-python3 .agents/skills/frontend-design/scripts/taste_auditor.py --audit src/
-```
+- 設計或修改網頁介面時：[`docs/standards/web/taste_design.md`](../../../docs/standards/web/taste_design.md)
+- 撰寫 HTML／CSS／JS 時：[`docs/standards/web/modern_web_guidance.md`](../../../docs/standards/web/modern_web_guidance.md)

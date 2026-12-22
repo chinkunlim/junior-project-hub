@@ -5,10 +5,7 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-12-22 18:01 UTC`
-- **最近操作 Agent**: `Antigravity`
-- **目前 Git 分支**: `main`
-- **最新 Git Commit**: `3a65a5f docs(docs): update docs documentation (ISSUE-001, ISSUE-002, ISSUE-010, TASK-001, TASK-002, TASK-003, TASK-004, TASK-005, TASK-007, TASK-008, TASK-009) [agent:Antigravity]`
+> 分支與最新 commit 不寫在這裡（每次 commit 都會變，平行工作會衝突；SPEC-008 R6），請執行 `agentctl status`。
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 

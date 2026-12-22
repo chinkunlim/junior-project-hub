@@ -26,3 +26,7 @@
 ## 4. 防回歸
 
 - `test/actionResult.test.mjs`：`ensureActionSucceeded passes on success and throws with the given message on failure`。
+
+## 相關文件
+
+- [SPEC-001](../specs/001-junior-project-hub-design.md)
