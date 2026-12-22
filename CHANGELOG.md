@@ -74,6 +74,7 @@ All notable changes to **junior-project-hub** are documented here
 - docs(audit): mark production migrations 001-013 as applied (by `@claude-code`)
 - docs(docs/adr): update docs/adr documentation (ADR-003, ADR-004, ADR-005, ADR-006, ISSUE-001, ISSUE-002, ISSUE-005, ISSUE-006, ISSUE-007, ISSUE-008, ISSUE-009, ISSUE-010, TASK-001, TASK-006, TASK-007, TASK-008, TASK-009) (by `@claude-code`)
 - docs(issues): update issues documentation (ISSUE-008, ISSUE-009, ISSUE-010, ISSUE-011, TASK-001, TASK-007, TASK-009) (by `@Antigravity`)
+- docs(docs): update docs documentation (ISSUE-001, ISSUE-002, ISSUE-010, TASK-001, TASK-002, TASK-003, TASK-004, TASK-005, TASK-007, TASK-008, TASK-009) (by `@Antigravity`)
 
 ### Chore
 - chore(project): update project tooling and config (TASK-006) (by `@Antigravity`)
