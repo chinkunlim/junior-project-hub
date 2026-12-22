@@ -5,10 +5,10 @@
 <!-- LIVE_STATE_START -->
 ## 📊 即時狀態看板 (Live Snapshot)
 
-- **最後更新時間**: `2026-12-22 18:00 UTC`
+- **最後更新時間**: `2026-12-22 18:01 UTC`
 - **最近操作 Agent**: `Antigravity`
 - **目前 Git 分支**: `main`
-- **最新 Git Commit**: `5f17f7b chore(tooling): update tooling tooling and config (ISSUE-001, ISSUE-002, TASK-001, TASK-002, TASK-003, TASK-004, TASK-005, TASK-007, TASK-008, TASK-009) [agent:Antigravity]`
+- **最新 Git Commit**: `3a65a5f docs(docs): update docs documentation (ISSUE-001, ISSUE-002, ISSUE-010, TASK-001, TASK-002, TASK-003, TASK-004, TASK-005, TASK-007, TASK-008, TASK-009) [agent:Antigravity]`
 
 ### 🎯 進行中 / 待接手任務 (Active & Handed-Off Tasks)
 
@@ -21,6 +21,14 @@
 <!-- LIVE_STATE_END -->
 
 ## 📜 交接與活動時間軸 (Handoff & Activity Timeline)
+
+### [2026-12-22 18:01 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
+- **檢查結果**: 測試與 Code Review Guard 通過
+- **目標**: Complete TASK-009 #2/#5/#7/#4 verification and fixes, and resolve iPad PDF preview/selection UX issues
+- **錯誤與根因**: iPad PDF preview toggle stuttered and threw Unauthorized Drive Bridge Token -> trimmed gas_bridge_token with actionable Admin hint, used startTransition, disabl
+- **下一步**: User live tests: TASK-007 two-account realtime sync, TASK-008 two-account chat + optional Resend key, TASK-009 #3 advisor Magic Link review; then decide TASK-00
+- **交接備註**: TASK-009 #2, #4, #5, #7 verified and pushed; iPad PDF select-to-quote confirmed working by user
+- **本機對話紀錄**: `.agents/conversations/2026-12-23-0201-Antigravity-summary.md`（只在這台電腦）
 
 ### [2026-12-22 18:00 UTC] Session Closeout (結束對話收尾) (by `Antigravity`)
 - **檢查結果**: 測試與 Code Review Guard 通過
@@ -149,7 +157,3 @@
 ### [2026-11-27 12:10 UTC] 完成任務 `TASK-002` — Chrome 實機瀏覽器 BDD 與三端 RWD 驗證（提醒使用者晚上測試） (by `Antigravity`)
 - **狀態**: ✅ 已完成 (`done`)
 - **完成摘要**: Verified all 6 BDD scenarios and 3-viewport RWD (1280x800, 820x1024, 390x844) in browser; fixed tablet .continue header squeeze in web/styles.css
-
-### [2026-11-27 09:49 UTC] 完成任務 `TASK-005` — 視覺減法精修與小怪獸品牌徽章 (SPEC-002) (by `antigravity`)
-- **狀態**: ✅ 已完成 (`done`)
-- **完成摘要**: (無)

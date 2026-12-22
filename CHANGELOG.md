@@ -36,6 +36,7 @@ All notable changes to **junior-project-hub** are documented here
 - ux: switching views scrolls to top, deep links work while the app is open, My Focus shown before onboarding with red overdue emphasis, Chinese priority labels, no ⌘K hint on touch screens, compact greeting on phones (by `@claude-code`)
 - chore(privacy): replace every real member name, student ID and email (incl. four avatar-default addresses) with a fake demo roster; repository moved to a clean public repo with anonymized history, old repo archived as private (ADR-006, ISSUE-010) (by `@claude-code`)
 - chore(tooling): project-local Supabase CLI (`supabase db push`, `functions deploy --use-api`), clasp with `pnpm run gas:deploy`, and Playwright `pnpm run test:e2e` in CI (ADR-004) (by `@claude-code`)
+- ux(ui): refine typography scale, pill hierarchy, `TaskInspector` 4-section rhythm, `EmptyState` `MonsterMark` badge, and 2-char mobile Dock labels (`TASK-009` #7) (by `@Antigravity`)
 
 ### Fixed
 - fix(live): resolve `ISSUE-001` and `ISSUE-002` (Supabase optimistic lock, RLS RPC `006`, shared auth client in presence adapter, incremental single-table + audit sync, Vite code splitting, `ModalShell` Esc/backdrop/focus trap) (by `@antigravity`)
@@ -58,6 +59,7 @@ All notable changes to **junior-project-hub** are documented here
 - fix(functions): verify service-role tokens via Auth admin API so the scheduled reminder job is accepted (ISSUE-009) (by `@claude-code`)
 - fix(ui): improve theme contrast, dark mode controls, and tablet tab wrapping (by `@Antigravity`)
 - fix(resources): float PDF selection quote bar at bottom to eliminate layout jump (by `@Antigravity`)
+- fix(resources): trim Drive Bridge token with actionable Unauthorized hint, lock PDF mode toggle width, and disable sticky touch hover glow (by `@Antigravity`)
 - fix(ui,sync): isolate split-pane scrolling, match date-prefixed meeting action items, and sync linked task due dates to meeting action items (by `@Antigravity`)
 - fix(ui): keep meeting drawer padding while restoring original background (by `@Antigravity`)
 - fix(auth): remove placeholder advisor name from public login gate (by `@Antigravity`)
