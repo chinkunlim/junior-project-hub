@@ -246,6 +246,7 @@ junior-project-hub/
 │   │   ├── PROJECT_RULES.md
 │   │   ├── rules.lock.json
 │   │   └── STANDARDS.md
+│   ├── ROADMAP.md
 │   ├── SUPABASE_SETUP.md
 │   └── TEMPLATE_FEEDBACK.md
 ├── e2e/
