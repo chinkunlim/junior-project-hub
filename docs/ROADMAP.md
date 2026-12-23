@@ -7,7 +7,8 @@
 
 | 編號 | 類別 | 項目 | 狀態 | 來源 | 備註 |
 |---|---|---|---|---|---|
-| R-01 | 維運 | 更新到 v3.17.2 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 108 項） | 待辦 | update_all v3.17.2 | |
+| R-01 | 維運 | 更新到 v3.17.2 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 108 項） | 被取代 | update_all v3.17.2 | 被 R-02 取代（update_all v3.20.0） |
+| R-02 | 維運 | 更新到 v3.20.0 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 110 項） | 待辦 | update_all v3.20.0 | |
 
 ## 待辦（#NN）
 
