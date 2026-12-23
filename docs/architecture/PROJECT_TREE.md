@@ -102,6 +102,7 @@ junior-project-hub/
 │   │   │   ├── references/
 │   │   │   │   └── checks_and_fixes.md
 │   │   │   ├── scripts/
+│   │   │   │   ├── guard_design.py
 │   │   │   │   ├── guard_rules.py
 │   │   │   │   ├── guard_security.py
 │   │   │   │   ├── guard_web.py
