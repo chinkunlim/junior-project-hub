@@ -67,3 +67,6 @@ playwright-report/
 # === Supabase CLI local state (linked project cache) ===
 supabase/.temp/
 supabase/.branches/
+
+# === Conversation summaries stay on this computer (ADR-022) ===
+docs/history/
