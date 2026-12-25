@@ -8,7 +8,8 @@
 | 編號 | 類別 | 項目 | 狀態 | 來源 | 備註 |
 |---|---|---|---|---|---|
 | R-01 | 維運 | 更新到 v3.17.2 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 108 項） | 被取代 | update_all v3.17.2 | 被 R-02 取代（update_all v3.20.0） |
-| R-02 | 維運 | 更新到 v3.20.0 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 110 項） | 待辦 | update_all v3.20.0 | |
+| R-02 | 維運 | 更新到 v3.20.0 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 110 項） | 被取代 | update_all v3.20.0 | 被 R-03 取代（update_all v3.26.1） |
+| R-03 | 維運 | 更新到 v3.26.1 後 agentctl check 未通過（專案自己的程式）：code-review-guard：🚨 [CRITICAL] web/src/App.tsx:L60 ➔ [Size] 函式 `ActiveWorkspaceView` 長 173 行，超過硬上限，請拆分。 [RULE-CODE-010]（共 110 項）；kickoff：❌ kickoff：還沒有啟動計畫（SPEC-023、ADR-024）。執行 python3 scripts/agentctl.py plan "<專案名> 啟動計畫" --kickoff，從全部角色寫現況診斷與要求，再請使用者確認 | 待辦 | update_all v3.26.1 | |
 
 ## 待辦（#NN）
 
