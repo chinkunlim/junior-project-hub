@@ -32,6 +32,7 @@ junior-project-hub/
 │   │   ├── push_scan.py
 │   │   ├── readme_facts.py
 │   │   ├── records_cmd.py
+│   │   ├── redaction_cmd.py
 │   │   ├── release_tag.py
 │   │   ├── resource_new.py
 │   │   ├── roles_cmd.py
@@ -98,6 +99,7 @@ junior-project-hub/
 │   │   ├── guard_paths.py
 │   │   ├── habits.py
 │   │   ├── injection_corpus.py
+│   │   ├── log_redaction.py
 │   │   ├── messages.py
 │   │   ├── netcheck.py
 │   │   ├── optional_tests.py
